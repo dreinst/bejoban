@@ -35,13 +35,15 @@ const ctx: BotContext = {
 }
 const BATU = 'Halo kak Bejo Ban Batu, '
 
-test('stok ada: harga dan stok asli dari data, potongan disebut bersama harga asal', () => {
+// Sejak 2 Desember 2026 jawaban pertama untuk ukuran tidak menyebut stok (tes lengkapnya di bot-jumlah.test.ts).
+test('ukuran ada: harga asli dari data tanpa stok, potongan disebut bersama harga asal', () => {
   const o = handle(BATU + 'ada ban 185/65 R15?', tires, ctx)
-  assert.equal(o.kind, 'stok_ada')
+  assert.equal(o.kind, 'pilihan_tipe')
   assert.equal(o.status, 'DIJAWAB_BOT')
-  assert.ok(o.reply.includes('Alfa Contoh: Rp 600.000, stok 5'))
-  assert.ok(o.reply.includes('Gamma Contoh: Rp 600.000 (harga asal Rp 650.000, potongan Rp 50.000), stok 3'))
+  assert.ok(o.reply.includes('- Alfa Contoh: Rp 600.000\n'))
+  assert.ok(o.reply.includes('- Gamma Contoh: Rp 600.000 (harga asal Rp 650.000, potongan Rp 50.000)'))
   assert.ok(!o.reply.includes('Beta Contoh'), 'stok 0 tidak ikut daftar')
+  assert.ok(!/stok \d/.test(o.reply))
 })
 
 test('stok 0 di semua baris: tidak menjawab harga, serah ke admin cabang', () => {
@@ -77,8 +79,13 @@ test('pesan tidak dikenali dan cabang belum diketahui: bot menanyakan cabang ber
 
 test('cabang tidak ditanyakan sebelum menjawab stok', () => {
   const o = handle('ada ban 185/65 R15?', tires, ctx)
-  assert.equal(o.kind, 'stok_ada')
+  assert.equal(o.kind, 'pilihan_tipe')
   assert.equal(o.branchSlug, '')
+  // Baris tanpa cabang: cek stok sesuai jumlah juga tidak perlu menanyakan cabang.
+  const s = handle('butuh 4 ban 185/65 R15', tires, ctx)
+  assert.equal(s.kind, 'stok_jumlah')
+  assert.ok(s.reply.includes('Alfa Contoh: Rp 600.000, siap'))
+  assert.ok(s.reply.includes('Gamma Contoh: Rp 600.000 (harga asal Rp 650.000, potongan Rp 50.000), tinggal 3'))
 })
 
 test('sapaan dari kalimat pembuka tanpa ukuran', () => {
@@ -176,6 +183,6 @@ test('nama variabel templat ditampilkan huruf kecil berspasi', async () => {
   assert.equal(namaVariabel('cabang'), 'cabang')
   assert.equal(namaVariabel('cabangLain'), 'cabang lain')
   // Semua templat ada di salah satu kelompok tabel Templat pesan.
-  assert.equal(TEMPLATE_KEYS.length, 12)
+  assert.equal(TEMPLATE_KEYS.length, 17)
   assert.ok(TEMPLATE_KE_ADMIN.every((k) => k in TEMPLATE_INFO))
 })

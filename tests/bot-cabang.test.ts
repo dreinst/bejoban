@@ -43,51 +43,57 @@ test('baris tanpa cabang: jawaban sama persis dengan saklar mati, cabang tidak d
     assert.deepEqual(nyala, mati, q)
   }
   const o = handle('ada ban 185/65 R15?', tanpa, ctx)
-  assert.equal(o.kind, 'stok_ada')
-  assert.ok(o.reply.includes('Alfa Contoh: Rp 600.000, stok 5'))
+  assert.equal(o.kind, 'pilihan_tipe')
+  assert.ok(o.reply.includes('- Alfa Contoh: Rp 600.000'))
 })
 
-test('baris bercabang: cabang ditanyakan dulu, tanpa menyebut stok atau harga', () => {
+test('baris bercabang: pilihan dan harga dulu tanpa cabang, cabang ditanyakan saat cek stok', () => {
   const o = handle('ada ban 185/65 R15?', bercabang, ctx)
-  assert.equal(o.kind, 'tanya_cabang')
-  assert.equal(o.status, 'BARU')
-  assert.ok(!o.reply.includes('Rp'))
-  assert.ok(o.reply.includes('1. Bejo Ban Batu') && o.reply.includes('2. Bejo Ban Karanglo'))
-  assert.deepEqual(o.awaiting, { action: 'stok', text: 'ada ban 185/65 R15?' })
+  assert.equal(o.kind, 'pilihan_tipe')
+  assert.equal(o.awaiting, null)
+  assert.ok(o.reply.includes('- Alfa Contoh: Rp 600.000, harga bisa beda per cabang'), 'harga dua cabang beda')
+  assert.ok(!o.reply.includes('Gamma'), 'ukuran lain tidak ikut')
 
-  // Pelanggan menjawab 2: stok Karanglo saja yang disebut.
-  const j = handle('2', bercabang, { ...ctx, awaiting: o.awaiting })
-  assert.equal(j.kind, 'stok_ada')
+  const tanya = handle('butuh 2', bercabang, { ...ctx, topik: o.topik })
+  assert.equal(tanya.kind, 'tanya_cabang')
+  assert.equal(tanya.status, 'BARU')
+  assert.ok(tanya.reply.includes('1. Bejo Ban Batu') && tanya.reply.includes('2. Bejo Ban Karanglo'))
+  assert.deepEqual(tanya.awaiting, { action: 'jumlah', text: 'butuh 2' })
+
+  // Pelanggan menjawab 2: harga dan stok Karanglo.
+  const j = handle('2', bercabang, { ...ctx, topik: o.topik, awaiting: tanya.awaiting })
+  assert.equal(j.kind, 'stok_jumlah')
   assert.equal(j.branchChosen, 'karanglo')
-  assert.ok(j.reply.includes('Rp 615.000, stok 7'))
+  assert.ok(j.reply.includes('Alfa Contoh: Rp 615.000, siap'))
   assert.ok(!j.reply.includes('Rp 600.000'), 'harga cabang lain tidak ikut')
 })
 
 test('cabang sudah diketahui dari pesan atau ingatan: langsung dijawab stok cabang itu', () => {
   const a = handle('Halo kak Bejo Ban Batu, ada 185/65 R15?', bercabang, ctx)
-  assert.equal(a.kind, 'stok_ada')
-  assert.ok(a.reply.includes('Rp 600.000, stok 4') && !a.reply.includes('stok 7'))
+  assert.equal(a.kind, 'pilihan_tipe')
+  assert.ok(a.reply.includes('- Alfa Contoh: Rp 600.000\n') && !a.reply.includes('615'))
   const b = handle('ada 185/65 R15?', bercabang, { ...ctx, knownBranch: 'karanglo' })
-  assert.ok(b.reply.includes('stok 7') && !b.reply.includes('stok 4'))
+  assert.ok(b.reply.includes('- Alfa Contoh: Rp 615.000\n') && !b.reply.includes('600'))
 })
 
 test('campuran: baris tanpa cabang ikut dijawab bersama baris cabang pelanggan', () => {
   const rows = [...tanpa, ...bercabang]
-  assert.equal(handle('ada 185/65 R15?', rows, ctx).kind, 'tanya_cabang')
-  const o = handle('ada 185/65 R15?', rows, { ...ctx, knownBranch: 'batu' })
-  assert.equal(o.kind, 'stok_ada')
-  assert.ok(o.reply.includes('stok 5') && o.reply.includes('stok 4') && !o.reply.includes('stok 7'))
+  assert.equal(handle('ada 185/65 R15?', rows, ctx).kind, 'pilihan_tipe')
+  // Batu: 5 tanpa cabang + 4 milik Batu = 9, cukup untuk 9 tanpa menyentuh Karanglo.
+  const o = handle('butuh 9 ban 185/65 R15', rows, { ...ctx, knownBranch: 'batu' })
+  assert.equal(o.kind, 'stok_jumlah')
+  assert.ok(o.reply.includes('Alfa Contoh: Rp 600.000, siap'), o.reply)
+  const p = handle('butuh 10 ban 185/65 R15', rows, { ...ctx, knownBranch: 'batu' })
+  assert.ok(p.reply.includes('tinggal 9, 1 lagi bisa diambilkan dari Karanglo'), p.reply)
 })
 
-test('kosong di cabang pelanggan tapi ada di cabang lain: sebut cabangnya tanpa angka, serah ke admin cabang pelanggan', () => {
+test('kosong di cabang pelanggan tapi ada di cabang lain: tetap ditawarkan, saat cek stok disebut bisa diambilkan', () => {
   const o = handle('Halo kak Bejo Ban Batu, ada 205/55 R16?', bercabang, ctx)
-  assert.equal(o.kind, 'serah')
-  assert.equal(o.status, 'DISERAHKAN')
-  assert.equal(o.adminNumber, '6281100000001')
-  assert.ok(o.reply.includes('tersedia di cabang Bejo Ban Karanglo'))
-  assert.ok(o.reply.includes('205/55'))
-  assert.ok(!o.reply.includes('Rp') && !o.reply.includes('950') && !/stok \d/.test(o.reply), 'tanpa angka stok dan harga cabang lain')
-  assert.ok(o.adminNote?.includes('tersedia di cabang Bejo Ban Karanglo'))
+  assert.equal(o.kind, 'pilihan_tipe', 'merek hanya disembunyikan kalau stok 0 di semua cabang')
+  assert.ok(o.reply.includes('- Gamma Contoh: Rp 900.000'), 'harga cabang pelanggan')
+  const s = handle('2', bercabang, { ...ctx, knownBranch: 'batu', topik: o.topik })
+  assert.equal(s.kind, 'stok_jumlah')
+  assert.ok(s.reply.includes('Gamma Contoh: Rp 900.000, 2 bisa diambilkan dari Karanglo'))
 })
 
 test('semua cabang kosong: serah ke admin seperti biasa', () => {
@@ -99,18 +105,26 @@ test('semua cabang kosong: serah ke admin seperti biasa', () => {
 })
 
 test('saklar mati: cabang diabaikan, semua baris satu stok seperti dulu', () => {
-  const o = handle('ada 185/65 R15?', bercabang, { ...ctx, stokPerCabang: false })
-  assert.equal(o.kind, 'stok_ada')
-  assert.ok(o.reply.includes('stok 4') && o.reply.includes('stok 7'))
-  const b = handle('Halo kak Bejo Ban Batu, ada 205/55 R16?', bercabang, { ...ctx, stokPerCabang: false })
-  assert.equal(b.kind, 'stok_ada', 'stok Karanglo dianggap stok bersama')
+  const o = handle('butuh 11 ban 185/65 R15', bercabang, { ...ctx, stokPerCabang: false, knownBranch: 'batu' })
+  assert.equal(o.kind, 'stok_jumlah')
+  assert.ok(/Alfa Contoh: Rp 6\d\d\.000, siap/.test(o.reply), '4 + 7 dianggap satu stok')
+  const b = handle('Halo kak Bejo Ban Batu, butuh 3 ban 205/55 R16', bercabang, { ...ctx, stokPerCabang: false })
+  assert.ok(b.reply.includes('Gamma Contoh: Rp 900.000, siap'), 'stok Karanglo dianggap stok bersama')
 })
 
 test('pertanyaan cabang tidak dijawab: diserahkan ke owner tanpa menyebut stok bercabang', () => {
-  const o = handle('halo?', bercabang, { ...ctx, awaiting: { action: 'stok', text: 'ada 185/65 R15?' } })
+  const o = handle('halo?', bercabang, { ...ctx, awaiting: { action: 'stok', text: 'ada alfa ring 15?' } })
   assert.equal(o.kind, 'serah')
   assert.equal(o.adminNumber, '6281100000009')
   assert.ok(!o.reply.includes('Rp'))
+  // Cek stok sesuai jumlah yang menunggu cabang: diserahkan ke owner dengan keadaan stok tiap cabang.
+  const topik = handle('ada 185/65 R15?', bercabang, ctx).topik
+  const j = handle('halo?', bercabang, { ...ctx, topik, awaiting: { action: 'jumlah', text: 'butuh 4' } })
+  assert.equal(j.kind, 'serah')
+  assert.equal(j.adminNumber, '6281100000009')
+  assert.ok(!j.reply.includes('Rp'))
+  assert.ok(j.adminNote?.includes('Jumlah: 4 ban'))
+  assert.ok(j.adminNote?.includes('Karanglo 7'))
 })
 
 test('merek by order yang stoknya kosong: bisa dipesan dulu, diserahkan ke admin cabang', () => {
@@ -134,7 +148,7 @@ test('merek by order yang stoknya kosong: bisa dipesan dulu, diserahkan ke admin
 test('merek by order yang ternyata ada stoknya dijawab biasa', () => {
   const rows = [...tanpa, t(30, '185/65R15', 'Falken Contoh', 650000, 2)]
   const o = handle('Bejo Ban Batu, ada falken 185/65 R15?', rows, ctx)
-  assert.equal(o.kind, 'stok_ada')
-  assert.ok(o.reply.includes('Falken Contoh: Rp 650.000, stok 2'))
+  assert.equal(o.kind, 'pilihan_tipe')
+  assert.ok(o.reply.includes('- Falken Contoh: Rp 650.000\n'), 'ada stok: tanpa tanda pesan dulu')
   assert.ok(!o.reply.includes('Alfa Contoh'))
 })
