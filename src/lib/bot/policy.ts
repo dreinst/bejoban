@@ -6,6 +6,7 @@ export type BotSettings = {
   gapSec: number // jeda minimal antar pesan terkirim
   dailyLimit: number // batas pesan terkirim per hari
   muteHours: number // lama bot diam di chat yang diserahkan ke admin
+  adminDiamJam: number // bot diam di chat yang dibalas admin dari HP dalam sekian jam terakhir (dibaca dari cermin chat)
   restrictNumbers: boolean // true: hanya melayani nomor uji (aman selama masih uji coba)
   testNumbers: string[] // nomor uji, format 62812...
   adminNumbers: Record<string, string> // slug cabang -> nomor admin untuk serah terima
@@ -23,6 +24,7 @@ export const DEFAULT_BOT: BotSettings = {
   gapSec: 20,
   dailyLimit: 100,
   muteHours: 6,
+  adminDiamJam: 12,
   restrictNumbers: true,
   testNumbers: [],
   adminNumbers: {},
@@ -62,6 +64,11 @@ export const withinHours = (now: Date, s: BotSettings) => {
 }
 
 export const jamBukaText = (s: BotSettings) => `${s.startTime.replace(':', '.')} sampai ${s.endTime.replace(':', '.')}`
+
+// Admin membalas sendiri dari HP (pesan "admin" di cermin chat) dalam `jam` jam terakhir: bot diam.
+// Nomor toko juga dipakai untuk chat pemasok, staf, dan kenalan, jadi chat yang sedang dipegang admin tidak boleh diserobot bot.
+export const adminBaruMembalas = (terakhir: Date | null | undefined, now: Date, jam: number) =>
+  !!terakhir && jam > 0 && now.getTime() - terakhir.getTime() < jam * 3600_000
 
 export type Decision = { action: 'balas' | 'luar_jam' | 'diam'; reason: string }
 

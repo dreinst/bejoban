@@ -4,9 +4,11 @@ import { db } from '../db'
 import { renderTemplate } from '../text/template'
 import { isClosed, isMuted, memoryFresh, muteUntil, nextStatus, type Status } from './conversation'
 import { findSizes } from '../tire/size'
-import { decide, jamBukaText, normalizeNumber } from './policy'
+import { adminBaruMembalas, decide, jamBukaText, normalizeNumber } from './policy'
 import { handle, type AwaitAction } from './engine'
+import { bacaTopik, kolomTopik } from './jumlah'
 import { loadContext } from './respond'
+import { pnDari } from '../cermin/baca'
 
 export type Msg = { id: string; fromMe: boolean; timestamp: number; body?: string }
 export type Sender = (chatId: string, text: string) => Promise<void>
@@ -28,6 +30,32 @@ type Opts = {
   // Label WhatsApp per cabang (akun WhatsApp Business). Dipanggil saat cabang percakapan diketahui atau berubah.
   // Kegagalan tidak boleh menghentikan balasan, jadi pemanggilnya di bawah dibungkus try/catch.
   labelChat?: (chatId: string, branchSlug: string) => Promise<void>
+}
+
+// Waktu balasan admin terakhir di chat ini menurut cermin chat (pengirim "admin" = dikirim dari HP, bukan oleh bot).
+// Chat pribadi bisa tersimpan dengan id nomor (62...@c.us) atau id LID, jadi keduanya dicari lewat tabel wa_lid.
+export async function balasanAdminTerakhir(chatId: string): Promise<Date | null> {
+  const ids = new Set([chatId])
+  if (chatId.endsWith('@lid')) {
+    const m = await db.waLid.findUnique({ where: { lid: chatId }, select: { pn: true } })
+    if (m) ids.add(m.pn)
+  } else {
+    const pn = pnDari(chatId)
+    if (pn) {
+      ids.add(pn)
+      for (const r of await db.waLid.findMany({ where: { pn }, select: { lid: true } })) ids.add(r.lid)
+    }
+  }
+  const rows = await db.waPesan.findMany({
+    where: { chatId: { in: [...ids] }, dariSaya: true, pengirim: 'admin' },
+    orderBy: { waktu: 'desc' },
+    take: 10,
+    select: { waktu: true, idPendek: true },
+  })
+  if (!rows.length) return null
+  // Kiriman bot yang sempat ditandai "admin" (webhook datang sebelum id kiriman tercatat) tidak dihitung.
+  const bot = new Set((await db.waKirimBot.findMany({ where: { idPendek: { in: rows.map((r) => r.idPendek) } }, select: { idPendek: true } })).map((r) => r.idPendek))
+  return rows.find((r) => !bot.has(r.idPendek))?.waktu ?? null
 }
 
 // Kirim satu pesan dengan memperhatikan jeda dan mencatat ke log.
@@ -66,7 +94,7 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
     let conv = await db.botConversation.findFirst({ where: { chatId, status: { notIn: ['SELESAI_ADA', 'SELESAI_TIDAK_ADA'] } }, orderBy: { id: 'desc' } })
     let questionText = text // pertanyaan asli, bukan jawaban "1" atau "2" atas pertanyaan cabang
     const meta = (reason: string, handoff = false) => ({ source: 'WA', sender: customer, input: text, reason, handoff, conversationId: conv?.id ?? null })
-    const ensureConv = async (data: { status: Status; branchSlug?: string; sizes?: string; result?: string; mutedUntil?: Date | null; awaitingBranch?: boolean; pendingAction?: string; pendingText?: string }) => {
+    const ensureConv = async (data: { status: Status; branchSlug?: string; sizes?: string; result?: string; mutedUntil?: Date | null; awaitingBranch?: boolean; pendingAction?: string; pendingText?: string } & Partial<ReturnType<typeof kolomTopik>>) => {
       const base = { question: questionText.slice(0, 500), ...data, branchSlug: data.branchSlug || conv?.branchSlug || '' }
       conv = conv
         ? await db.botConversation.update({ where: { id: conv.id }, data: base })
@@ -75,6 +103,13 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
 
     if (conv && isMuted(conv, now)) {
       await db.botLog.create({ data: { ...meta('bot diam: percakapan diserahkan ke admin'), reply: '', sent: false } })
+      continue
+    }
+    // Admin baru saja membalas dari HP (cermin chat): bot diam supaya tidak menyerobot chat yang dipegang admin.
+    const adminTerakhir = await balasanAdminTerakhir(chatId)
+    if (adminBaruMembalas(adminTerakhir, now, settings.adminDiamJam)) {
+      await db.botLog.create({ data: { ...meta(`bot diam: admin membalas dari HP dalam ${settings.adminDiamJam} jam terakhir`), reply: '', sent: false } })
+      o.log?.(`[${customer}] diam: admin membalas dalam ${settings.adminDiamJam} jam terakhir`)
       continue
     }
     const adminReplied = msgs.some((x) => x.fromMe && x.timestamp >= m.timestamp)
@@ -93,6 +128,7 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
       customer,
       knownBranch: memFresh,
       awaiting: conv?.awaitingBranch ? { action: (conv.pendingAction as AwaitAction) || 'serah', text: conv.pendingText } : null,
+      topik: bacaTopik(conv, now),
     })
     if (conv?.awaitingBranch && conv.pendingText && out.kind !== 'tanya_cabang') questionText = conv.pendingText
     // Cabang yang disebut atau dipilih pelanggan diingat per nomor.
@@ -129,6 +165,7 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
       sizes: out.sizes.join(','),
       result: out.result,
       mutedUntil: handoff ? muteUntil(now, settings.muteHours) : null,
+      ...(out.topik !== undefined ? kolomTopik(out.topik, now) : {}),
     })
     if (conv?.branchSlug && conv.branchSlug !== prevBranch) {
       try {
@@ -175,10 +212,18 @@ export async function flushAwaiting(o: Opts) {
     if (now.getTime() - c.updatedAt.getTime() < settings.branchWaitMin * 60_000) continue
     const sentToday = await db.botLog.count({ where: { sent: true, createdAt: { gte: startOfTodayJakarta(now) } } })
     if (decide({ settings, now, sender: c.customer, sentToday }).action !== 'balas') continue
-    const out = handle(c.pendingText, tires, { ...ctx, customer: c.customer, forceOwner: true, extraNote: 'pelanggan tidak menjawab pertanyaan cabang' })
+    const out = handle(c.pendingText, tires, { ...ctx, customer: c.customer, forceOwner: true, extraNote: 'pelanggan tidak menjawab pertanyaan cabang', topik: bacaTopik(c, now) })
     await db.botConversation.update({
       where: { id: c.id },
-      data: { awaitingBranch: false, pendingAction: '', pendingText: '', status: out.kind === 'serah' ? 'DISERAHKAN' : c.status, mutedUntil: out.kind === 'serah' ? muteUntil(now, settings.muteHours) : null, result: out.result },
+      data: {
+        awaitingBranch: false,
+        pendingAction: '',
+        pendingText: '',
+        status: out.kind === 'serah' ? 'DISERAHKAN' : c.status,
+        mutedUntil: out.kind === 'serah' ? muteUntil(now, settings.muteHours) : null,
+        result: out.result,
+        ...(out.topik !== undefined ? kolomTopik(out.topik, now) : {}),
+      },
     })
     const meta = { source: 'WA', sender: c.customer, input: c.pendingText, reason: `pertanyaan cabang tidak dijawab. ${out.reason}`, handoff: out.kind === 'serah', conversationId: c.id }
     await deliver(o, c.chatId, out.reply, meta, settings.gapSec)

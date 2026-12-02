@@ -13,9 +13,11 @@
 // ke admin cabang pelanggan. Saklar mati: semua baris dianggap satu stok seperti sebelumnya.
 import { findRing, findSizes, type Size } from '../tire/size'
 import { renderTemplate } from '../text/template'
+import { namaPendek } from '../tire/cabang'
 import { detectBranch, type BotBranch } from './branch'
 
 import type { Status } from './conversation'
+import { isTanyaStok, parseJumlah, parseNomorPilihan, type Topik, type TopikItem } from './jumlah'
 import { DEFAULT_TEMPLATES, type Templates } from './templates'
 
 export type Tire = {
@@ -61,14 +63,15 @@ export type BotContext = {
   byOrderBrands?: string[] // nama merek berstatus by order dari tabel Brand
   forceOwner?: boolean // cabang tidak diketahui: serahkan ke owner tanpa bertanya lagi
   extraNote?: string // tambahan di ringkasan untuk admin
+  topik?: Topik | null // topik yang masih berlaku (ukuran, pilihan yang ditawarkan, jumlah), lihat jumlah.ts
 }
 
-// Tindakan yang menunggu jawaban cabang: serah ke admin, ganti cabang, atau jawab stok bercabang.
-export type AwaitAction = 'serah' | 'ganti' | 'stok'
+// Tindakan yang menunggu jawaban cabang: serah ke admin, ganti cabang, jawab stok bercabang, atau cek stok sesuai jumlah.
+export type AwaitAction = 'serah' | 'ganti' | 'stok' | 'jumlah'
 export type Awaiting = { action: AwaitAction; text: string }
 
 export type Outcome = {
-  kind: 'stok_ada' | 'jasa_ada' | 'sapaan' | 'tanya_ukuran' | 'serah' | 'tanya_cabang' | 'cabang_diganti'
+  kind: 'stok_ada' | 'jasa_ada' | 'sapaan' | 'tanya_ukuran' | 'serah' | 'tanya_cabang' | 'cabang_diganti' | 'pilihan_tipe' | 'tanya_jumlah' | 'stok_jumlah'
   reply: string // untuk pelanggan, selalu ada
   adminNote: string | null // untuk admin, hanya saat serah
   adminNumber: string // nomor tujuan ringkasan (admin cabang, atau owner)
@@ -81,9 +84,19 @@ export type Outcome = {
   reason: string
   branchChosen: string // slug cabang yang disebut atau dipilih pelanggan di pesan ini, untuk diingat
   awaiting: Awaiting | null // simpan di percakapan kalau bot menanyakan cabang
+  topik?: Topik | null // topik sesudah balasan ini: undefined = tidak berubah, null = dilupakan
 }
 
 const rp = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
+
+// Baris "Label:" yang isiannya kosong dibuang dari ringkasan admin, mis. "Merek:" saat merek belum dipilih.
+export const buangBarisKosong = (s: string) =>
+  s
+    .split('\n')
+    .filter((l) => !/^[^:\n]{1,30}:\s*$/.test(l))
+    .join('\n')
+
+const labelTopik = (t: Topik) => [...new Set(t.items.map((i) => i.label))].join(', ') || t.ukuran.join(', ')
 const MAX_LIST = 6
 
 const tokens = (s: string): string[] => s.toLowerCase().match(/[a-z][a-z0-9+]*/g) ?? []
@@ -165,6 +178,8 @@ export function matchServices(text: string, services: Service[], sizes: Size[], 
 
 const RE_BOOKING = /\b(?:mau|ingin|pengen|bisa|boleh)\s+(?:datang|dateng|mampir|pasang|booking|pesan|beli)\b|\b(?:booking|reservasi|jadwal|datang|dateng|mampir|ke toko)\b/i
 const RE_GANTI = /\b(?:ganti|pindah|ubah)\s+cabang\b/i
+// Persetujuan singkat saat daftar hanya berisi satu pilihan: "oke", "ambil", "jadi kak".
+const RE_SETUJU = /^(?:ok|oke|okay|okey|okee|sip|siap|ya|iya|iyo|yo|yes|boleh|jadi|ambil|mau|gas|lanjut|deal|setuju|nggih|inggih|pesan|pesen|order)\b[\w\s,.!]{0,30}$/i
 const GREETING = new Set('halo hai hi hello kak kakak bejo ban batu karanglo singosari saya aku mau ingin tanya bertanya nanya stok stock dan harga selamat pagi siang sore malam min admin permisi ada yang untuk dong ya mohon info informasi tentang pak bu mas mbak toko tolong cabang di'.split(' '))
 
 const labelCabang = (b: BotBranch) => b.name.replace(/\s*\(.*\)\s*/, '').trim()
@@ -177,8 +192,12 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
   const adminNumber = (branch && ctx.adminNumbers[branch.slug]) || ctx.ownerNumber || ''
   const base = { branchSlug: branch?.slug ?? '', branchLabel: cabang }
 
+  const topik = ctx.topik ?? null
   const serahNow = (reason: string, result: string, sizes: Size[] = [], reply = tpl.serahAdmin, extra: Record<string, string> = {}): Outcome => {
     const sizeLabel = sizes.map((s) => s.label).join(', ') || 'ban yang ditanyakan'
+    // Ringkasan admin: ukuran dan jumlah dari pesan ini, atau dari topik yang sedang dibahas.
+    const ukuranRingkas = sizes.map((s) => s.label).join(', ') || (topik ? labelTopik(topik) : '')
+    const jumlahRingkas = extra.jumlah || (topik?.jumlah ? String(topik.jumlah) : '') || (parseJumlah(msg, false)?.toString() ?? '')
     const shown = adminNumber ? (adminNumber.startsWith('62') ? '0' + adminNumber.slice(2) : adminNumber) : ''
     const vars = {
       cabang,
@@ -190,13 +209,15 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
       hasil: result,
       ...extra,
     }
+    const ringkas = { ...vars, ukuran: ukuranRingkas, merek: extra.merek ?? '', jumlah: jumlahRingkas ? `${jumlahRingkas} ban` : '' }
     return {
       kind: 'serah',
       reply: renderTemplate(reply, vars),
-      adminNote: renderTemplate(tpl.ringkasanAdmin, vars),
+      adminNote: buangBarisKosong(renderTemplate(tpl.ringkasanAdmin, ringkas)),
       adminNumber,
       status: 'DISERAHKAN',
-      sizes: sizes.map((s) => s.norm),
+      topik: null,
+      sizes: sizes.length ? sizes.map((s) => s.norm) : (topik?.ukuran ?? []),
       sizeLabel: sizes.map((s) => s.label).join(', '),
       result,
       reason,
@@ -270,6 +291,160 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
     return b ? labelCabang(b) : slug
   }
   const tersediaLain: { ukuran: string; cabang: string[] }[] = []
+
+  // ---------- Alur "kenalkan tipe dulu, stok hanya kalau ditanya" (jumlah.ts) ----------
+  const namaSingkat = (slug: string) => {
+    const b = ctx.branches.find((x) => x.slug === slug)
+    return b ? namaPendek(b.name) || labelCabang(b) : slug
+  }
+  const isByOrder = (brand: string) => (ctx.byOrderBrands ?? []).some((n) => n.trim() && hasWord(brand.toLowerCase(), n.trim().toLowerCase()))
+  const sama = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const barisItem = (it: TopikItem) => tires.filter((t) => t.sizeNorm === it.ukuran && sama(t.brand, it.merek))
+  const diCabangIni = (t: Tire) => cabangBaris(t) === null || (!!branch && cabangBaris(t) === branch.slug)
+
+  // Satu pilihan (ukuran + merek): harga dari cabang pelanggan kalau diketahui, total stok dari semua cabang.
+  const pilihanDari = (it: TopikItem) => {
+    const rows = barisItem(it)
+    const total = rows.reduce((n, t) => n + Math.max(0, t.stock), 0)
+    const berharga = rows.filter((t) => t.price !== null)
+    const pool = branch && berharga.some(diCabangIni) ? berharga.filter(diCabangIni) : berharga
+    const harga = [...pool].sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || byPrice(a, b))[0] ?? null
+    const bedaHarga = !branch && new Set(berharga.filter((t) => t.stock > 0).map(effective)).size > 1
+    return { it, rows, total, harga, bedaHarga, byOrder: isByOrder(it.merek) }
+  }
+  type Pilihan = ReturnType<typeof pilihanDari>
+  const layak = (p: Pilihan) => !!p.harga && (p.total > 0 || p.byOrder)
+  const hargaTeks = (p: Pilihan) => {
+    const t = p.harga!
+    const price = t.price as number
+    const h = t.discount > 0 ? `${rp(price - t.discount)} (harga asal ${rp(price)}, potongan ${rp(t.discount)})` : rp(price)
+    const note = noteWithoutDisc(t.note)
+    return `${h}${note ? ` (${note})` : ''}${p.bedaHarga ? ', harga bisa beda per cabang' : ''}`
+  }
+  // Daftar dikelompokkan per ukuran kalau pesannya menyebut lebih dari satu ukuran.
+  const daftarPer = (items: TopikItem[], baris: (it: TopikItem, i: number) => string) => {
+    const label = [...new Set(items.map((i) => i.label))]
+    if (label.length <= 1) return items.map(baris).join('\n')
+    return label.map((l) => `${l}:\n${items.map((it, i) => (it.label === l ? baris(it, i) : '')).filter(Boolean).join('\n')}`).join('\n\n')
+  }
+
+  // Status stok satu pilihan untuk n ban. Angka hanya muncul kalau stok kurang dari n.
+  const statusStok = (p: Pilihan, n: number) => {
+    const bercabang = p.rows.some((t) => cabangBaris(t) !== null)
+    const sini = bercabang ? p.rows.filter(diCabangIni).reduce((a, t) => a + Math.max(0, t.stock), 0) : p.total
+    const lain = new Map<string, number>()
+    if (bercabang && branch) for (const t of p.rows) if (cabangBaris(t) && cabangBaris(t) !== branch.slug && t.stock > 0) lain.set(cabangBaris(t)!, (lain.get(cabangBaris(t)!) ?? 0) + t.stock)
+    if (sini >= n) return { teks: 'siap', cukup: true, ringkas: `siap (${sini})` }
+    let perlu = n - sini
+    const bantu: string[] = []
+    for (const [slug, ada] of [...lain].sort((a, b) => b[1] - a[1])) {
+      if (perlu <= 0) break
+      const ambil = Math.min(ada, perlu)
+      perlu -= ambil
+      bantu.push(renderTemplate(tpl.stokCabangLain, { jumlah: sini > 0 || bantu.length ? `${ambil} lagi` : String(ambil), cabangLain: namaSingkat(slug) }))
+    }
+    const parts = [sini > 0 ? `tinggal ${sini}` : '', ...bantu].filter(Boolean)
+    const ringkas = `${cabang} ${sini}${[...lain].map(([s, a]) => `, ${namaSingkat(s)} ${a}`).join('')}`
+    if (!parts.length) return { teks: p.byOrder ? 'pesan dulu' : 'kosong', cukup: false, ringkas: `${ringkas}${p.byOrder ? ', by order' : ''}` }
+    return { teks: parts.join(', ') + (perlu > 0 && p.byOrder ? ', sisanya pesan dulu' : ''), cukup: perlu <= 0, ringkas }
+  }
+  const butuhCabang = (items: TopikItem[]) => perCabang && !branch && items.some((it) => barisItem(it).some((t) => cabangBaris(t) !== null))
+  const sizesDari = (t: Topik) => t.ukuran.flatMap((u) => findSizes(u).slice(0, 1))
+
+  // Cek stok untuk n ban. Satu merek yang sudah dipilih langsung diserahkan ke admin cabang.
+  const cekJumlah = (t: Topik, n: number, dipilih: boolean): Outcome => {
+    const sz = sizesDari(t)
+    const ukuran = labelTopik(t)
+    if (butuhCabang(t.items)) {
+      if (!ctx.forceOwner) return ask(`cek stok ${ukuran} untuk ${n} ban, stok tercatat per cabang`, `${ukuran}: menunggu cabang untuk cek ${n} ban`, sz, 'jumlah')
+      const hasil = t.items.map((it) => `${it.merek} ${it.label}: ${statusStok(pilihanDari(it), n).ringkas}`).join('; ')
+      return serahNow(`cek stok ${n} ban, cabang tidak diketahui`, hasil, sz, tpl.serahAdmin, { jumlah: String(n), ...(dipilih ? { merek: t.items.map((i) => i.merek).join(', ') } : {}) })
+    }
+    const ps = t.items.map(pilihanDari)
+    const st = ps.map((p) => statusStok(p, n))
+    const hasil = ps.map((p, i) => `${p.it.merek} ${p.it.label}: ${st[i].ringkas}`).join('; ')
+    if (dipilih && ps.length === 1) {
+      const p = ps[0]
+      return serahNow(`pelanggan memilih ${p.it.merek} untuk ${n} ban`, `dipilih ${p.it.merek} ${p.it.label}, ${n} ban; stok ${st[0].ringkas}`, sz, tpl.merekDipilih, {
+        merek: p.it.merek,
+        ukuran: p.it.label,
+        jumlah: String(n),
+        stok: st[0].teks,
+      })
+    }
+    const daftar = daftarPer(t.items, (it, i) => `${i + 1}. ${it.merek}: ${ps[i].harga ? hargaTeks(ps[i]) : 'harga dicek admin'}, ${st[i].teks}`)
+    return {
+      ...say('stok_jumlah', renderTemplate(tpl.stokJumlah, { cabang, ukuran, jumlah: n, daftar }), `cek stok ${n} ban: ${hasil}`, hasil, sz),
+      topik: { ...t, jumlah: n, tahap: 'merek' },
+    }
+  }
+  const tanyaJumlah = (t: Topik, why: string): Outcome => ({
+    ...say('tanya_jumlah', renderTemplate(tpl.tanyaJumlah, { cabang, ukuran: labelTopik(t) }), why, `${labelTopik(t)}: menunggu jumlah`, sizesDari(t)),
+    topik: t,
+  })
+  // Pelanggan memilih satu atau beberapa pilihan dari daftar yang ditawarkan.
+  const pilih = (t: Topik, idx: number[], n: number | null): Outcome => {
+    const items = idx.map((i) => t.items[i])
+    const satu = items.length === 1
+    const baru: Topik = { ...t, items, tahap: satu ? 'dipilih' : 'jumlah' }
+    if (n) return cekJumlah(baru, n, satu)
+    if (t.jumlah && t.tahap === 'merek') return cekJumlah(baru, t.jumlah, satu)
+    return tanyaJumlah(baru, `pelanggan memilih ${items.map((i) => i.merek).join(', ')}, jumlah belum disebut`)
+  }
+
+  // Ukuran yang ditanyakan: kenalkan pilihan merek dan harga tanpa stok.
+  const alurUkuran = (sz: Size[], n: number | null): Outcome | null => {
+    const items: TopikItem[] = []
+    for (const z of sz) {
+      const merek = new Map<string, string>()
+      for (const t of tires) if (t.sizeNorm === z.norm && (!terms.length || matchTerms(t))) if (!merek.has(t.brand.trim().toLowerCase())) merek.set(t.brand.trim().toLowerCase(), t.brand.trim())
+      const ok = [...merek.values()].map((m) => pilihanDari({ ukuran: z.norm, label: z.label, merek: m })).filter(layak)
+      if (!ok.length) return null // satu ukuran tidak punya pilihan: pakai jalur lama (serah ke admin dan sejenisnya)
+      ok.sort((a, b) => Number(a.total <= 0) - Number(b.total <= 0) || byPrice(a.harga!, b.harga!))
+      items.push(...ok.slice(0, MAX_LIST).map((p) => p.it))
+    }
+    const t: Topik = { ukuran: sz.map((z) => z.norm), items, jumlah: n, tahap: 'jumlah' }
+    const ukuran = labelTopik(t)
+    const ps = items.map(pilihanDari)
+    const daftar = daftarPer(items, (it, i) => `- ${it.merek}: ${hargaTeks(ps[i])}${ps[i].total <= 0 ? ' (pesan dulu)' : ''}`)
+    const hasil = `${ukuran}: ${items.length} pilihan (${items.map((i) => i.merek).join(', ')})`
+    if (RE_BOOKING.test(msg)) {
+      // Mau datang atau booking: pilihan (tanpa stok) tetap dikirim, lalu diserahkan ke admin.
+      const o = serah(`pelanggan mau datang, pasang, atau booking; ${hasil}`, hasil, sz, undefined, n ? { jumlah: String(n) } : {})
+      return { ...o, reply: `${renderTemplate(tpl.stokAda, { cabang, ukuran, daftar })}\n\n${o.reply}` }
+    }
+    // Merek disebut dan hanya satu pilihan: dianggap sudah memilih. Jumlah disebut: langsung cek stok.
+    if (n) return cekJumlah({ ...t, tahap: terms.length && items.length === 1 ? 'dipilih' : 'jumlah' }, n, !!terms.length && items.length === 1)
+    return { ...say('pilihan_tipe', renderTemplate(tpl.pilihanTipe, { cabang, ukuran, daftar }), `kenalkan pilihan tanpa stok; ${hasil}`, hasil, sz), topik: t }
+  }
+
+  if (!jasaMode && sizes.length) {
+    const o = alurUkuran(sizes.slice(0, 3), parseJumlah(msg, false))
+    if (o) return o
+  } else if (!jasaMode && topik && topik.items.length && !RE_BOOKING.test(msg)) {
+    // Nama merek dibuang dulu supaya "laufenn 4" terbaca jumlah 4.
+    const tanpaMerek = terms.length ? msg.replace(new RegExp(`(?<![a-z0-9])(?:${terms.map(esc).join('|')})(?![a-z0-9])`, 'gi'), ' ') : msg
+    const n = parseJumlah(tanpaMerek, true)
+    // Merek disebut: pilih dari daftar yang ditawarkan, atau cari merek itu di ukuran yang sama.
+    if (terms.length) {
+      const idx = topik.items.map((it, i) => (terms.every((w) => tokens(it.merek).includes(w)) ? i : -1)).filter((i) => i >= 0)
+      if (idx.length) return pilih(topik, idx, n)
+      const o = alurUkuran(sizesDari(topik), n)
+      if (o) return o
+      const ukuran = labelTopik(topik)
+      if (byOrder.length) {
+        const merek = daftarNama(byOrder)
+        return serah(`merek by order ${merek} untuk ${ukuran}`, `${ukuran} (${terms.join(' ')}): tidak ada di data stok; merek by order: ${merek}`, sizesDari(topik), tpl.merekByOrder, { merek, ukuran })
+      }
+      return serah(`merek ${terms.join(' ')} tidak ada pilihannya di ukuran ${ukuran}`, `${ukuran} (${terms.join(' ')}): tidak ada pilihan yang bisa ditawarkan`, sizesDari(topik))
+    }
+    // Nomor urut: angka polos hanya dihitung nomor kalau daftar terakhir bernomor (jawaban stok).
+    const nomor = parseNomorPilihan(msg, topik.items.length, topik.tahap === 'merek')
+    if (nomor) return pilih(topik, [nomor - 1], parseJumlah(msg, false))
+    if (topik.tahap === 'merek' && topik.items.length === 1 && RE_SETUJU.test(msg.trim())) return pilih(topik, [0], null)
+    if (n) return cekJumlah(topik, n, topik.tahap === 'dipilih')
+    if (isTanyaStok(msg)) return topik.jumlah && topik.tahap === 'merek' ? cekJumlah(topik, topik.jumlah, false) : tanyaJumlah(topik, 'pelanggan tanya stok tanpa jumlah')
+  }
 
   // Baris bercabang hanya disebut setelah cabang pelanggan diketahui: tanyakan cabang lebih dulu.
   if (perCabang && !branch && !ctx.forceOwner && !jasaMode && (sizes.length || terms.length)) {
@@ -361,6 +536,10 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
   if (!recognized) {
     // Hanya sapaan atau kalimat pembuka tombol situs: jawab ramah. Ada hal lain yang tidak dikenal: serahkan.
     const unknown = tokens(msg).filter((w) => !GREETING.has(w))
+    // Tanya stok atau menyebut jumlah tanpa ukuran ("ada stoknya?", "butuh 4"): minta ukuran dulu.
+    if (unknown.length && !topik && (parseJumlah(msg, false) || isTanyaStok(msg))) {
+      return say('tanya_ukuran', renderTemplate(tpl.tanyaUkuran, { cabang }), 'tanya stok atau jumlah tanpa ukuran, minta ukuran', '')
+    }
     if (!unknown.length) {
       return branch
         ? say('sapaan', renderTemplate(tpl.sapaan, { cabang }), 'hanya sapaan atau kalimat pembuka, cabang dikenali', '')
@@ -388,7 +567,8 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
     }
     return serah(why, result, sizes)
   }
-  return say(jasaMode ? 'jasa_ada' : 'stok_ada', answers.join('\n\n'), whyParts.join('; '), resultParts.join('; '), sizes)
+  // Jawaban jasa tidak mengganggu topik ban yang sedang dibahas; jawaban stok jalur lama mengganti topiknya.
+  return { ...say(jasaMode ? 'jasa_ada' : 'stok_ada', answers.join('\n\n'), whyParts.join('; '), resultParts.join('; '), sizes), topik: jasaMode ? undefined : null }
 }
 
 const branchChoices = (branches: BotBranch[]) => branches.map((b, i) => `${i + 1}. ${labelCabang(b)}`).join('\n')

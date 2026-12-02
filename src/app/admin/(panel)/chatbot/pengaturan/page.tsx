@@ -58,6 +58,7 @@ export default async function PengaturanWhatsapp() {
                     <TextField label="Jeda antar pesan (detik)" name="gapSec" defaultValue={s.gapSec} inputMode="numeric" />
                     <TextField label="Batas pesan terkirim per hari" name="dailyLimit" defaultValue={s.dailyLimit} inputMode="numeric" />
                     <TextField label="Bot diam di chat yang diserahkan (jam)" hint="Setelah diserahkan ke admin, bot tidak membalas di chat itu selama jangka waktu ini." name="muteHours" defaultValue={s.muteHours} inputMode="numeric" />
+                    <TextField label="Bot diam sesudah admin membalas (jam)" hint="Kalau admin membalas sendiri dari HP, bot tidak membalas di chat itu selama jangka waktu ini. Dibaca dari Cermin chat." name="adminDiamJam" defaultValue={s.adminDiamJam} inputMode="numeric" />
                     <TextField label="Pilihan cabang diingat (hari)" name="branchMemoryDays" defaultValue={s.branchMemoryDays} inputMode="numeric" />
                     <TextField label="Menunggu jawaban cabang (menit)" name="branchWaitMin" defaultValue={s.branchWaitMin} inputMode="numeric" />
                     <NomorUji restrict={s.restrictNumbers} nomor={s.testNumbers} />

@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { db } from '@/lib/db'
 import { requireOwner } from '@/lib/auth'
-import { clearBotLogs, testBot } from '../../../fitur-actions'
+import { clearBotLogs, resetUjiBot, testBot } from '../../../fitur-actions'
+import { bacaUji } from '@/lib/bot/uji'
 import { waktuWib } from '@/lib/format'
 import { Badge, Empty, PageBody, PageHeader, Section, SettingsGrid } from '@/components/admin/ui'
 import { FormActions, FormGrid, SelectField, TextField } from '@/components/admin/field'
@@ -11,11 +12,15 @@ import { ConfirmDialog, SubmitButton } from '@/components/admin/overlay'
 export default async function UjiChatbot({ searchParams }: PageProps<'/admin/chatbot/uji'>) {
   await requireOwner()
   const logId = Number((await searchParams).log) || 0
-  const [logs, current, branches] = await Promise.all([
+  const uji = await bacaUji()
+  const [logs, current, branches, alur] = await Promise.all([
     db.botLog.findMany({ where: { source: 'UJI' }, orderBy: { id: 'desc' }, take: 8 }),
     logId ? db.botLog.findUnique({ where: { id: logId } }) : null,
     db.branch.findMany({ orderBy: [{ sort: 'asc' }, { id: 'asc' }], select: { slug: true, name: true } }),
+    uji.mulai ? db.botLog.findMany({ where: { source: 'UJI', id: { gte: uji.mulai } }, orderBy: { id: 'asc' }, take: 30 }) : [],
   ])
+  const tahap = { jumlah: 'menunggu jumlah', dipilih: 'merek dipilih, menunggu jumlah', merek: 'stok sudah dicek, menunggu pilihan merek' }
+  const namaCabang = (slug: string) => branches.find((b) => b.slug === slug)?.name.replace(/\s*\(.*\)/, '') ?? slug
   const [custReply, adminPart] = (current?.reply ?? '').split('\n\n[Ringkasan ke admin')
   const label = 'mb-1 text-xs font-semibold text-neutral-700'
   return (
@@ -70,8 +75,53 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
         </Section>
 
         <Section
+          id="percakapan"
+          title="Percakapan uji"
+          description="Pesan uji berikutnya melanjutkan percakapan ini, seperti pelanggan yang membalas di chat yang sama."
+          actions={
+            alur.length > 0 || uji.topik || uji.awaiting || uji.known ? (
+              <form action={resetUjiBot}>
+                <SubmitButton pending="Memulai..." className="adm-btn-line adm-btn-sm">Mulai percakapan baru</SubmitButton>
+              </form>
+            ) : undefined
+          }
+        >
+          <dl className="mb-4 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[170px_1fr]">
+            <dt className="text-mute">Ukuran yang dibahas</dt>
+            <dd>{uji.topik ? `${[...new Set(uji.topik.items.map((i) => i.label))].join(', ')} (${tahap[uji.topik.tahap]}${uji.topik.jumlah ? `, ${uji.topik.jumlah} ban` : ''})` : 'Belum ada'}</dd>
+            {uji.topik && (
+              <>
+                <dt className="text-mute">Pilihan yang ditawarkan</dt>
+                <dd className="break-words">{uji.topik.items.map((i) => i.merek).join(', ')}</dd>
+                <dt className="text-mute">Diingat sampai</dt>
+                <dd>{uji.sampai ? waktuWib(new Date(uji.sampai)) : '-'}</dd>
+              </>
+            )}
+            <dt className="text-mute">Cabang diingat</dt>
+            <dd>{uji.known ? namaCabang(uji.known) : 'Belum ada'}{uji.awaiting ? ', bot sedang menanyakan cabang' : ''}</dd>
+          </dl>
+          {alur.length ? (
+            <ol className="space-y-3 text-sm" aria-label="Isi percakapan uji">
+              {alur.map((l) => {
+                const [balas, keAdmin] = l.reply.split('\n\n[Ringkasan ke admin')
+                return (
+                  <li key={l.id} className="space-y-1.5">
+                    <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-soft px-3 py-2"><span className="sr-only">Pelanggan: </span>{l.input}</p>
+                    <pre className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-line bg-white px-3 py-2 font-sans"><span className="sr-only">Bot: </span>{balas}</pre>
+                    {keAdmin && <pre className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-[#cfcfcf] bg-white px-3 py-2 font-sans text-xs">{'[Ringkasan ke admin' + keAdmin}</pre>}
+                  </li>
+                )
+              })}
+            </ol>
+          ) : (
+            <p className="text-sm text-mute">Belum ada pesan di percakapan ini. Kirim pesan uji pertama lewat formulir.</p>
+          )}
+        </Section>
+
+        <Section
           id="riwayat"
           title="Uji terakhir"
+          wide
           description="Pilih salah satu untuk melihat balasannya lagi."
           actions={
             logs.length > 0 ? (

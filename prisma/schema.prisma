@@ -191,6 +191,12 @@ model BotConversation {
   awaitingBranch   Boolean   @default(false) // bot sedang menunggu jawaban 1 atau 2 untuk cabang
   pendingAction    String    @default("") // serah | ganti | stok, tindakan yang menunggu jawaban cabang
   pendingText      String    @default("") // pesan asal yang menunggu jawaban cabang
+  // Topik yang sedang dibahas (aturan di src/lib/bot/jumlah.ts). Kosong kalau tidak ada atau sudah kedaluwarsa.
+  topikUkuran      String    @default("") // ukuran yang ditanyakan (bentuk baku), dipisah koma
+  topikMerek       String    @default("") // JSON daftar pilihan yang sudah ditawarkan: [{ ukuran, label, merek }]
+  topikJumlah      Int? // jumlah ban yang diminta pelanggan, kalau sudah disebut
+  topikTahap       String    @default("") // jumlah: menunggu jumlah | merek: menunggu pilihan merek
+  topikSampai      DateTime? // topik dilupakan sesudah waktu ini (2 jam sejak balasan bot terakhir)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

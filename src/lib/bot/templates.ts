@@ -4,6 +4,11 @@ import { renderTemplate } from '../text/template'
 export const TEMPLATE_KEYS = [
   'sapaan',
   'tanyaUkuran',
+  'pilihanTipe',
+  'tanyaJumlah',
+  'stokJumlah',
+  'stokCabangLain',
+  'merekDipilih',
   'stokAda',
   'jasaAda',
   'tanyaCabang',
@@ -21,7 +26,28 @@ export type Templates = Record<TemplateKey, string>
 export const TEMPLATE_INFO: Record<TemplateKey, { label: string; when: string; vars: string[] }> = {
   sapaan: { label: 'Sapaan', when: 'Pesan pembuka dari tombol situs, belum menyebut ukuran.', vars: ['cabang'] },
   tanyaUkuran: { label: 'Minta ukuran', when: 'Pelanggan bertanya stok atau harga tanpa ukuran yang jelas.', vars: ['cabang'] },
-  stokAda: { label: 'Jawaban stok ada', when: 'Ukuran ada di stok dan jumlahnya lebih dari 0. Harga dan stok diambil dari Stok ban.', vars: ['cabang', 'ukuran', 'daftar'] },
+  pilihanTipe: {
+    label: 'Pilihan tipe',
+    when: 'Jawaban pertama saat pelanggan menyebut ukuran. Berisi merek dan harga tanpa stok. Merek yang stoknya 0 di semua cabang tidak disebut, kecuali merek by order (ditandai "pesan dulu").',
+    vars: ['cabang', 'ukuran', 'daftar'],
+  },
+  tanyaJumlah: { label: 'Tanya jumlah', when: 'Pelanggan bertanya stok atau ketersediaan tanpa menyebut jumlah ban.', vars: ['cabang', 'ukuran'] },
+  stokJumlah: {
+    label: 'Jawaban stok sesuai jumlah',
+    when: 'Pelanggan menyebut jumlah ban. Tiap merek ditulis "siap" kalau cukup; angka stok hanya muncul kalau kurang dari jumlah yang diminta.',
+    vars: ['cabang', 'ukuran', 'jumlah', 'daftar'],
+  },
+  stokCabangLain: {
+    label: 'Bantuan stok cabang lain',
+    when: 'Potongan kalimat di baris merek saat stok cabang pelanggan kurang tapi cabang lain punya. Kosongkan nama cabang di sini kalau tidak ingin menyebutnya.',
+    vars: ['jumlah', 'cabangLain'],
+  },
+  merekDipilih: {
+    label: 'Merek dipilih',
+    when: 'Pelanggan sudah memilih merek dan jumlahnya sudah diketahui. Percakapan lalu diserahkan ke admin cabang.',
+    vars: ['cabang', 'ukuran', 'merek', 'jumlah', 'stok', 'nomorAdmin', 'kontakAdmin'],
+  },
+  stokAda: { label: 'Jawaban stok ada', when: 'Pelanggan menyebut merek atau ring tanpa ukuran lengkap dan hasilnya sedikit. Harga dan stok diambil dari Stok ban.', vars: ['cabang', 'ukuran', 'daftar'] },
   jasaAda: { label: 'Jawaban harga jasa', when: 'Jasa (spooring, balance, nitrogen, dan lain-lain) ada di daftar Harga jasa.', vars: ['cabang', 'jasa', 'daftar'] },
   tanyaCabang: { label: 'Tanya cabang', when: 'Dikirim kalau cabang belum diketahui, sebelum menyebut stok yang tercatat per cabang atau sebelum serah terima. Jawaban berupa angka.', vars: ['pilihan'] },
   cabangDiganti: { label: 'Cabang diganti', when: 'Pelanggan memilih atau mengganti cabang.', vars: ['cabang'] },
@@ -36,7 +62,11 @@ export const TEMPLATE_INFO: Record<TemplateKey, { label: string; when: string; v
     when: 'Pelanggan menanyakan merek berstatus by order (diatur di Situs, tab Merek) dan stoknya kosong. Lalu diserahkan ke admin cabang.',
     vars: ['merek', 'cabang', 'ukuran', 'nomorAdmin', 'kontakAdmin'],
   },
-  ringkasanAdmin: { label: 'Ringkasan untuk admin', when: 'Dikirim ke nomor admin atau owner saat percakapan diserahkan.', vars: ['cabang', 'pelanggan', 'pertanyaan', 'hasil'] },
+  ringkasanAdmin: {
+    label: 'Ringkasan untuk admin',
+    when: 'Dikirim ke nomor admin atau owner saat percakapan diserahkan. Baris yang isiannya kosong (mis. merek belum dipilih) tidak ikut terkirim.',
+    vars: ['cabang', 'pelanggan', 'ukuran', 'merek', 'jumlah', 'pertanyaan', 'hasil'],
+  },
   penutupTidakTersedia: { label: 'Penutup tidak tersedia', when: 'Dikirim saat admin menandai barang tidak tersedia.', vars: ['cabang', 'ukuran'] },
   diLuarJam: { label: 'Di luar jam aktif', when: 'Pesan masuk di luar jam aktif bot.', vars: ['cabang', 'jamBuka'] },
 }
@@ -63,6 +93,11 @@ export const TEMPLATE_KE_ADMIN: readonly TemplateKey[] = ['ringkasanAdmin']
 export const DEFAULT_TEMPLATES: Templates = {
   sapaan: 'Halo kak, selamat datang di {cabang}. Kakak cari ban ukuran berapa? Contohnya 185/65 R15, nanti saya cek stok dan harganya.',
   tanyaUkuran: 'Boleh tahu ukuran bannya, kak? Contohnya 185/65 R15 atau 165-13, nanti saya cek stok dan harganya.',
+  pilihanTipe: 'Ini pilihan untuk ukuran {ukuran}, kak:\n{daftar}\n\nKakak butuh berapa? Agar kami cekkan stoknya.',
+  tanyaJumlah: 'Kakak butuh berapa ban untuk ukuran {ukuran}? Agar kami cekkan stoknya.',
+  stokJumlah: 'Untuk {jumlah} ban ukuran {ukuran} di {cabang}, kak:\n{daftar}\n\nKakak mau yang mana? Sebut mereknya atau nomornya saja.',
+  stokCabangLain: '{jumlah} bisa diambilkan dari {cabangLain}',
+  merekDipilih: 'Siap kak, {merek} ukuran {ukuran} untuk {jumlah} ban ({stok}). Kami teruskan ke admin {cabang} untuk diproses, admin akan membalas di chat ini ya. {kontakAdmin}',
   stokAda: 'Ini yang tersedia untuk ukuran {ukuran}, kak:\n{daftar}\nStok bisa berubah mengikuti kiriman distributor, jadi nanti dikonfirmasi lagi saat kakak pesan ya.',
   jasaAda: 'Untuk {jasa}, kak:\n{daftar}\nMau dijadwalkan ke {cabang}, kak?',
   tanyaCabang: 'Supaya admin yang membalas sesuai, kakak pilih cabangnya ya:\n{pilihan}\nBalas dengan angka saja, misalnya 1.',
@@ -70,7 +105,7 @@ export const DEFAULT_TEMPLATES: Templates = {
   serahAdmin: 'Terima kasih kak, pertanyaannya kami teruskan ke admin {cabang} untuk dicek langsung. Admin akan membalas di chat ini. {kontakAdmin}',
   tersediaCabangLain: 'Mohon maaf kak, {ukuran} sedang kosong di {cabang}, tapi tersedia di cabang {cabangLain}. Pertanyaannya kami teruskan ke admin {cabang} supaya bisa dibantu, admin akan membalas di chat ini ya. {kontakAdmin}',
   merekByOrder: 'Untuk {merek} ukuran {ukuran}, stoknya belum ada di {cabang}, kak, tapi bisa dipesan dulu. Pertanyaannya kami teruskan ke admin {cabang} untuk info harga dan perkiraan waktu datangnya, admin akan membalas di chat ini ya. {kontakAdmin}',
-  ringkasanAdmin: 'Ada pertanyaan yang perlu dijawab.\nCabang: {cabang}\nPelanggan: {pelanggan}\nPertanyaan: {pertanyaan}\nHasil pencarian: {hasil}',
+  ringkasanAdmin: 'Ada pertanyaan yang perlu dijawab.\nCabang: {cabang}\nPelanggan: {pelanggan}\nUkuran: {ukuran}\nMerek: {merek}\nJumlah: {jumlah}\nPertanyaan: {pertanyaan}\nHasil pencarian: {hasil}',
   penutupTidakTersedia: 'Mohon maaf kak, {ukuran} belum tersedia di {cabang} saat ini. Terima kasih sudah menghubungi kami, kabari saja kalau butuh ukuran lain ya.',
   diLuarJam: 'Halo kak, terima kasih sudah menghubungi {cabang}. Saat ini kami di luar jam layanan ({jamBuka}). Pesan kakak sudah kami terima dan akan dibalas pada jam buka ya.',
 }
@@ -96,6 +131,8 @@ export const SAMPLE_VARS: Record<string, string> = {
   jamBuka: '08.00 sampai 17.00',
   cabangLain: 'Bejo Ban Karanglo',
   merek: 'Merek Contoh',
+  jumlah: '4',
+  stok: 'siap',
 }
 
 export const preview = (tpl: string) => renderTemplate(tpl, SAMPLE_VARS)

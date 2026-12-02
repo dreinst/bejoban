@@ -12,6 +12,8 @@ import { mergeSettings } from '@/lib/ongkir/calc'
 import { loadShippingSettings } from '@/lib/ongkir/db-source'
 import { mergeBot, normalizeNumber, type BotSettings } from '@/lib/bot/policy'
 import { loadBotSettings, loadSosmed, loadTemplates, runBot } from '@/lib/bot/respond'
+import { bacaUji, hapusUji, simpanUji } from '@/lib/bot/uji'
+import { topikSampai } from '@/lib/bot/jumlah'
 import { CHANNELS, CHANNEL_LABEL, DEFAULT_SOSMED, DEFAULT_TEMPLATES, TEMPLATE_INFO, galatIsian, isianTakDikenal, TEMPLATE_KEYS, type Channel, type TemplateKey } from '@/lib/bot/templates'
 import { applyImport, gabungRingkasan, simpanRingkasan, type ImportSource, type RingkasanImpor } from '@/lib/tire/import'
 import { fetchSheetCsv, sheetCsvUrl } from '@/lib/tire/sheet'
@@ -422,26 +424,47 @@ export async function testBot(fd: FormData) {
   await requireOwner()
   const input = str(fd, 'q', 500)
   if (!input) go('/admin/chatbot/uji', 'Ketik pesan uji dulu', 'err')
-  const known = str(fd, 'known', 40)
+  const now = new Date()
+  // Percakapan uji berlanjut dari pesan sebelumnya (topik, pertanyaan cabang, cabang diingat) sampai owner memulai yang baru.
+  const st = await bacaUji(now)
+  const known = str(fd, 'known', 40) || st.known
   const pending = str(fd, 'pending', 500)
   // Saklar stok per cabang untuk uji ini saja: kosong = ikut pengaturan.
   const per = str(fd, 'perCabang', 5)
+  const awaiting = pending ? { action: 'stok' as const, text: pending } : st.awaiting
   const o = await runBot(input, '0857 0000 0000', {
     knownBranch: known || undefined,
-    awaiting: pending ? { action: 'stok', text: pending } : null,
+    awaiting,
+    topik: st.topik,
     ...(per === 'on' || per === 'off' ? { stokPerCabang: per === 'on' } : {}),
   })
   const reply = o.reply + (o.adminNote ? `\n\n[Ringkasan ke admin ${o.adminNumber || '(nomor admin belum diisi)'}]\n${o.adminNote}` : '')
+  const topik = o.topik === undefined ? st.topik : o.topik
+  const tandaTopik = topik ? ` [topik ${topik.ukuran.join(', ')}, tahap ${topik.tahap}${topik.jumlah ? `, ${topik.jumlah} ban` : ''}]` : ''
   const log = await db.botLog.create({
     data: {
       source: 'UJI',
       input,
       reply,
       handoff: o.kind === 'serah',
-      reason: `${o.kind}${known ? ` [cabang diingat ${known}]` : ''}${pending ? ' [menunggu jawaban cabang]' : ''}${per === 'on' ? ' [stok per cabang nyala]' : per === 'off' ? ' [stok per cabang mati]' : ''}${o.branchSlug ? ` (cabang ${o.branchSlug})` : ' (cabang tidak dikenali)'}: ${o.reason}`,
+      reason: `${o.kind}${known ? ` [cabang diingat ${known}]` : ''}${awaiting ? ' [menunggu jawaban cabang]' : ''}${per === 'on' ? ' [stok per cabang nyala]' : per === 'off' ? ' [stok per cabang mati]' : ''}${tandaTopik}${o.branchSlug ? ` (cabang ${o.branchSlug})` : ' (cabang tidak dikenali)'}: ${o.reason}`,
     },
   })
+  await simpanUji({
+    topik,
+    sampai: o.topik ? topikSampai(now).toISOString() : topik ? st.sampai : null,
+    awaiting: o.kind === 'tanya_cabang' ? o.awaiting : null,
+    known: o.branchChosen || known,
+    mulai: st.mulai || log.id,
+  })
   redirect(`/admin/chatbot/uji?log=${log.id}`)
+}
+
+// Mulai percakapan uji baru: topik, pertanyaan cabang, dan cabang yang diingat dilupakan. Riwayat uji tetap ada.
+export async function resetUjiBot() {
+  await requireOwner()
+  await hapusUji()
+  go('/admin/chatbot/uji', 'Percakapan uji baru dimulai')
 }
 
 const time = (v: string, fallback: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fallback)
@@ -461,6 +484,7 @@ export async function saveBotHours(fd: FormData) {
     gapSec: Math.min(int(fd, 'gapSec'), 3600),
     dailyLimit: Math.min(int(fd, 'dailyLimit'), 5000),
     muteHours: Math.max(1, Math.min(int(fd, 'muteHours') || 6, 168)),
+    adminDiamJam: Math.max(1, Math.min(int(fd, 'adminDiamJam') || 12, 168)),
     branchMemoryDays: Math.max(1, Math.min(int(fd, 'branchMemoryDays') || 30, 365)),
     branchWaitMin: Math.max(1, Math.min(int(fd, 'branchWaitMin') || 15, 1440)),
     restrictNumbers: fd.get('restrictNumbers') === 'on',
@@ -580,6 +604,7 @@ export async function markConversation(fd: FormData) {
 export async function clearBotLogs() {
   const s = await requireOwner()
   await db.botLog.deleteMany({ where: { source: 'UJI' } })
+  await hapusUji()
   await catat(s, 'hapus', 'log_uji_bot')
   go('/admin/chatbot/uji', 'Riwayat uji dihapus')
 }
