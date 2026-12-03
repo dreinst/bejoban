@@ -15,6 +15,7 @@ export type BotSettings = {
   branchAliases: Record<string, string[]> // kata lain pengenal cabang, kunci: slug
   ownerNumber: string // dipakai kalau cabang tidak dikenali atau nomor admin kosong
   stokPerCabang: boolean // true: stok bercabang hanya disebut untuk cabang pelanggan, cabang ditanyakan dulu
+  tanyaStokKeAdmin: boolean // true: barang yang tidak bisa dijawab dari stok ditanyakan ke admin cabang (templat Stok dicek admin)
 }
 
 export const DEFAULT_BOT: BotSettings = {
@@ -33,6 +34,7 @@ export const DEFAULT_BOT: BotSettings = {
   branchAliases: { karanglo: ['singosari'] },
   ownerNumber: '',
   stokPerCabang: true,
+  tanyaStokKeAdmin: true,
 }
 
 export const mergeBot = (saved: (Partial<BotSettings> & { numbers?: string[] }) | null | undefined): BotSettings => {

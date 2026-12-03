@@ -109,3 +109,18 @@ test('bot diam kalau admin membalas dari HP dalam 12 jam terakhir, termasuk chat
   assert.equal(diam14.balas, '')
   await m.db.setting.update({ where: { key: 'bot' }, data: { value: s.value } })
 })
+
+test('tanya stok ke admin (bawaan menyala): merek by order tanpa baris di Stok ban', async () => {
+  await m.db.brand.create({ data: { name: 'Omega Contoh', byOrder: true } })
+  const CHAT4 = '6285700000004@c.us'
+  const a = await kirim(CHAT4, 'Halo kak Cabang Contoh Batu, ada omega 185/65 R15? butuh 4', menit(0))
+  assert.equal(a.balas, 'Sebentar ya kak, tim kami akan menjawab chat ini.')
+  assert.ok(a.log?.handoff)
+  const ke = await m.db.botLog.findFirstOrThrow({ where: { reason: 'ringkasan untuk admin', sender: '6281100000001' }, orderBy: { id: 'desc' } })
+  assert.ok(ke.reply.startsWith('Mohon dicek, apakah stok Omega Contoh ukuran 185/65 R15 ada? Kalau habis, perlu dicarikan di distributor.'), ke.reply)
+  for (const baris of ['Pelanggan: 6285700000004', 'Jumlah: 4 ban', 'Pertanyaan: Halo kak Cabang Contoh Batu, ada omega 185/65 R15? butuh 4']) assert.ok(ke.reply.includes(baris), baris)
+  const conv = await m.db.botConversation.findFirstOrThrow({ where: { chatId: CHAT4 } })
+  assert.equal(conv.status, 'DISERAHKAN')
+  const lagi = await kirim(CHAT4, 'gimana kak?', menit(3))
+  assert.equal(lagi.balas, '', 'bot diam sesudah diserahkan')
+})

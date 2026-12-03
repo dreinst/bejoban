@@ -16,7 +16,9 @@ export const TEMPLATE_KEYS = [
   'serahAdmin',
   'tersediaCabangLain',
   'merekByOrder',
+  'tanyaAdminPelanggan',
   'ringkasanAdmin',
+  'tanyaAdminStok',
   'penutupTidakTersedia',
   'diLuarJam',
 ] as const
@@ -62,6 +64,16 @@ export const TEMPLATE_INFO: Record<TemplateKey, { label: string; when: string; v
     when: 'Pelanggan menanyakan merek berstatus by order (diatur di Situs, tab Merek) dan stoknya kosong. Lalu diserahkan ke admin cabang.',
     vars: ['merek', 'cabang', 'ukuran', 'nomorAdmin', 'kontakAdmin'],
   },
+  tanyaAdminPelanggan: {
+    label: 'Stok dicek admin',
+    when: 'Saklar "Tanya stok ke admin" menyala dan barangnya tidak bisa dijawab dari stok: merek by order yang belum ada di Stok ban, ukuran atau merek yang tidak ada di daftar, atau merek yang diminta stoknya 0 di semua cabang. Dikirim ke pelanggan, lalu admin cabang ditanya stoknya.',
+    vars: ['cabang', 'ukuran', 'merek', 'barang', 'nomorAdmin', 'kontakAdmin'],
+  },
+  tanyaAdminStok: {
+    label: 'Tanya stok ke admin',
+    when: 'Dikirim ke nomor admin cabang (atau owner kalau nomor admin kosong) bersamaan dengan templat Stok dicek admin. Baris yang isiannya kosong tidak ikut terkirim.',
+    vars: ['cabang', 'pelanggan', 'ukuran', 'merek', 'barang', 'jumlah', 'pertanyaan', 'hasil'],
+  },
   ringkasanAdmin: {
     label: 'Ringkasan untuk admin',
     when: 'Dikirim ke nomor admin atau owner saat percakapan diserahkan. Baris yang isiannya kosong (mis. merek belum dipilih) tidak ikut terkirim.',
@@ -88,7 +100,7 @@ export function galatIsian(takDikenal: string[], dikenal: readonly string[]): st
 }
 
 // Templat yang dikirim ke admin atau owner; sisanya dikirim ke pelanggan.
-export const TEMPLATE_KE_ADMIN: readonly TemplateKey[] = ['ringkasanAdmin']
+export const TEMPLATE_KE_ADMIN: readonly TemplateKey[] = ['ringkasanAdmin', 'tanyaAdminStok']
 
 export const DEFAULT_TEMPLATES: Templates = {
   sapaan: 'Halo kak, selamat datang di {cabang}. Kakak cari ban ukuran berapa? Contohnya 185/65 R15, nanti saya cek stok dan harganya.',
@@ -106,6 +118,8 @@ export const DEFAULT_TEMPLATES: Templates = {
   tersediaCabangLain: 'Mohon maaf kak, {ukuran} sedang kosong di {cabang}, tapi tersedia di cabang {cabangLain}. Pertanyaannya kami teruskan ke admin {cabang} supaya bisa dibantu, admin akan membalas di chat ini ya. {kontakAdmin}',
   merekByOrder: 'Untuk {merek} ukuran {ukuran}, stoknya belum ada di {cabang}, kak, tapi bisa dipesan dulu. Pertanyaannya kami teruskan ke admin {cabang} untuk info harga dan perkiraan waktu datangnya, admin akan membalas di chat ini ya. {kontakAdmin}',
   ringkasanAdmin: 'Ada pertanyaan yang perlu dijawab.\nCabang: {cabang}\nPelanggan: {pelanggan}\nUkuran: {ukuran}\nMerek: {merek}\nJumlah: {jumlah}\nPertanyaan: {pertanyaan}\nHasil pencarian: {hasil}',
+  tanyaAdminPelanggan: 'Sebentar ya kak, tim kami akan menjawab chat ini.',
+  tanyaAdminStok: 'Mohon dicek, apakah stok {barang} ada? Kalau habis, perlu dicarikan di distributor.\nCabang: {cabang}\nPelanggan: {pelanggan}\nUkuran: {ukuran}\nMerek: {merek}\nJumlah: {jumlah}\nPertanyaan: {pertanyaan}\nBalas pelanggan langsung di chat itu, bot sudah diam.',
   penutupTidakTersedia: 'Mohon maaf kak, {ukuran} belum tersedia di {cabang} saat ini. Terima kasih sudah menghubungi kami, kabari saja kalau butuh ukuran lain ya.',
   diLuarJam: 'Halo kak, terima kasih sudah menghubungi {cabang}. Saat ini kami di luar jam layanan ({jamBuka}). Pesan kakak sudah kami terima dan akan dibalas pada jam buka ya.',
 }
@@ -133,6 +147,7 @@ export const SAMPLE_VARS: Record<string, string> = {
   merek: 'Merek Contoh',
   jumlah: '4',
   stok: 'siap',
+  barang: 'Merek Contoh ukuran 185/65 R15',
 }
 
 export const preview = (tpl: string) => renderTemplate(tpl, SAMPLE_VARS)

@@ -174,7 +174,10 @@ test('merek atau ring saja yang terlalu banyak hasilnya: minta ukuran, bukan kir
   const o = handle('ada alfa?', many, ctx)
   assert.equal(o.kind, 'tanya_ukuran')
   assert.ok(!o.reply.includes('Rp'))
-  assert.equal(handle('ring 15', tires, ctx).kind, 'tanya_ukuran')
+  // Sejak 3 Desember 2026 ring atau merek dengan pilihan sedikit dijawab daftar tipe dan harga tanpa stok.
+  const r = handle('ring 15 ada apa aja?', tires, ctx)
+  assert.equal(r.kind, 'pilihan_tipe')
+  assert.ok(!/stok \d|siap|tinggal/.test(r.reply.replace('cekkan stoknya', '')))
 })
 
 test('nama variabel templat ditampilkan huruf kecil berspasi', async () => {
@@ -183,6 +186,6 @@ test('nama variabel templat ditampilkan huruf kecil berspasi', async () => {
   assert.equal(namaVariabel('cabang'), 'cabang')
   assert.equal(namaVariabel('cabangLain'), 'cabang lain')
   // Semua templat ada di salah satu kelompok tabel Templat pesan.
-  assert.equal(TEMPLATE_KEYS.length, 17)
+  assert.equal(TEMPLATE_KEYS.length, 19)
   assert.ok(TEMPLATE_KE_ADMIN.every((k) => k in TEMPLATE_INFO))
 })

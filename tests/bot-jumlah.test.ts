@@ -324,3 +324,110 @@ test('bot diam di chat yang dibalas admin dari HP dalam 12 jam terakhir', () => 
   assert.equal(adminBaruMembalas(null, now, 12), false, 'admin belum pernah membalas')
   assert.equal(adminBaruMembalas(new Date('2026-12-02T08:00:00Z'), now, 1), false, 'batas jam bisa diatur')
 })
+
+// ---------- Merek atau ring tanpa ukuran lengkap (3 Desember 2026) ----------
+
+test('merek tanpa ukuran: tipe dan harga per ukuran tanpa stok, lalu jumlah dicek seperti biasa', () => {
+  const kirim = chat('batu')
+  const p = kirim('ada alfa kak?')
+  assert.equal(p.kind, 'pilihan_tipe')
+  assert.match(p.reply, /185\/65 R15:\n- Alfa Contoh: Rp 520\.000 \(harga asal Rp 570\.000, potongan Rp 50\.000\)/)
+  assert.match(p.reply, /195\/65 R15:\n- Alfa Contoh: Rp 650\.000/)
+  assert.ok(!/stok \d|siap|tinggal/.test(p.reply.replace('cekkan stoknya', '')), 'tanpa stok')
+  assert.deepEqual(p.topik?.ukuran, ['185/65R15', '195/65R15'])
+  const s = kirim('butuh 4')
+  assert.equal(s.kind, 'stok_jumlah')
+  assert.match(s.reply, /1\. Alfa Contoh: .*siap/)
+  assert.match(s.reply, /2\. Alfa Contoh: Rp 650\.000, siap/)
+})
+
+test('ring tanpa ukuran: daftar tipe tanpa stok, cabang tidak ditanyakan dulu', () => {
+  const o = handle('ring 15 ada apa aja?', tires, ctx)
+  assert.equal(o.kind, 'pilihan_tipe')
+  assert.equal(o.awaiting, null)
+  assert.ok(o.reply.includes('Beta Elite') && o.reply.includes('Gamma Kinergy') && !o.reply.includes('Delta'))
+})
+
+test('merek atau ring dengan pilihan terlalu banyak: minta ukuran lengkap', () => {
+  const banyak = Array.from({ length: 9 }, (_, i) => ban(`1${70 + i}/65R14`, 'Alfa Contoh', 500000, 3, 'batu'))
+  const o = handle('ada alfa ring 14?', banyak, { ...ctx, knownBranch: 'batu' })
+  assert.equal(o.kind, 'tanya_ukuran')
+  assert.ok(!o.reply.includes('Rp'))
+  assert.equal(o.topik, null)
+})
+
+test('merek tanpa ukuran dengan jumlah dan satu pilihan: langsung diserahkan', () => {
+  const o = handle('butuh 2 gamma kak', tires, { ...ctx, knownBranch: 'karanglo' })
+  assert.equal(o.kind, 'serah')
+  assert.match(o.reply, /Gamma Kinergy ukuran 185\/65 R15 untuk 2 ban \(siap\)/)
+})
+
+// ---------- Tanya stok ke admin (saklar, bawaan menyala di Pengaturan bot) ----------
+
+const ctxTanya: BotContext = { ...ctx, tanyaStokKeAdmin: true, byOrderBrands: ['Omega', 'Falken'], merekDikenal: ['Alfa', 'Beta', 'Omega', 'Falken', 'Bridgestone'] }
+const TUNGGU = 'Sebentar ya kak, tim kami akan menjawab chat ini.'
+
+test('tanya admin: merek by order yang belum ada di Stok ban', () => {
+  const o = handle(BATU + 'ada falken 185/65 R15? butuh 4', tires, ctxTanya)
+  assert.equal(o.kind, 'serah')
+  assert.equal(o.status, 'DISERAHKAN')
+  assert.equal(o.reply, TUNGGU)
+  assert.equal(o.adminNumber, '6281100000001')
+  const n = o.adminNote ?? ''
+  assert.ok(n.startsWith('Mohon dicek, apakah stok Falken ukuran 185/65 R15 ada? Kalau habis, perlu dicarikan di distributor.'), n)
+  for (const b of ['Cabang: Bejo Ban Batu', 'Ukuran: 185/65 R15', 'Merek: Falken', 'Jumlah: 4 ban', 'Pertanyaan: Halo kak Bejo Ban Batu, ada falken 185/65 R15? butuh 4']) assert.ok(n.includes(b), b)
+  assert.equal(o.topik, null)
+})
+
+test('tanya admin: merek yang tidak ada di daftar stok dan ukuran yang tidak ada di daftar', () => {
+  const m = handle(BATU + 'ada bridgestone 185/65 R15?', tires, ctxTanya)
+  assert.equal(m.reply, TUNGGU)
+  assert.ok(m.adminNote?.includes('stok Bridgestone ukuran 185/65 R15 ada?'))
+  const u = handle(BATU + 'ada 205/45 R17?', tires, ctxTanya)
+  assert.equal(u.reply, TUNGGU)
+  assert.ok(u.adminNote?.includes('apakah stok ukuran 205/45 R17 ada?'))
+  assert.ok(!/^Merek:/m.test(u.adminNote ?? ''), 'merek tidak disebut: barisnya dibuang')
+})
+
+test('tanya admin: merek yang diminta stoknya 0 di semua cabang, nomor admin kosong jatuh ke owner', () => {
+  const o = handle('ada delta 185/65 R15 kak?', tires, { ...ctxTanya, knownBranch: 'karanglo', adminNumbers: {} })
+  assert.equal(o.reply, TUNGGU)
+  assert.equal(o.adminNumber, '6281100000009')
+  assert.ok(o.adminNote?.includes('stok Delta Nol ukuran 185/65 R15 ada?'))
+  // Merek tanpa ukuran yang stoknya 0: juga ditanyakan ke admin.
+  const r = handle('ada delta?', tires, { ...ctxTanya, knownBranch: 'batu' })
+  assert.equal(r.reply, TUNGGU)
+  assert.ok(r.adminNote?.includes('Merek: Delta Nol'))
+})
+
+test('tanya admin: cabang belum diketahui ditanyakan dulu, lalu admin cabang itu yang ditanya', () => {
+  const tanya = handle('ada falken 185/65 R15?', tires, ctxTanya)
+  assert.equal(tanya.kind, 'tanya_cabang')
+  const o = handle('2', tires, { ...ctxTanya, awaiting: tanya.awaiting })
+  assert.equal(o.reply, TUNGGU)
+  assert.equal(o.adminNumber, '6281100000002')
+})
+
+test('tanya admin di tengah topik: merek lain yang tidak ada di ukuran itu', () => {
+  const t = handle('ada 185/65 R15?', tires, { ...ctxTanya, knownBranch: 'batu' }).topik
+  const o = handle('kalau bridgestone ada?', tires, { ...ctxTanya, knownBranch: 'batu', topik: t })
+  assert.equal(o.reply, TUNGGU)
+  assert.ok(o.adminNote?.includes('Ukuran: 185/65 R15'))
+})
+
+test('saklar tanya admin mati: perilaku lama', () => {
+  const mati = { ...ctxTanya, tanyaStokKeAdmin: false }
+  const b = handle(BATU + 'ada falken 185/65 R15?', tires, mati)
+  assert.equal(b.kind, 'serah')
+  assert.ok(b.reply.includes('bisa dipesan dulu'), 'templat Merek by order')
+  const m = handle(BATU + 'ada bridgestone 185/65 R15?', tires, mati)
+  assert.equal(m.kind, 'pilihan_tipe', 'merek yang tidak ada di data stok tidak dikenali seperti dulu')
+  const u = handle(BATU + 'ada 205/45 R17?', tires, mati)
+  assert.ok(u.reply.startsWith('Terima kasih kak'), 'templat Serah ke admin')
+})
+
+test('stok yang bisa dijawab tetap dijawab walau saklar tanya admin menyala', () => {
+  const o = handle(BATU + 'ada 185/65 R15?', tires, ctxTanya)
+  assert.equal(o.kind, 'pilihan_tipe')
+  assert.ok(o.reply.includes('Omega Prima'), 'by order yang punya baris tetap ditawarkan "pesan dulu"')
+})

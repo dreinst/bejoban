@@ -115,7 +115,8 @@ test('saklar mati: cabang diabaikan, semua baris satu stok seperti dulu', () => 
 })
 
 test('pertanyaan cabang tidak dijawab: diserahkan ke owner tanpa menyebut stok bercabang', () => {
-  const o = handle('halo?', bercabang, { ...ctx, awaiting: { action: 'stok', text: 'ada alfa ring 15?' } })
+  // Merek yang stoknya 0 di semua cabang (pertanyaan merek atau ring yang masih bisa dijawab kini dijawab pilihan tanpa stok).
+  const o = handle('halo?', bercabang, { ...ctx, awaiting: { action: 'stok', text: 'ada delta ring 16?' } })
   assert.equal(o.kind, 'serah')
   assert.equal(o.adminNumber, '6281100000009')
   assert.ok(!o.reply.includes('Rp'))

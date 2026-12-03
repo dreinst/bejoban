@@ -49,6 +49,13 @@ export default async function PengaturanWhatsapp() {
                   defaultChecked={s.stokPerCabang}
                   hint="Menyala: bot hanya menyebut stok cabang pelanggan dan menanyakan cabangnya dulu kalau belum tahu. Kalau cabang itu kosong tapi cabang lain ada, bot menyebut nama cabang lain tanpa angka lalu menyerahkan ke admin. Stok tanpa cabang tetap dijawab langsung. Mati: stok semua cabang dianggap satu."
                 />
+                <CheckField
+                  className="sm:col-span-3"
+                  label="Tanya stok ke admin"
+                  name="tanyaStokKeAdmin"
+                  defaultChecked={s.tanyaStokKeAdmin}
+                  hint="Menyala: kalau merek by order belum ada di Stok ban, ukuran atau merek tidak ada di daftar, atau merek yang diminta stoknya 0 di semua cabang, bot membalas pelanggan dengan templat Stok dicek admin lalu menanyakan stoknya ke admin cabang (atau owner kalau nomor admin kosong). Mati: bot menyerahkan ke admin seperti sebelumnya."
+                />
               </FormGrid>
               <details id="lanjutan" open={daftarKosong} className="mt-5 rounded-[10px] border border-line px-4 py-3">
                 <summary className="min-h-6 cursor-pointer max-md:flex max-md:min-h-11 max-md:items-center text-sm font-semibold text-ink">Pengaturan lanjutan</summary>

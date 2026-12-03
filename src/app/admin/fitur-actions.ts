@@ -489,6 +489,7 @@ export async function saveBotHours(fd: FormData) {
     branchWaitMin: Math.max(1, Math.min(int(fd, 'branchWaitMin') || 15, 1440)),
     restrictNumbers: fd.get('restrictNumbers') === 'on',
     stokPerCabang: fd.get('stokPerCabang') === 'on',
+    tanyaStokKeAdmin: fd.get('tanyaStokKeAdmin') === 'on',
     testNumbers,
   })
   await saveSetting('bot', next)
