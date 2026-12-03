@@ -8,7 +8,7 @@ export function AreaPlaceholder({ path }: { path: string }) {
   if (!area) throw new Error(`Area ${path} belum terdaftar di src/lib/area.ts`);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-6">
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4 md:p-8">
       <Link href="/" className="text-style-body-s text-fg-muted hover:text-fg">
         &larr; Beranda
       </Link>

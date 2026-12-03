@@ -1,0 +1,145 @@
+/**
+ * Hak akses per peran. Satu sumber untuk proxy, penjaga halaman, aksi server, dan sidebar.
+ * Matriks mengikuti papan "Hak Akses (Draf 2)" dan section "Fitur Andrew" di Figma.
+ * Berkas ini murni (tanpa database dan tanpa Next) supaya bisa dites dan dipakai di proxy.
+ */
+
+export type Peran = "owner" | "admin";
+
+/** Isi sesi yang dipakai di seluruh aplikasi. Admin selalu punya cabangId, owner null. */
+export type Sesi = {
+  uid: number;
+  peran: Peran;
+  cabangId: number | null;
+  username: string;
+};
+
+export type Halaman = {
+  jalur: string;
+  judul: string;
+  peran: readonly Peran[];
+};
+
+const SEMUA: readonly Peran[] = ["owner", "admin"];
+const OWNER: readonly Peran[] = ["owner"];
+
+/**
+ * Halaman yang dijaga. Jalur yang tidak terdaftar di sini tidak dijaga peran (misalnya /masuk dan /style).
+ * Halaman baru di dalam src/app/(aplikasi) WAJIB didaftarkan di sini (dicek oleh tests/halaman-dijaga.test.ts).
+ */
+export const daftarHalaman: readonly Halaman[] = [
+  { jalur: "/kasir", judul: "Kasir", peran: SEMUA },
+  { jalur: "/stok", judul: "Stok lintas cabang", peran: SEMUA },
+  { jalur: "/barang-masuk", judul: "Barang masuk", peran: SEMUA },
+  { jalur: "/opname", judul: "Stok opname", peran: SEMUA },
+  { jalur: "/peringatan", judul: "Peringatan stok", peran: SEMUA },
+  // Admin mengajukan harga dan diskon, owner menyetujui.
+  { jalur: "/harga", judul: "Persetujuan harga dan diskon", peran: SEMUA },
+  // Admin hanya melihat produk, owner mengelola (aksi ubah dijaga terpisah).
+  { jalur: "/produk", judul: "Produk", peran: SEMUA },
+  { jalur: "/akses-ditolak", judul: "Akses ditolak", peran: SEMUA },
+  { jalur: "/dashboard", judul: "Dashboard", peran: OWNER },
+  { jalur: "/forecasting", judul: "Forecasting dan restock", peran: OWNER },
+  { jalur: "/pengaturan", judul: "Pengaturan", peran: OWNER },
+  { jalur: "/kategori", judul: "Kategori produk", peran: OWNER },
+  { jalur: "/laporan", judul: "Laporan dan rekap", peran: OWNER },
+  { jalur: "/log", judul: "Log aktivitas", peran: OWNER },
+];
+
+/** Halaman yang memuat jalur ini (cocok persis atau sebagai awalan segmen). */
+export function cariHalaman(jalur: string): Halaman | undefined {
+  return daftarHalaman.find((h) => jalur === h.jalur || jalur.startsWith(`${h.jalur}/`));
+}
+
+/** true kalau halaman tidak dijaga peran, atau peran sesi termasuk yang boleh. */
+export function bolehBukaHalaman(sesi: Pick<Sesi, "peran">, jalur: string): boolean {
+  const h = cariHalaman(jalur);
+  return !h || h.peran.includes(sesi.peran);
+}
+
+/** Beranda tiap peran: admin cabang ke Kasir cabangnya, owner ke Dashboard semua cabang. */
+export function berandaPeran(sesi: Pick<Sesi, "peran">): string {
+  return sesi.peran === "owner" ? "/dashboard" : "/kasir";
+}
+
+/**
+ * Tujuan sesudah masuk. Alamat `ke` hanya dipakai kalau jalur internal dan boleh dibuka peran itu,
+ * supaya tautan dari luar tidak bisa membelokkan ke situs lain.
+ */
+export function tujuanSesudahMasuk(sesi: Pick<Sesi, "peran">, ke: string | null | undefined): string {
+  if (ke && ke.startsWith("/") && !ke.startsWith("//") && !ke.startsWith("/\\") && ke !== "/masuk") {
+    const jalur = ke.split(/[?#]/)[0];
+    if (cariHalaman(jalur) && bolehBukaHalaman(sesi, jalur)) return ke;
+  }
+  return berandaPeran(sesi);
+}
+
+/* ---------- Aksi ---------- */
+
+/** Owner boleh mengubah stok semua cabang, admin hanya cabangnya sendiri. */
+export function bolehUbahStokCabang(sesi: Pick<Sesi, "peran" | "cabangId">, cabangId: number): boolean {
+  if (sesi.peran === "owner") return true;
+  return sesi.cabangId !== null && sesi.cabangId === cabangId;
+}
+
+/** Semua peran boleh melihat stok kedua cabang. */
+export function bolehLihatStokSemuaCabang(sesi: Pick<Sesi, "peran">): boolean {
+  return sesi.peran === "owner" || sesi.peran === "admin";
+}
+
+/** Forecasting, rekomendasi restock, dan ubah status rekomendasi hanya untuk owner. */
+export function bolehKelolaForecasting(sesi: Pick<Sesi, "peran">): boolean {
+  return sesi.peran === "owner";
+}
+
+/* ---------- Menu ---------- */
+
+export type IkonMenu =
+  | "dashboard"
+  | "kasir"
+  | "stok"
+  | "barang-masuk"
+  | "opname"
+  | "peringatan"
+  | "persetujuan"
+  | "forecasting"
+  | "pengaturan";
+
+export type ItemMenu = { jalur: string; label: string; ikon: IkonMenu; lencana?: "pengajuan" };
+
+// Urutan menu persis seperti "Perbandingan sidebar" di Figma.
+const menuAdmin: ItemMenu[] = [
+  { jalur: "/kasir", label: "Kasir", ikon: "kasir" },
+  { jalur: "/stok", label: "Stok lintas cabang", ikon: "stok" },
+  { jalur: "/barang-masuk", label: "Barang masuk", ikon: "barang-masuk" },
+  { jalur: "/opname", label: "Stok opname", ikon: "opname" },
+  { jalur: "/peringatan", label: "Peringatan stok", ikon: "peringatan" },
+];
+
+const menuOwner: ItemMenu[] = [
+  { jalur: "/dashboard", label: "Dashboard", ikon: "dashboard" },
+  { jalur: "/kasir", label: "Kasir", ikon: "kasir" },
+  { jalur: "/stok", label: "Stok lintas cabang", ikon: "stok" },
+  { jalur: "/barang-masuk", label: "Barang masuk", ikon: "barang-masuk" },
+  { jalur: "/opname", label: "Stok opname", ikon: "opname" },
+  { jalur: "/harga", label: "Persetujuan", ikon: "persetujuan", lencana: "pengajuan" },
+  { jalur: "/forecasting", label: "Forecasting", ikon: "forecasting" },
+  { jalur: "/pengaturan", label: "Pengaturan", ikon: "pengaturan" },
+];
+
+export function menuPeran(peran: Peran): ItemMenu[] {
+  return peran === "owner" ? menuOwner : menuAdmin;
+}
+
+/* ---------- Nama tampil ---------- */
+
+/** Nama di sidebar dan halaman 403. Tabel pengguna belum punya kolom nama, jadi diturunkan dari peran dan cabang. */
+export function namaTampil(peran: Peran, namaCabang: string | null): { nama: string; keterangan: string } {
+  if (peran === "owner") return { nama: "Owner", keterangan: "Semua cabang" };
+  return { nama: `Admin ${namaCabang ?? "cabang"}`, keterangan: "Admin cabang" };
+}
+
+/** Label tombol kembali di halaman 403, misalnya "Kasir Toko Utama" atau "Dashboard". */
+export function labelBeranda(peran: Peran, namaCabang: string | null): string {
+  return peran === "owner" ? "Dashboard" : `Kasir ${namaCabang ?? "cabang"}`;
+}
