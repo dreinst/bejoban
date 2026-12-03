@@ -436,7 +436,8 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
       return { ...say('tanya_ukuran', renderTemplate(tpl.tanyaUkuran, { cabang }), `${what}: ${items.length} pilihan, terlalu banyak, minta ukuran lengkap`, `${what}: ${items.length} pilihan`), topik: null }
     }
     sz = dipakai
-    const t: Topik = { ukuran: sz.map((z) => z.norm), items, jumlah: n, tahap: 'jumlah' }
+    // Merek disebut dan hanya satu pilihan: dianggap sudah memilih, jadi jumlah berikutnya langsung diserahkan.
+    const t: Topik = { ukuran: sz.map((z) => z.norm), items, jumlah: n, tahap: terms.length && items.length === 1 ? 'dipilih' : 'jumlah' }
     const ukuran = labelTopik(t)
     const ps = items.map(pilihanDari)
     const daftar = daftarPer(items, (it, i) => `- ${it.merek}: ${hargaTeks(ps[i])}${ps[i].total <= 0 ? ' (pesan dulu)' : ''}`)
@@ -446,8 +447,8 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
       const o = serah(`pelanggan mau datang, pasang, atau booking; ${hasil}`, hasil, sz, undefined, n ? { jumlah: String(n) } : {})
       return { ...o, reply: `${renderTemplate(tpl.stokAda, { cabang, ukuran, daftar })}\n\n${o.reply}` }
     }
-    // Merek disebut dan hanya satu pilihan: dianggap sudah memilih. Jumlah disebut: langsung cek stok.
-    if (n) return cekJumlah({ ...t, tahap: terms.length && items.length === 1 ? 'dipilih' : 'jumlah' }, n, !!terms.length && items.length === 1)
+    // Jumlah disebut: langsung cek stok (atau langsung diserahkan kalau merek sudah dipilih).
+    if (n) return cekJumlah(t, n, t.tahap === 'dipilih')
     return { ...say('pilihan_tipe', renderTemplate(tpl.pilihanTipe, { cabang, ukuran, daftar }), `kenalkan pilihan tanpa stok; ${hasil}`, hasil, sz), topik: t }
   }
 

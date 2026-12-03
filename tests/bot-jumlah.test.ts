@@ -431,3 +431,13 @@ test('stok yang bisa dijawab tetap dijawab walau saklar tanya admin menyala', ()
   assert.equal(o.kind, 'pilihan_tipe')
   assert.ok(o.reply.includes('Omega Prima'), 'by order yang punya baris tetap ditawarkan "pesan dulu"')
 })
+
+test('merek disebut dengan satu pilihan: jumlah berikutnya langsung diserahkan', () => {
+  const kirim = chat('karanglo')
+  const p = kirim('ada gamma kak?')
+  assert.equal(p.kind, 'pilihan_tipe')
+  assert.equal(p.topik?.tahap, 'dipilih')
+  const s = kirim('2')
+  assert.equal(s.kind, 'serah')
+  assert.match(s.reply, /Gamma Kinergy ukuran 185\/65 R15 untuk 2 ban/)
+})
