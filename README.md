@@ -3,8 +3,9 @@
 Aplikasi web kasir dan inventaris multi-cabang untuk Bejo Ban (Toko Utama Kota Batu dan Cabang Karanglo).
 Capstone Program Asah 2026, tim A26-CS233.
 
-Repo ini baru berisi project base: kerangka Next.js, tema dari Figma, skema database, dan halaman
-placeholder per area fitur. Belum ada fitur yang jalan.
+Yang sudah jalan: masuk dan hak akses per peran, stok lintas cabang real-time dengan rincian batch FIFO,
+dan halaman forecasting dan restock untuk owner (angkanya masih data contoh sampai model DS dan AE siap).
+Halaman area lain masih placeholder.
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 
@@ -19,7 +20,8 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env`: isi `SEED_PASSWORD` dengan sandi pilihanmu untuk akun uji. `DATABASE_URL` bawaan cocok
+Edit `.env`: isi `SEED_PASSWORD` dengan sandi pilihanmu untuk akun uji, dan `SESSION_SECRET` dengan
+string acak minimal 32 karakter (perintah pembuatnya ada di `.env.example`). `DATABASE_URL` bawaan cocok
 dengan `docker-compose.yml`.
 
 Nyalakan MySQL lokal (lewati kalau kamu memakai MySQL sendiri, tapi akunnya harus berhak membuat
@@ -37,7 +39,7 @@ npm run db:seed
 npm run dev
 ```
 
-Buka `http://localhost:3000` untuk beranda dan `http://localhost:3000/style` untuk panduan gaya.
+Buka `http://localhost:3000/masuk` untuk masuk dan `http://localhost:3000/style` untuk panduan gaya.
 
 Buka lewat `localhost`, bukan `127.0.0.1`: Next.js dev memblokir sumber daya dari origin lain, sehingga halaman tampil tetapi tombol tidak berfungsi.
 
@@ -52,6 +54,8 @@ Akun uji dari seed (sandi sama dengan `SEED_PASSWORD`): `owner.contoh`, `admin.b
 | `npm run build` | Build produksi |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Cek tipe TypeScript |
+| `npm test` | Tes unit (hak akses, FIFO, batas percobaan masuk, hitungan forecasting, penjaga halaman) |
+| `npm run simulasi:stok` | Ubah stok contoh dari terminal untuk mencoba tampilan real-time (lihat di bawah) |
 | `npm run db:migrate` | `prisma migrate dev` (buat dan terapkan migration) |
 | `npm run db:deploy` | `prisma migrate deploy` (terapkan saja, untuk server) |
 | `npm run db:seed` | Isi data contoh |
@@ -72,11 +76,16 @@ Akun uji dari seed (sandi sama dengan `SEED_PASSWORD`): `owner.contoh`, `admin.b
 ## Struktur folder
 
 ```
-prisma/               skema, migration, seed
-src/app/              halaman (satu folder per area, lihat tabel di bawah)
+prisma/               skema, migration, seed (seed-contoh-andrew.ts: stok dan forecasting contoh)
+src/proxy.ts          penjaga lapis pertama: cek cookie sesi dan peran sebelum halaman dirender
+src/app/(aplikasi)/   halaman yang butuh login, memakai kerangka sidebar (satu folder per area)
+src/app/masuk/        halaman masuk
+src/app/api/          SSE stok, rincian produk, ekspor CSV forecasting
 src/components/ui/    komponen dasar: Button, Input, Card, Badge, Table
 src/features/<area>/  kode fitur per area (komponen, aksi server, query)
-src/lib/              db.ts (klien Prisma), area.ts (daftar area), cn.ts
+src/lib/              db.ts (klien Prisma), area.ts (daftar area), format.ts (rupiah, tanggal WIB), cn.ts
+tests/                tes node:test (npm test)
+scripts/              simulasi-stok.ts
 docker/, docker-compose.yml   MySQL lokal
 ```
 
@@ -105,7 +114,8 @@ FigJam dan section "Fitur Aira" di Figma, untuk disepakati tim.
 |---|---|---|---|---|
 | Masuk dan hak akses | `/masuk` | `features/auth` | UC-01, UC-12 (pengguna) | Andrew |
 | Stok lintas cabang real-time | `/stok` | `features/stok` | UC-02 | Andrew |
-| Dashboard forecasting dan restock | `/dashboard` | `features/forecasting` | UC-09, UC-11 | Andrew |
+| Forecasting dan restock | `/forecasting` | `features/forecasting` | UC-11 | Andrew |
+| Dashboard owner | `/dashboard` | belum ada | UC-09 | perlu diputuskan (desain di section Fitur Susanta) |
 | Produk dan satuan | `/produk` | `features/produk` | UC-12 (master produk) | Aira (usulan) |
 | Kategori | `/kategori` | `features/produk` | UC-12 (kategori) | Aira (usulan) |
 | Barang masuk dan batch | `/barang-masuk` | `features/barang-masuk` | UC-05 | Aira (usulan) |
@@ -120,11 +130,62 @@ Catatan usulan: bagian Aira mengikuti section "Fitur Aira" di Figma (produk dan 
 peringatan stok, persetujuan harga, opname). Section "Fitur Susanta" di Figma masih kosong, jadi
 isinya mengikuti sisa scope MVP. Beban Aira terlihat lebih berat, silakan seimbangkan.
 
-Halaman tiap area sekarang hanya placeholder. Ganti isinya saat fiturnya dikerjakan.
+Halaman area lain masih placeholder. Ganti isi `AreaPlaceholder`, tetapi biarkan pembungkus `<Dijaga jalur="...">`.
+
+## Memakai bagian Andrew dari fitur lain
+
+**Hak akses.** Daftar halaman dan peran yang boleh membukanya ada di `src/features/auth/peran.ts`
+(`daftarHalaman`). Halaman baru wajib ditambahkan di sana dan dibungkus `<Dijaga jalur="/alamat">`
+(`tests/halaman-dijaga.test.ts` gagal kalau lupa). Proxy menolak lebih dulu dari token, lalu `Dijaga`
+memeriksa ulang ke database. Server action wajib memeriksa sendiri. `wajibAksi` melempar `GalatAkses`
+dan mencatat `aksi_ditolak` di log kalau tidak boleh, lalu mengembalikan sesi kalau boleh:
+
+```ts
+const sesi = await wajibAksi((s) => bolehUbahStokCabang(s, cabangId), "Mengubah stok cabang lain");
+```
+
+**Mengubah stok.** Semua perubahan stok (kasir, barang masuk, opname, transfer) lewat
+`src/features/stok/mutasi.ts` di dalam `jalankanMutasi` (`src/features/stok/jalankan.ts`):
+
+```ts
+await jalankanMutasi((tx) =>
+  kurangiStokFifo(tx, sesi, { produkId, cabangId, jumlah: 2, tipe: "jual", refId: nomorNota }),
+);
+```
+
+`kurangiStokFifo` mengunci baris stok, memotong batch tertua lebih dulu, menulis `buku_stok` per batch,
+mengembalikan potongan per batch beserta harganya (dipakai untuk `detail_transaksi`), dan menolak admin
+yang mengubah cabang lain. `tambahStokBatch` dipakai barang masuk. Jangan menulis `stok_cabang` atau
+`batch_stok` langsung, karena layar real-time membaca `buku_stok`.
+
+**Real-time.** Server-Sent Events di `/api/stok/siaran`. Pemantau membaca baris `buku_stok` baru setiap
+300 ms selama ada layar terbuka, jadi perubahan dari proses mana pun ikut tersiar. Di komponen klien
+pakai `useSiaranStok` dan `useKoneksiStok` dari `src/features/stok/realtime.tsx`. Butuh server yang
+hidup terus (`next start` di VPS), tidak cocok untuk serverless.
+
+**Mencoba real-time sebelum kasir jadi.** Buka `/stok` di dua tab, lalu dari terminal:
+
+```bash
+npm run simulasi:stok -- --sebagai admin.karanglo.contoh --kode BAN-002 --jual 2
+npm run simulasi:stok -- --sebagai owner.contoh --kode BAN-001 --cabang 2 --masuk 5
+npm run simulasi:stok -- --sebagai admin.karanglo.contoh --kode BAN-001 --cabang 1 --jual 1   # ditolak
+```
+
+**Forecasting.** Halaman membaca tiga tabel yang diisi model DS dan AE: `model_forecast` (versi, akurasi),
+`prediksi_mingguan` (aktual dan prediksi per produk, cabang, dan minggu, dengan rentang 80 persen), dan
+`rekomendasi_restock` (saran pesan per cabang beserta dasar hitungnya). Kalau `model_forecast` kosong,
+halaman menampilkan keadaan "Model prediksi belum siap". Seed mengisi ketiganya dengan DATA CONTOH
+(model `contoh-seed`, ditandai `contoh = true`) supaya tampilan bisa dicoba. Kolom `penjelasan_ai` adalah
+slot "Penjelasan AI" untuk layanan AI tim.
+
+**Tes database.** `npm test` melewati tes MySQL kecuali `DATABASE_URL_UJI` diisi database uji yang
+sudah di-migrate dan di-seed (jangan database produksi). Tes itu mencoba dua penjualan bersamaan dan
+penolakan lintas cabang.
 
 ## Skema database
 
-Skema ada di `prisma/schema.prisma` dengan 20 tabel dari ERD "Logical Database Draf 2" di Figma:
+Skema ada di `prisma/schema.prisma` dengan 20 tabel dari ERD "Logical Database Draf 2" di Figma,
+ditambah `model_forecast` dan `prediksi_mingguan` dari migration `20261203025353_forecasting_dasar_hitung`:
 cabang, pengguna, kategori, produk, stok_cabang, barang_masuk, detail_barang_masuk, batch_stok,
 buku_stok, transaksi, detail_transaksi, pengajuan_harga, riwayat_harga, peringatan_stok, stok_opname,
 detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
@@ -133,9 +194,12 @@ detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
 - Harga jual mengikuti batch (FIFO). Penjualan mengurangi `batch_stok.sisa` dari batch tertua, dan
   `stok_cabang.jumlah` harus sama dengan total sisa batch di cabang itu.
 - Constraint `CHECK (sisa >= 0)` ditulis langsung di migration awal karena Prisma belum mendukung CHECK.
-- `rekomendasi_restock` dan `kalender` baru kerangka. Kolom yang ditandai "menunggu DS dan AE" di
-  `schema.prisma` bisa berubah setelah DS dan AE memutuskan fitur forecasting.
-- Seed hanya berisi data contoh buatan (dua cabang, produk fiktif, tiga akun uji).
+- Migration `20261203025353_forecasting_dasar_hitung` menambah tabel `model_forecast` dan
+  `prediksi_mingguan`, serta kolom dasar hitung di `rekomendasi_restock` (`model_id`, `rata_mingguan`,
+  `lead_time_hari`, `safety_stock`, `dibuat`, `diperbarui`). Semua kolom baru boleh kosong, jadi data
+  lama tidak rusak. Struktur ini masih bisa berubah setelah DS dan AE memutuskan.
+- Seed hanya berisi data contoh buatan (dua cabang, produk fiktif, tiga akun uji, penjualan dan
+  prediksi contoh).
 
 ## Keputusan tim
 
@@ -152,7 +216,10 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 1. Diskon per item (papan Draf 2, diajukan dulu ke owner) atau per nota (Discord 4 Nov, transaksi jalan dulu lalu ditinjau). Skema sekarang mengikuti papan: diskon per item lewat `pengajuan_harga` tipe `diskon`.
 2. Database: ERD di Figma ditulis untuk PostgreSQL (`timestamptz`, `jsonb`, `uuid`), sedangkan keputusan 26 Okt adalah MySQL. Repo ini memakai MySQL, jadi tipe disesuaikan.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
-4. Realtime: Socket.IO butuh server yang berjalan terus, tidak cocok untuk Vercel serverless. Pilih VPS atau layanan realtime terkelola.
-5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Struktur tabel `rekomendasi_restock` mungkin berubah.
+4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
+5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` (skrip Python langsung ke MySQL atau API) juga perlu disepakati.
+8. Dashboard owner (`/dashboard`, UC-09) belum punya pemilik. Desainnya ada di section Fitur Susanta, sedangkan forecasting dipisah ke `/forecasting`.
+9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
+10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
 7. Aturan yang belum tertulis: format nomor transaksi, pembulatan, efek void ke batch FIFO, batas nota manual susulan, dan apakah transfer stok perlu persetujuan owner.
