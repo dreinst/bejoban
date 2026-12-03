@@ -267,7 +267,9 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
   // Merek by order dikenali dari namanya walau tidak ada di data stok, supaya pencarian menyaring merek itu.
   const byOrder = (ctx.byOrderBrands ?? []).filter((n) => n.trim() && hasWord(lower, n.trim().toLowerCase()))
   const byOrderTerms = byOrder.flatMap((n) => tokens(n))
-  const terms = [...new Set([...tokens(msg).filter((w) => vocab.has(w) && !CHAT_WORDS.has(w)), ...byOrderTerms])]
+  // Kata dari nama cabang ("Bejo Ban Batu (Hankook Masters)") bukan sebutan merek.
+  const kataCabang = new Set(ctx.branches.flatMap((b) => [...tokens(labelCabang(b)), ...(b.aliases ?? []).flatMap(tokens)]))
+  const terms = [...new Set([...tokens(msg).filter((w) => vocab.has(w) && !CHAT_WORDS.has(w) && !kataCabang.has(w)), ...byOrderTerms])]
   const jasa = matchServices(msg, ctx.services ?? [], sizes, ring)
   const matchTerms = (t: Tire) => terms.every((w) => tokens(t.brand).includes(w))
   const whyParts: string[] = []
@@ -328,13 +330,22 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
     return label.map((l) => `${l}:\n${items.map((it, i) => (it.label === l ? baris(it, i) : '')).filter(Boolean).join('\n')}`).join('\n\n')
   }
 
+  // Untuk ringkasan admin: stok tiap cabang apa adanya, mis. "Batu 4, Karanglo 7" (tidak tergantung cabang pelanggan).
+  const stokTiapCabang = (p: Pilihan) => {
+    const per = new Map<string, number>()
+    for (const t of p.rows) {
+      const k = cabangBaris(t) ? namaSingkat(cabangBaris(t)!) : perCabang ? 'tanpa cabang' : 'semua cabang'
+      per.set(k, (per.get(k) ?? 0) + Math.max(0, t.stock))
+    }
+    return [...per].map(([k, v]) => `${k} ${v}`).join(', ') || 'tidak ada baris'
+  }
   // Status stok satu pilihan untuk n ban. Angka hanya muncul kalau stok kurang dari n.
   const statusStok = (p: Pilihan, n: number) => {
     const bercabang = p.rows.some((t) => cabangBaris(t) !== null)
     const sini = bercabang ? p.rows.filter(diCabangIni).reduce((a, t) => a + Math.max(0, t.stock), 0) : p.total
     const lain = new Map<string, number>()
     if (bercabang && branch) for (const t of p.rows) if (cabangBaris(t) && cabangBaris(t) !== branch.slug && t.stock > 0) lain.set(cabangBaris(t)!, (lain.get(cabangBaris(t)!) ?? 0) + t.stock)
-    if (sini >= n) return { teks: 'siap', cukup: true, ringkas: `siap (${sini})` }
+    if (sini >= n) return { teks: 'siap', cukup: true, ringkas: `siap; ${stokTiapCabang(p)}` }
     let perlu = n - sini
     const bantu: string[] = []
     for (const [slug, ada] of [...lain].sort((a, b) => b[1] - a[1])) {
@@ -344,7 +355,7 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
       bantu.push(renderTemplate(tpl.stokCabangLain, { jumlah: sini > 0 || bantu.length ? `${ambil} lagi` : String(ambil), cabangLain: namaSingkat(slug) }))
     }
     const parts = [sini > 0 ? `tinggal ${sini}` : '', ...bantu].filter(Boolean)
-    const ringkas = `${cabang} ${sini}${[...lain].map(([s, a]) => `, ${namaSingkat(s)} ${a}`).join('')}`
+    const ringkas = stokTiapCabang(p)
     if (!parts.length) return { teks: p.byOrder ? 'pesan dulu' : 'kosong', cukup: false, ringkas: `${ringkas}${p.byOrder ? ', by order' : ''}` }
     return { teks: parts.join(', ') + (perlu > 0 && p.byOrder ? ', sisanya pesan dulu' : ''), cukup: perlu <= 0, ringkas }
   }

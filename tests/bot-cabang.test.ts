@@ -108,8 +108,10 @@ test('saklar mati: cabang diabaikan, semua baris satu stok seperti dulu', () => 
   const o = handle('butuh 11 ban 185/65 R15', bercabang, { ...ctx, stokPerCabang: false, knownBranch: 'batu' })
   assert.equal(o.kind, 'stok_jumlah')
   assert.ok(/Alfa Contoh: Rp 6\d\d\.000, siap/.test(o.reply), '4 + 7 dianggap satu stok')
+  // Saklar mati: semua baris satu stok, jadi harga diambil dari baris yang punya stok (seperti jawaban lama yang
+  // hanya menyebut baris stok lebih dari 0). Baris Batu 900.000 stoknya 0, jadi yang disebut 950.000.
   const b = handle('Halo kak Bejo Ban Batu, butuh 3 ban 205/55 R16', bercabang, { ...ctx, stokPerCabang: false })
-  assert.ok(b.reply.includes('Gamma Contoh: Rp 900.000, siap'), 'stok Karanglo dianggap stok bersama')
+  assert.ok(b.reply.includes('Gamma Contoh: Rp 950.000, siap'), 'stok Karanglo dianggap stok bersama')
 })
 
 test('pertanyaan cabang tidak dijawab: diserahkan ke owner tanpa menyebut stok bercabang', () => {
@@ -124,7 +126,7 @@ test('pertanyaan cabang tidak dijawab: diserahkan ke owner tanpa menyebut stok b
   assert.equal(j.adminNumber, '6281100000009')
   assert.ok(!j.reply.includes('Rp'))
   assert.ok(j.adminNote?.includes('Jumlah: 4 ban'))
-  assert.ok(j.adminNote?.includes('Karanglo 7'))
+  assert.ok(j.adminNote?.includes('Alfa Contoh 185/65 R15: Batu 4, Karanglo 7'), j.adminNote ?? '')
 })
 
 test('merek by order yang stoknya kosong: bisa dipesan dulu, diserahkan ke admin cabang', () => {
