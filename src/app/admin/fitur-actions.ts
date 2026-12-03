@@ -10,8 +10,9 @@ import { tetapkanTanpaCabang } from '@/lib/stok/tetapkan'
 import { CARRIERS, type Carrier, type ShippingSettings } from '@/lib/ongkir/types'
 import { mergeSettings } from '@/lib/ongkir/calc'
 import { loadShippingSettings } from '@/lib/ongkir/db-source'
-import { mergeBot, normalizeNumber, type BotSettings } from '@/lib/bot/policy'
-import { loadBotSettings, loadSosmed, loadTemplates, runBot } from '@/lib/bot/respond'
+import { SALINAN_OWNER, mergeBot, nomorSalinanOwner, normalizeNumber, type BotSettings } from '@/lib/bot/policy'
+import { loadBotSettings, loadContext, loadSosmed, loadTemplates, runBot } from '@/lib/bot/respond'
+import { jawabOngkirAdmin } from '@/lib/bot/ongkir-jalan'
 import { bacaUji, hapusUji, simpanUji } from '@/lib/bot/uji'
 import { topikSampai } from '@/lib/bot/jumlah'
 import { CHANNELS, CHANNEL_LABEL, DEFAULT_SOSMED, DEFAULT_TEMPLATES, TEMPLATE_INFO, galatIsian, isianTakDikenal, TEMPLATE_KEYS, type Channel, type TemplateKey } from '@/lib/bot/templates'
@@ -432,13 +433,36 @@ export async function testBot(fd: FormData) {
   // Saklar stok per cabang untuk uji ini saja: kosong = ikut pengaturan.
   const per = str(fd, 'perCabang', 5)
   const awaiting = pending ? { action: 'stok' as const, text: pending } : st.awaiting
-  const o = await runBot(input, '0857 0000 0000', {
+  // Pengirim yang disimulasikan: pelanggan (bawaan), nomor admin cabang, atau nomor owner dari Pengaturan bot.
+  const sebagaiRaw = str(fd, 'sebagai', 50)
+  const sebagai = /^(admin:[a-z0-9-]{1,40}|owner)$/.test(sebagaiRaw) ? sebagaiRaw : ''
+  const settings = await loadBotSettings()
+  const nomorSebagai = sebagai === 'owner' ? settings.ownerNumber : sebagai ? (settings.adminNumbers[sebagai.slice(6)] ?? '') : ''
+  if (sebagai && !normalizeNumber(nomorSebagai)) go('/admin/chatbot/uji', sebagai === 'owner' ? 'Nomor owner belum diisi di Pengaturan bot' : 'Nomor admin cabang itu belum diisi di Pengaturan bot', 'err')
+  const tandaSebagai = sebagai ? ` [sebagai ${sebagai === 'owner' ? 'owner' : `admin ${sebagai.slice(6)}`}]` : ''
+  let sesiOngkir = st.ongkir
+  if (sebagai && settings.ongkirAdmin) {
+    const { ctx } = await loadContext(settings)
+    const r = await jawabOngkirAdmin({ text: input, pengirim: normalizeNumber(nomorSebagai), settings, branches: ctx.branches, templates: ctx.templates!, sesi: st.ongkir })
+    if (r) {
+      const log = await db.botLog.create({ data: { source: 'UJI', input, reply: r.reply, sender: sebagai, reason: `${r.reason}${tandaSebagai}` } })
+      await simpanUji({ ...st, known, sebagai, ongkir: r.sesi, mulai: st.mulai || log.id })
+      redirect(`/admin/chatbot/uji?log=${log.id}`)
+    }
+    sesiOngkir = null
+  }
+  const o = await runBot(input, sebagai ? normalizeNumber(nomorSebagai) : '0857 0000 0000', {
     knownBranch: known || undefined,
     awaiting,
     topik: st.topik,
     ...(per === 'on' || per === 'off' ? { stokPerCabang: per === 'on' } : {}),
   })
-  const reply = o.reply + (o.adminNote ? `\n\n[Ringkasan ke admin ${o.adminNumber || '(nomor admin belum diisi)'}]\n${o.adminNote}` : '')
+  // Ringkasan untuk admin, dan salinannya untuk owner kalau saklar salinan menyala dan nomornya berbeda.
+  const owner = o.adminNote && o.adminNumber ? nomorSalinanOwner(o.adminNumber, settings) : null
+  const reply =
+    o.reply +
+    (o.adminNote ? `\n\n[Ringkasan ke admin ${o.adminNumber || '(nomor admin belum diisi)'}]\n${o.adminNote}` : '') +
+    (owner ? `\n\n[Salinan ke owner ${owner}]\n${SALINAN_OWNER}\n${o.adminNote}` : '')
   const topik = o.topik === undefined ? st.topik : o.topik
   const tandaTopik = topik ? ` [topik ${topik.ukuran.join(', ')}, tahap ${topik.tahap}${topik.jumlah ? `, ${topik.jumlah} ban` : ''}]` : ''
   const log = await db.botLog.create({
@@ -446,8 +470,9 @@ export async function testBot(fd: FormData) {
       source: 'UJI',
       input,
       reply,
+      sender: sebagai,
       handoff: o.kind === 'serah',
-      reason: `${o.kind}${known ? ` [cabang diingat ${known}]` : ''}${awaiting ? ' [menunggu jawaban cabang]' : ''}${per === 'on' ? ' [stok per cabang nyala]' : per === 'off' ? ' [stok per cabang mati]' : ''}${tandaTopik}${o.branchSlug ? ` (cabang ${o.branchSlug})` : ' (cabang tidak dikenali)'}: ${o.reason}`,
+      reason: `${o.kind}${tandaSebagai}${known ? ` [cabang diingat ${known}]` : ''}${awaiting ? ' [menunggu jawaban cabang]' : ''}${per === 'on' ? ' [stok per cabang nyala]' : per === 'off' ? ' [stok per cabang mati]' : ''}${tandaTopik}${o.branchSlug ? ` (cabang ${o.branchSlug})` : ' (cabang tidak dikenali)'}: ${o.reason}`,
     },
   })
   await simpanUji({
@@ -456,6 +481,8 @@ export async function testBot(fd: FormData) {
     awaiting: o.kind === 'tanya_cabang' ? o.awaiting : null,
     known: o.branchChosen || known,
     mulai: st.mulai || log.id,
+    sebagai,
+    ongkir: sesiOngkir,
   })
   redirect(`/admin/chatbot/uji?log=${log.id}`)
 }
@@ -490,6 +517,8 @@ export async function saveBotHours(fd: FormData) {
     restrictNumbers: fd.get('restrictNumbers') === 'on',
     stokPerCabang: fd.get('stokPerCabang') === 'on',
     tanyaStokKeAdmin: fd.get('tanyaStokKeAdmin') === 'on',
+    ongkirAdmin: fd.get('ongkirAdmin') === 'on',
+    salinanOwner: fd.get('salinanOwner') === 'on',
     testNumbers,
   })
   await saveSetting('bot', next)

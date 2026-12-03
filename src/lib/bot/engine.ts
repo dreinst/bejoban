@@ -202,12 +202,13 @@ function core(text: string, tires: Tire[], ctx: BotContext, branch: BotBranch | 
     // Ringkasan admin: ukuran dan jumlah dari pesan ini, atau dari topik yang sedang dibahas.
     const ukuranRingkas = sizes.map((s) => s.label).join(', ') || (topik ? labelTopik(topik) : '')
     const jumlahRingkas = extra.jumlah || (topik?.jumlah ? String(topik.jumlah) : '') || (parseJumlah(msg, false)?.toString() ?? '')
-    const shown = adminNumber ? (adminNumber.startsWith('62') ? '0' + adminNumber.slice(2) : adminNumber) : ''
     const vars = {
       cabang,
       ukuran: sizeLabel,
-      nomorAdmin: shown,
-      kontakAdmin: shown ? `Kalau perlu cepat, kakak bisa hubungi admin di ${shown}.` : '',
+      // Nomor admin dan owner tidak pernah dikirim ke pelanggan (permintaan 3 Desember 2026). Templat lama yang masih
+      // memuat {nomorAdmin} atau {kontakAdmin} terisi kosong.
+      nomorAdmin: '',
+      kontakAdmin: '',
       pelanggan: ctx.customer ?? '',
       pertanyaan: msg + (ctx.extraNote ? ` (${ctx.extraNote})` : ''),
       hasil: result,

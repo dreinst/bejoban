@@ -16,6 +16,8 @@ export type BotSettings = {
   ownerNumber: string // dipakai kalau cabang tidak dikenali atau nomor admin kosong
   stokPerCabang: boolean // true: stok bercabang hanya disebut untuk cabang pelanggan, cabang ditanyakan dulu
   tanyaStokKeAdmin: boolean // true: barang yang tidak bisa dijawab dari stok ditanyakan ke admin cabang (templat Stok dicek admin)
+  ongkirAdmin: boolean // true: pesan soal ongkir dari nomor admin cabang atau owner dijawab dengan estimasi kalkulator Ongkir
+  salinanOwner: boolean // true: pesan untuk admin cabang juga dikirim ke owner sebagai salinan (kalau nomornya berbeda)
 }
 
 export const DEFAULT_BOT: BotSettings = {
@@ -35,6 +37,8 @@ export const DEFAULT_BOT: BotSettings = {
   ownerNumber: '',
   stokPerCabang: true,
   tanyaStokKeAdmin: true,
+  ongkirAdmin: true,
+  salinanOwner: true,
 }
 
 export const mergeBot = (saved: (Partial<BotSettings> & { numbers?: string[] }) | null | undefined): BotSettings => {
@@ -82,4 +86,24 @@ export function decide(p: { settings: BotSettings; now: Date; sender: string; se
   if (!withinHours(p.now, s)) return { action: 'luar_jam', reason: `di luar jam aktif ${s.startTime} sampai ${s.endTime}` }
   if (p.sentToday >= s.dailyLimit) return { action: 'diam', reason: `batas harian ${s.dailyLimit} tercapai` }
   return { action: 'balas', reason: 'boleh membalas' }
+}
+
+// Nomor admin cabang dan owner dianggap orang dalam (untuk perintah ongkir lewat chat).
+export function isNomorAdmin(sender: string, s: BotSettings): boolean {
+  const n = normalizeNumber(sender)
+  return !!n && [...Object.values(s.adminNumbers), s.ownerNumber].some((x) => !!x && normalizeNumber(x) === n)
+}
+
+// Cabang yang nomor adminnya sama dengan pengirim, urut sesuai daftar cabang.
+export const cabangAdmin = (sender: string, s: BotSettings, slugs: string[]) =>
+  slugs.filter((slug) => s.adminNumbers[slug] && normalizeNumber(s.adminNumbers[slug]) === normalizeNumber(sender))
+
+// Salinan pesan admin untuk owner: hanya kalau saklar menyala dan nomor owner berbeda dari nomor tujuan.
+// Kalau nomor admin cabang kosong, pesan memang sudah ke owner, jadi tidak ada salinan.
+export const SALINAN_OWNER = 'Salinan untuk owner. Pesan ini juga dikirim ke admin cabang.'
+export function nomorSalinanOwner(tujuan: string, s: BotSettings): string | null {
+  if (!s.salinanOwner) return null
+  const owner = normalizeNumber(s.ownerNumber)
+  const ke = normalizeNumber(tujuan)
+  return owner && ke && owner !== ke ? owner : null
 }

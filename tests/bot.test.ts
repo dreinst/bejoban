@@ -186,6 +186,6 @@ test('nama variabel templat ditampilkan huruf kecil berspasi', async () => {
   assert.equal(namaVariabel('cabang'), 'cabang')
   assert.equal(namaVariabel('cabangLain'), 'cabang lain')
   // Semua templat ada di salah satu kelompok tabel Templat pesan.
-  assert.equal(TEMPLATE_KEYS.length, 19)
+  assert.equal(TEMPLATE_KEYS.length, 23)
   assert.ok(TEMPLATE_KE_ADMIN.every((k) => k in TEMPLATE_INFO))
 })

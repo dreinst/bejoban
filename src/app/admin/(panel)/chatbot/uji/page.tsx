@@ -23,6 +23,9 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
   const namaCabang = (slug: string) => branches.find((b) => b.slug === slug)?.name.replace(/\s*\(.*\)/, '') ?? slug
   const [custReply, adminPart] = (current?.reply ?? '').split('\n\n[Ringkasan ke admin')
   const label = 'mb-1 text-xs font-semibold text-neutral-700'
+  // Pengirim yang disimulasikan (kolom sender catatan uji): '' pelanggan, 'admin:<slug>', atau 'owner'.
+  const namaPengirim = (sender: string) => (sender === 'owner' ? 'Owner' : sender.startsWith('admin:') ? `Admin ${namaCabang(sender.slice(6)).replace(/^Bejo Ban\s*/i, '')}` : '')
+  const tahapOngkir = { lokasi: 'menunggu nomor lokasi', tujuan: 'menunggu tujuan', barang: 'menunggu barang' }
   return (
     <PageBody>
       <PageHeader title="Kotak uji" note="Ketik pesan seperti pelanggan untuk melihat balasan bot. Tidak membuat percakapan dan tidak mengirim apa pun ke WhatsApp." />
@@ -31,6 +34,11 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
           <form action={testBot}>
             <FormGrid cols={1}>
               <TextField label="Pesan uji" name="q" required maxLength={500} placeholder="mis. Halo kak Bejo Ban Batu, ada ban 185/65 R15?" autoComplete="off" />
+              <SelectField label="Kirim sebagai" name="sebagai" defaultValue={uji.sebagai} hint="Admin dan owner memakai nomor di Pengaturan bot. Pesan ongkir dari mereka dijawab dengan estimasi ongkir, pesan lain diperlakukan seperti pelanggan.">
+                <option value="">Pelanggan</option>
+                {branches.map((b) => <option key={b.slug} value={`admin:${b.slug}`}>Admin {b.name.replace(/\s*\(.*\)/, '')}</option>)}
+                <option value="owner">Owner</option>
+              </SelectField>
             </FormGrid>
             <details className="mt-4 rounded-lg border border-line px-3 py-2">
               <summary className="adm-sum flex min-h-10 cursor-pointer items-center text-sm font-semibold text-ink max-md:min-h-11">Uji lanjutan</summary>
@@ -54,10 +62,10 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
           </form>
           {current && (
             <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm" aria-live="polite">
-              <p className={label}>Pesan</p>
+              <p className={label}>{current.sender ? `Pesan dari ${namaPengirim(current.sender)}` : 'Pesan'}</p>
               <p className="rounded-lg bg-soft px-3 py-2">{current.input}</p>
               <p className={`${label} flex flex-wrap items-center gap-2`}>
-                Balasan ke pelanggan {current.handoff && <Badge>Diserahkan ke admin</Badge>}
+                {current.sender ? `Balasan ke ${namaPengirim(current.sender)}` : 'Balasan ke pelanggan'} {current.handoff && <Badge>Diserahkan ke admin</Badge>}
               </p>
               <pre className="whitespace-pre-wrap rounded-lg border border-line bg-white px-3 py-2 font-sans">{custReply}</pre>
               {adminPart && (
@@ -79,7 +87,7 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
           title="Percakapan uji"
           description="Pesan uji berikutnya melanjutkan percakapan ini, seperti pelanggan yang membalas di chat yang sama."
           actions={
-            alur.length > 0 || uji.topik || uji.awaiting || uji.known ? (
+            alur.length > 0 || uji.topik || uji.awaiting || uji.known || uji.ongkir || uji.sebagai ? (
               <form action={resetUjiBot}>
                 <SubmitButton pending="Memulai..." className="adm-btn-line adm-btn-sm">Mulai percakapan baru</SubmitButton>
               </form>
@@ -97,6 +105,12 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
                 <dd>{uji.sampai ? waktuWib(new Date(uji.sampai)) : '-'}</dd>
               </>
             )}
+            {uji.ongkir && (
+              <>
+                <dt className="text-mute">Ongkir admin</dt>
+                <dd className="break-words">{tahapOngkir[uji.ongkir.tahap]}{uji.ongkir.pesan.tujuan ? `, tujuan ${uji.ongkir.pesan.tujuan}` : ''}</dd>
+              </>
+            )}
             <dt className="text-mute">Cabang diingat</dt>
             <dd>{uji.known ? namaCabang(uji.known) : 'Belum ada'}{uji.awaiting ? ', bot sedang menanyakan cabang' : ''}</dd>
           </dl>
@@ -106,7 +120,10 @@ export default async function UjiChatbot({ searchParams }: PageProps<'/admin/cha
                 const [balas, keAdmin] = l.reply.split('\n\n[Ringkasan ke admin')
                 return (
                   <li key={l.id} className="space-y-1.5">
-                    <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-soft px-3 py-2"><span className="sr-only">Pelanggan: </span>{l.input}</p>
+                    <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-soft px-3 py-2">
+                      {l.sender ? <span className="block text-xs font-semibold text-neutral-700">{namaPengirim(l.sender)}: </span> : <span className="sr-only">Pelanggan: </span>}
+                      {l.input}
+                    </p>
                     <pre className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-line bg-white px-3 py-2 font-sans"><span className="sr-only">Bot: </span>{balas}</pre>
                     {keAdmin && <pre className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-[#cfcfcf] bg-white px-3 py-2 font-sans text-xs">{'[Ringkasan ke admin' + keAdmin}</pre>}
                   </li>

@@ -56,6 +56,20 @@ export default async function PengaturanWhatsapp() {
                   defaultChecked={s.tanyaStokKeAdmin}
                   hint="Menyala: kalau merek by order belum ada di Stok ban, ukuran atau merek tidak ada di daftar, atau merek yang diminta stoknya 0 di semua cabang, bot membalas pelanggan dengan templat Stok dicek admin lalu menanyakan stoknya ke admin cabang (atau owner kalau nomor admin kosong). Mati: bot menyerahkan ke admin seperti sebelumnya."
                 />
+                <CheckField
+                  className="sm:col-span-3"
+                  label="Kirim salinan ke owner"
+                  name="salinanOwner"
+                  defaultChecked={s.salinanOwner}
+                  hint="Menyala: ringkasan serah dan pesan Tanya stok ke admin juga dikirim ke nomor owner, diawali baris Salinan untuk owner. Tidak dikirim dobel kalau nomor admin cabang kosong atau sama dengan nomor owner."
+                />
+                <CheckField
+                  className="sm:col-span-3"
+                  label="Ongkir lewat chat untuk admin"
+                  name="ongkirAdmin"
+                  defaultChecked={s.ongkirAdmin}
+                  hint='Menyala: kalau nomor admin cabang atau owner mengirim pesan ongkir ke nomor bot (mis. "ongkir 4 ban 185/65 R15 ke Kepanjen"), bot menjawab dengan estimasi yang sama dengan menu Ongkir, walau chat itu sedang diserahkan atau bot sedang diam. Pelanggan biasa tidak terpengaruh.'
+                />
               </FormGrid>
               <details id="lanjutan" open={daftarKosong} className="mt-5 rounded-[10px] border border-line px-4 py-3">
                 <summary className="min-h-6 cursor-pointer max-md:flex max-md:min-h-11 max-md:items-center text-sm font-semibold text-ink">Pengaturan lanjutan</summary>

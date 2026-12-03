@@ -4,6 +4,7 @@ import 'server-only'
 import { cookies } from 'next/headers'
 import type { Awaiting } from './engine'
 import { topikBerlaku, type Topik } from './jumlah'
+import type { SesiOngkir } from './ongkir-admin'
 
 export type UjiState = {
   topik: Topik | null
@@ -11,10 +12,21 @@ export type UjiState = {
   awaiting: Awaiting | null
   known: string // cabang yang diingat (slug)
   mulai: number // id catatan uji pertama di percakapan ini, 0 kalau belum ada
+  sebagai: string // pengirim yang disimulasikan: '' pelanggan, 'admin:<slug>' admin cabang, 'owner'
+  ongkir: SesiOngkir | null // sesi ongkir admin (menunggu nomor lokasi, tujuan, atau barang)
 }
 
 const COOKIE = 'bot_uji'
-export const UJI_KOSONG: UjiState = { topik: null, sampai: null, awaiting: null, known: '', mulai: 0 }
+export const UJI_KOSONG: UjiState = { topik: null, sampai: null, awaiting: null, known: '', mulai: 0, sebagai: '', ongkir: null }
+
+function rapikanOngkir(raw: unknown): SesiOngkir | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as SesiOngkir
+  if (!['lokasi', 'tujuan', 'barang'].includes(o.tahap) || !o.pesan || typeof o.pesan.tujuan !== 'string') return null
+  const places = Array.isArray(o.places) ? o.places.filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && typeof p.name === 'string' && typeof p.display === 'string').slice(0, 5) : undefined
+  if (o.tahap === 'lokasi' && !places?.length) return null
+  return { tahap: o.tahap, pesan: { barang: o.pesan.barang ?? null, banTanpaUkuran: !!o.pesan.banTanpaUkuran, tujuan: o.pesan.tujuan.slice(0, 160), asal: String(o.pesan.asal ?? '').slice(0, 40), jumlah: typeof o.pesan.jumlah === 'number' ? o.pesan.jumlah : null }, cari: typeof o.cari === 'string' ? o.cari.slice(0, 160) : undefined, places }
+}
 
 // Isi cookie bisa diubah dari peramban, jadi bentuknya dicek. Yang tidak cocok dianggap percakapan baru.
 export function rapikanUji(raw: unknown, now: Date): UjiState {
@@ -33,6 +45,8 @@ export function rapikanUji(raw: unknown, now: Date): UjiState {
     awaiting: awaitingOk ? { action: a!.action, text: a!.text.slice(0, 500) } : null,
     known: typeof r.known === 'string' ? r.known.slice(0, 40) : '',
     mulai: Number.isInteger(r.mulai) ? (r.mulai as number) : 0,
+    sebagai: typeof r.sebagai === 'string' && /^(admin:[a-z0-9-]{1,40}|owner)$/.test(r.sebagai) ? r.sebagai : '',
+    ongkir: rapikanOngkir(r.ongkir),
   }
 }
 

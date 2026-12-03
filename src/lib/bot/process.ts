@@ -4,7 +4,8 @@ import { db } from '../db'
 import { renderTemplate } from '../text/template'
 import { isClosed, isMuted, memoryFresh, muteUntil, nextStatus, type Status } from './conversation'
 import { findSizes } from '../tire/size'
-import { adminBaruMembalas, decide, jamBukaText, normalizeNumber } from './policy'
+import { SALINAN_OWNER, adminBaruMembalas, decide, isNomorAdmin, jamBukaText, nomorSalinanOwner, normalizeNumber } from './policy'
+import { bacaSesiOngkir, jawabOngkirAdmin, simpanSesiOngkir, type OngkirDeps } from './ongkir-jalan'
 import { handle, type AwaitAction } from './engine'
 import { bacaTopik, kolomTopik } from './jumlah'
 import { loadContext } from './respond'
@@ -30,6 +31,16 @@ type Opts = {
   // Label WhatsApp per cabang (akun WhatsApp Business). Dipanggil saat cabang percakapan diketahui atau berubah.
   // Kegagalan tidak boleh menghentikan balasan, jadi pemanggilnya di bawah dibungkus try/catch.
   labelChat?: (chatId: string, branchSlug: string) => Promise<void>
+  ongkir?: OngkirDeps // pengganti pencarian lokasi, tarif, dan pengaturan ongkir (untuk tes)
+}
+
+// Nomor pengirim sebenarnya. Chat dengan id LID dipetakan ke nomornya lewat tabel wa_lid (cermin chat).
+export async function nomorPengirim(chatId: string): Promise<string> {
+  if (chatId.endsWith('@lid')) {
+    const m = await db.waLid.findUnique({ where: { lid: chatId }, select: { pn: true } })
+    if (m) return normalizeNumber(m.pn)
+  }
+  return normalizeNumber(chatId)
 }
 
 // Waktu balasan admin terakhir di chat ini menurut cermin chat (pengirim "admin" = dikirim dari HP, bukan oleh bot).
@@ -99,6 +110,23 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
       conv = conv
         ? await db.botConversation.update({ where: { id: conv.id }, data: base })
         : await db.botConversation.create({ data: { chatId, customer, ...base } })
+    }
+
+    // Perintah ongkir dari nomor admin cabang atau owner: dijawab walau chat ini sedang diserahkan atau bot sedang diam,
+    // dan tidak mengubah percakapan pelanggan. Pesan admin yang bukan soal ongkir lanjut ke alur biasa.
+    if (settings.ongkirAdmin) {
+      const pengirim = await nomorPengirim(chatId)
+      if (isNomorAdmin(pengirim, settings)) {
+        const sesi = await bacaSesiOngkir(chatId, now)
+        const r = await jawabOngkirAdmin({ text, pengirim, settings, branches: ctx.branches, templates: ctx.templates!, sesi }, o.ongkir)
+        if (r) {
+          await simpanSesiOngkir(chatId, r.sesi, now)
+          o.log?.(`[${customer}] ${JSON.stringify(text)} -> ongkir admin (${r.reason})`)
+          await deliver(o, chatId, r.reply, { source: 'WA', sender: customer, input: text, reason: r.reason, handoff: false, conversationId: null }, settings.gapSec)
+          continue
+        }
+        if (sesi) await simpanSesiOngkir(chatId, null, now)
+      }
     }
 
     if (conv && isMuted(conv, now)) {
@@ -178,6 +206,9 @@ export async function processChat(chatId: string, messages: Msg[], o: Opts) {
     await deliver(o, chatId, out.reply, meta(`${d.reason}. ${out.reason}`, handoff), settings.gapSec)
     if (handoff && out.adminNote && out.adminNumber) {
       await deliver(o, `${normalizeNumber(out.adminNumber)}@c.us`, out.adminNote, { ...meta('ringkasan untuk admin', true), sender: normalizeNumber(out.adminNumber) }, settings.gapSec)
+      // Owner memantau: salinan sekali per serah, hanya kalau nomornya berbeda dari nomor admin cabang.
+      const owner = nomorSalinanOwner(out.adminNumber, settings)
+      if (owner) await deliver(o, `${owner}@c.us`, `${SALINAN_OWNER}\n${out.adminNote}`, { ...meta('salinan ringkasan untuk owner', true), sender: owner }, settings.gapSec)
     }
   }
 }

@@ -234,6 +234,14 @@ model GeoCache {
 }
 
 // Cabang pilihan pelanggan, diingat per nomor selama jangka waktu yang bisa diatur.
+// Sesi ongkir lewat chat untuk admin: lokasi yang ditawarkan atau data yang masih ditanyakan. Kedaluwarsa 30 menit.
+model BotOngkirSesi {
+  chatId    String   @id
+  data      String // JSON SesiOngkir (src/lib/bot/ongkir-admin.ts)
+  sampai    DateTime
+  updatedAt DateTime @updatedAt
+}
+
 model BotBranchChoice {
   customer   String   @id
   branchSlug String
