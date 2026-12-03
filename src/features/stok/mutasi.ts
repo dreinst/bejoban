@@ -1,0 +1,151 @@
+/**
+ * Mesin perubahan stok bersama, dipindahkan dari kasir Bejo Ban dan disesuaikan ke skema Asah (MySQL).
+ * Kasir, barang masuk, opname, dan transfer memanggil fungsi di sini di dalam `db.$transaction`, supaya:
+ * - stok_cabang.jumlah selalu sama dengan total batch_stok.sisa (dicek sebelum mengubah);
+ * - setiap perubahan tercatat di buku_stok (sumber riwayat mutasi dan siaran real-time);
+ * - admin cabang tidak bisa mengubah stok cabang lain, apa pun yang dikirim dari browser.
+ *
+ * Urutan kunci di semua jalur supaya dua transaksi tidak saling tunggu:
+ * 1. baris stok_cabang (FOR UPDATE), 2. baris batch_stok produk dan cabang itu (FOR UPDATE, urut FIFO).
+ *
+ * Berkas ini sengaja tanpa "server-only" supaya bisa dipakai seed dan skrip. Untuk aksi server, pakai
+ * `jalankanMutasi` di ./jalankan.ts yang sekaligus memicu siaran.
+ */
+import type { Prisma } from "@/generated/prisma/client";
+import { bolehUbahStokCabang, type Sesi } from "@/features/auth/peran";
+import { cekInvarian, GalatStok, pecahFifo, type Potongan } from "./fifo";
+
+export type Tx = Prisma.TransactionClient;
+export type Pelaku = Pick<Sesi, "uid" | "peran" | "cabangId">;
+
+export class GalatAksesCabang extends GalatStok {
+  constructor() {
+    super("Admin cabang hanya boleh mengubah stok cabangnya sendiri");
+    this.name = "GalatAksesCabang";
+  }
+}
+
+function pastikanBoleh(pelaku: Pelaku, cabangId: number) {
+  if (!bolehUbahStokCabang(pelaku, cabangId)) throw new GalatAksesCabang();
+}
+
+async function kunciStokCabang(tx: Tx, produkId: number, cabangId: number) {
+  const baris = await tx.$queryRaw<{ id: number; jumlah: number }[]>`
+    SELECT id, jumlah FROM stok_cabang WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} FOR UPDATE`;
+  return baris[0] ? { id: Number(baris[0].id), jumlah: Number(baris[0].jumlah) } : null;
+}
+
+async function kunciBatch(tx: Tx, produkId: number, cabangId: number) {
+  const baris = await tx.$queryRaw<
+    { id: number; sisa: number; hargaJual: unknown; tanggalMasuk: Date; jumlahAwal: number }[]
+  >`
+    SELECT id, sisa, harga_jual AS hargaJual, tanggal_masuk AS tanggalMasuk, jumlah_awal AS jumlahAwal
+    FROM batch_stok
+    WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} AND sisa > 0
+    ORDER BY tanggal_masuk, id
+    FOR UPDATE`;
+  return baris.map((b) => ({
+    id: Number(b.id),
+    sisa: Number(b.sisa),
+    hargaJual: Number(b.hargaJual),
+    tanggalMasuk: new Date(b.tanggalMasuk),
+    jumlahAwal: Number(b.jumlahAwal),
+  }));
+}
+
+export type KurangiStok = {
+  produkId: number;
+  cabangId: number;
+  jumlah: number;
+  tipe: "jual" | "transfer" | "opname";
+  /** Nomor dokumen sumber, misalnya nomor transaksi. Tampil di riwayat mutasi. */
+  refId: string;
+};
+
+/**
+ * Kurangi stok dari batch tertua (FIFO). Hasilnya potongan per batch dengan harga jualnya, untuk dipecah
+ * menjadi baris detail_transaksi. Melempar GalatStok kalau stok kurang dan GalatAksesCabang kalau beda cabang.
+ */
+export async function kurangiStokFifo(tx: Tx, pelaku: Pelaku, m: KurangiStok): Promise<Potongan[]> {
+  pastikanBoleh(pelaku, m.cabangId);
+  const stok = await kunciStokCabang(tx, m.produkId, m.cabangId);
+  if (!stok) throw new GalatStok("Produk ini belum punya stok di cabang tersebut");
+  const batches = await kunciBatch(tx, m.produkId, m.cabangId);
+  const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batches);
+  if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
+
+  const potongan = pecahFifo(batches, m.jumlah);
+  let saldo = stok.jumlah;
+  for (const p of potongan) {
+    saldo -= p.jumlah;
+    await tx.batchStok.update({ where: { id: p.batchId }, data: { sisa: { decrement: p.jumlah } } });
+    await tx.bukuStok.create({
+      data: {
+        produkId: m.produkId,
+        cabangId: m.cabangId,
+        batchId: p.batchId,
+        tipe: m.tipe,
+        perubahan: -p.jumlah,
+        saldoAkhir: saldo,
+        refId: m.refId,
+      },
+    });
+  }
+  await tx.stokCabang.update({ where: { id: stok.id }, data: { jumlah: saldo } });
+  return potongan;
+}
+
+export type TambahBatch = {
+  detailBarangMasukId: number;
+  produkId: number;
+  cabangId: number;
+  jumlah: number;
+  hargaBeli: number;
+  hargaJual: number;
+  tanggalMasuk: Date;
+  refId: string;
+};
+
+/**
+ * Bentuk satu batch baru dari satu baris detail_barang_masuk, lalu tambah stok cabang dan buku_stok.
+ * Baris stok_cabang dibuat kalau produk itu belum pernah ada di cabang tersebut.
+ */
+export async function tambahStokBatch(tx: Tx, pelaku: Pelaku, m: TambahBatch): Promise<{ batchId: number }> {
+  pastikanBoleh(pelaku, m.cabangId);
+  if (!Number.isInteger(m.jumlah) || m.jumlah < 1) throw new GalatStok("Jumlah harus bilangan bulat 1 atau lebih");
+  let stok = await kunciStokCabang(tx, m.produkId, m.cabangId);
+  if (!stok) {
+    const baru = await tx.stokCabang.create({ data: { produkId: m.produkId, cabangId: m.cabangId, jumlah: 0 } });
+    stok = { id: baru.id, jumlah: 0 };
+  }
+  const batches = await kunciBatch(tx, m.produkId, m.cabangId);
+  const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batches);
+  if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
+
+  const batch = await tx.batchStok.create({
+    data: {
+      detailBarangMasukId: m.detailBarangMasukId,
+      produkId: m.produkId,
+      cabangId: m.cabangId,
+      hargaBeli: m.hargaBeli,
+      hargaJual: m.hargaJual,
+      jumlahAwal: m.jumlah,
+      sisa: m.jumlah,
+      tanggalMasuk: m.tanggalMasuk,
+    },
+  });
+  const saldo = stok.jumlah + m.jumlah;
+  await tx.stokCabang.update({ where: { id: stok.id }, data: { jumlah: saldo } });
+  await tx.bukuStok.create({
+    data: {
+      produkId: m.produkId,
+      cabangId: m.cabangId,
+      batchId: batch.id,
+      tipe: "masuk",
+      perubahan: m.jumlah,
+      saldoAkhir: saldo,
+      refId: m.refId,
+    },
+  });
+  return { batchId: batch.id };
+}
