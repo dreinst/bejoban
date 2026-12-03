@@ -134,7 +134,7 @@ async function hitung(k: Konteks, pesan: PesanOngkir, place: Place | null, kotaT
   const beratQ = calcQuote(CARRIERS[0], city, { carrier: CARRIERS[0], city, perKg: 0, minWeight: 0, etaDays: '', note: '', isSample: false }, input, s)
   const berat =
     beratQ.status === 'OK'
-      ? `${kg(beratQ.actualKg)} kg${beratQ.volumeKg > beratQ.actualKg ? `, berat volume ${kg(beratQ.volumeKg)} kg` : ''} (${beratQ.source})`
+      ? `${kg(beratQ.actualKg)} kg${beratQ.volumeKg > beratQ.actualKg ? `, berat volume ${kg(beratQ.volumeKg)} kg` : ''}, dari ${beratQ.source}`
       : 'ukuran kemasan ring ini belum diisi di pengaturan Ongkir'
 
   const pembeda = place ? (pilihanUnik([place])[0]?.pembeda ?? '') : ''

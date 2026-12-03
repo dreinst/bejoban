@@ -166,7 +166,7 @@ export const SAMPLE_VARS: Record<string, string> = {
   lokasi: 'Kepanjen, Kabupaten Malang, Jawa Timur',
   ketepatan: 'sampai kecamatan, kota tarif "Malang"',
   jarak: 'sekitar 30 km garis lurus',
-  berat: '36 kg (4 ban R15 x 9 kg per ban)',
+  berat: '36 kg, dari 4 ban R15 x 9 kg per ban',
   catatan: 'Estimasi, tarif final mengikuti agen.',
   cari: 'kepanjen',
   alasan: 'tidak ketemu',

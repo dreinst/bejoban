@@ -127,7 +127,7 @@ test('ongkir admin: satu lokasi langsung dihitung sama seperti kalkulator web', 
   assert.ok(t.startsWith('Estimasi ongkir 4 ban 185/65 R15 dari Bejo Ban Batu ke Kepanjen, Kabupaten Malang, Jawa Timur'), t)
   assert.match(t, /Ketepatan lokasi: sampai kecamatan, cocok dengan kota tarif "Malang"/)
   assert.match(t, /Jarak: sekitar \d+ km garis lurus dari Bejo Ban Batu \(bukan jarak tempuh\)/)
-  assert.match(t, /Berat: 36 kg, berat volume 73 kg \(4 ban R15 x 9 kg per ban \(pengaturan kemasan ring, angka contoh\)\)/)
+  assert.match(t, /Berat: 36 kg, berat volume 73 kg, dari 4 ban R15 x 9 kg per ban \(pengaturan kemasan ring, angka contoh\)/)
   assert.ok(t.includes('- J&T Cargo ke Malang: Rp 222.000, estimasi 2-3 hari, ditagih 74 kg x Rp 3.000 (contoh, belum dari agen)'), t)
   assert.ok(t.includes('- Baraka Express ke Malang: tarif belum diisi'))
   assert.ok(t.includes('Catatan: angka berlabel "contoh, belum dari agen" belum tarif asli.'))
@@ -173,7 +173,7 @@ test('ongkir admin: tujuan atau barang kurang ditanyakan singkat lalu dilengkapi
   assert.equal(b.sesi()?.tahap, 'barang')
   const h2 = await b.kirim('25 kg')
   assert.ok(h2?.reply.startsWith('Estimasi ongkir paket 25 kg dari Bejo Ban Batu ke Kepanjen'))
-  assert.match(h2?.reply ?? '', /Berat: 25 kg \(berat manual 25 kg\)/)
+  assert.match(h2?.reply ?? '', /Berat: 25 kg, dari berat manual 25 kg/)
 
   const c = admin()
   const u = await c.kirim('ongkir 4 ban ke batu')
