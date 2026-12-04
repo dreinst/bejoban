@@ -61,8 +61,8 @@ test('admin: perintah ongkir dijawab walau chat-nya sedang diserahkan, status ti
   const chat = `${ADMIN_BATU}@c.us`
   const conv = await m.db.botConversation.create({ data: { chatId: chat, customer: ADMIN_BATU, status: 'DISERAHKAN', mutedUntil: menit(300) } })
   const r = await kirim(chat, 'ongkir 4 ban 185/65 R15 ke Kepanjen', menit(0))
-  assert.ok(r.balas.startsWith('Estimasi ongkir 4 ban 185/65 R15 dari Cabang Contoh Batu ke Kepanjen'), r.balas)
-  assert.ok(r.balas.includes('- J&T Cargo ke Malang: Rp 222.000'))
+  assert.ok(r.balas.startsWith('Estimasi ongkir 4 ban 185/65 R15\nDari: Cabang Contoh Batu\nKe: Kepanjen'), r.balas)
+  assert.ok(r.balas.includes('J&T Cargo: Rp 222.000'))
   assert.match(r.log?.reason ?? '', /^ongkir untuk admin/)
   assert.equal(r.log?.conversationId, null)
   const sesudah = await m.db.botConversation.findUniqueOrThrow({ where: { id: conv.id } })
@@ -85,7 +85,7 @@ test('admin lewat LID dan bot diam karena admin membalas dari HP: ongkir tetap d
   const sesi = await m.db.botOngkirSesi.findUniqueOrThrow({ where: { chatId: lid } })
   assert.equal(sesi.sampai.toISOString(), menit(40).toISOString(), 'sesi 30 menit')
   const b = await kirim(lid, '1', menit(12))
-  assert.ok(b.balas.startsWith('Estimasi ongkir 2 velg dari Cabang Contoh Batu ke Kepanjen, Kabupaten Malang'), b.balas)
+  assert.ok(b.balas.startsWith('Estimasi ongkir 2 velg\nDari: Cabang Contoh Batu\nKe: Kepanjen, Kabupaten Malang'), b.balas)
   assert.equal(dicari.length, 1, 'satu pencarian untuk dua pesan')
   assert.equal(await m.db.botOngkirSesi.count({ where: { chatId: lid } }), 0, 'sesi selesai')
   // Sesi kedaluwarsa: angka tidak lagi dibaca sebagai pilihan lokasi.

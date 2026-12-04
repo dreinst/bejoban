@@ -20,6 +20,7 @@ export const TEMPLATE_KEYS = [
   'ringkasanAdmin',
   'tanyaAdminStok',
   'ongkirHasil',
+  'ongkirTanpaTarif',
   'ongkirPilihLokasi',
   'ongkirKurang',
   'ongkirGagal',
@@ -86,7 +87,12 @@ export const TEMPLATE_INFO: Record<TemplateKey, { label: string; when: string; v
   ongkirHasil: {
     label: 'Ongkir untuk admin',
     when: 'Saklar "Ongkir lewat chat untuk admin" menyala dan nomor admin cabang atau owner menanyakan ongkir ke nomor bot. Angkanya sama dengan menu Ongkir.',
-    vars: ['barang', 'asal', 'lokasi', 'ketepatan', 'jarak', 'berat', 'daftar', 'catatan'],
+    vars: ['barang', 'asal', 'lokasi', 'beratDitagih', 'daftar', 'catatan', 'ketepatan', 'jarak', 'berat'],
+  },
+  ongkirTanpaTarif: {
+    label: 'Ongkir: tarif kota belum diisi',
+    when: 'Sama dengan Ongkir untuk admin, tetapi kedua ekspedisi belum punya tarif untuk kota tujuan, jadi biayanya tidak bisa dihitung.',
+    vars: ['barang', 'asal', 'kota'],
   },
   ongkirPilihLokasi: { label: 'Ongkir: pilih lokasi', when: 'Lokasi tujuan yang ditulis admin punya beberapa kemungkinan. Admin membalas dengan nomor.', vars: ['cari', 'daftar'] },
   ongkirKurang: { label: 'Ongkir: data kurang', when: 'Pesan ongkir dari admin belum menyebut tujuan, barang, atau ukuran ban.', vars: ['pertanyaan'] },
@@ -112,7 +118,7 @@ export function galatIsian(takDikenal: string[], dikenal: readonly string[]): st
 }
 
 // Templat yang dikirim ke admin atau owner; sisanya dikirim ke pelanggan.
-export const TEMPLATE_KE_ADMIN: readonly TemplateKey[] = ['ringkasanAdmin', 'tanyaAdminStok', 'ongkirHasil', 'ongkirPilihLokasi', 'ongkirKurang', 'ongkirGagal']
+export const TEMPLATE_KE_ADMIN: readonly TemplateKey[] = ['ringkasanAdmin', 'tanyaAdminStok', 'ongkirHasil', 'ongkirTanpaTarif', 'ongkirPilihLokasi', 'ongkirKurang', 'ongkirGagal']
 
 export const DEFAULT_TEMPLATES: Templates = {
   sapaan: 'Halo kak, selamat datang di {cabang}. Kakak cari ban ukuran berapa? Contohnya 185/65 R15, nanti saya cek stok dan harganya.',
@@ -132,7 +138,8 @@ export const DEFAULT_TEMPLATES: Templates = {
   ringkasanAdmin: 'Ada pertanyaan yang perlu dijawab.\nCabang: {cabang}\nPelanggan: {pelanggan}\nUkuran: {ukuran}\nMerek: {merek}\nJumlah: {jumlah}\nPertanyaan: {pertanyaan}\nHasil pencarian: {hasil}',
   tanyaAdminPelanggan: 'Sebentar ya kak, tim kami akan menjawab chat ini.',
   tanyaAdminStok: 'Mohon dicek, apakah stok {barang} ada? Kalau habis, perlu dicarikan di distributor.\nCabang: {cabang}\nPelanggan: {pelanggan}\nUkuran: {ukuran}\nMerek: {merek}\nJumlah: {jumlah}\nPertanyaan: {pertanyaan}\nBalas pelanggan langsung di chat itu, bot sudah diam.',
-  ongkirHasil: 'Estimasi ongkir {barang} dari {asal} ke {lokasi}\nKetepatan lokasi: {ketepatan}\nJarak: {jarak}\nBerat: {berat}\n{daftar}\n{catatan}',
+  ongkirHasil: 'Estimasi ongkir {barang}\nDari: {asal}\nKe: {lokasi}\n{beratDitagih}\n\n{daftar}\n\n{catatan}',
+  ongkirTanpaTarif: 'Ongkir {barang} dari {asal} ke {kota} belum bisa dihitung karena tarif {kota} belum diisi di menu Ongkir, tab Tarif.',
   ongkirPilihLokasi: 'Lokasi "{cari}" ada beberapa. Balas dengan nomornya:\n{daftar}',
   ongkirKurang: '{pertanyaan} Contoh: ongkir 4 ban 185/65 R15 ke Kepanjen.',
   ongkirGagal: 'Maaf, lokasi "{cari}" {alasan}. Coba tulis nama kecamatan atau kotanya saja, atau hitung di menu Ongkir.',
@@ -164,6 +171,8 @@ export const SAMPLE_VARS: Record<string, string> = {
   barang: 'Merek Contoh ukuran 185/65 R15',
   asal: 'Bejo Ban Batu',
   lokasi: 'Kepanjen, Kabupaten Malang, Jawa Timur',
+  kota: 'Malang',
+  beratDitagih: 'Berat ditagih: 40 kg',
   ketepatan: 'sampai kecamatan, kota tarif "Malang"',
   jarak: 'sekitar 30 km garis lurus',
   berat: '36 kg, dari 4 ban R15 x 9 kg per ban',

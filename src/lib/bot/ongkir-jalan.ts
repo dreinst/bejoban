@@ -4,8 +4,7 @@ import { db } from '../db'
 import { renderTemplate } from '../text/template'
 import { calcQuote, normCity } from '../ongkir/calc'
 import { dbRateSource, loadShippingSettings } from '../ongkir/db-source'
-import { quoteText } from '../ongkir/format'
-import { CARRIERS, SAMPLE_LABEL, type QuoteInput, type RateSource, type ShippingSettings } from '../ongkir/types'
+import { CARRIERS, CARRIER_LABEL, SAMPLE_LABEL, type Quote, type QuoteInput, type RateSource, type ShippingSettings } from '../ongkir/types'
 import { searchPlaces, type SearchResult } from '../geo/search'
 import { PRECISION_LABEL } from '../geo/address'
 import { matchCity } from '../geo/match'
@@ -42,6 +41,16 @@ async function cariDenganBatas(q: string): Promise<SearchResult> {
 
 const labelCabang = (name: string) => name.replace(/\s*\(.*\)\s*/, '').trim()
 const kg = (n: number) => String(n).replace('.', ',')
+const rp = (n: number) => 'Rp ' + n.toLocaleString('id-ID')
+
+// Satu baris per ekspedisi, tanpa rincian hitungan. Berat ditulis di baris hanya kalau berbeda antarekspedisi.
+function barisEkspedisi(q: Quote, denganBerat: boolean): string {
+  const nama = CARRIER_LABEL[q.carrier]
+  if (q.status === 'NO_RATE') return `${nama}: tarif belum diisi`
+  if (q.status === 'NO_PACK') return `${nama}: ukuran kemasan ring ini belum diisi`
+  const rinci = [q.etaDays ? `${q.etaDays} hari` : '', denganBerat ? `${kg(q.billedKg)} kg` : ''].filter(Boolean).join(', ')
+  return `${nama}: ${rp(q.total)}${rinci ? ` (${rinci})` : ''}${q.isSample ? ` (${SAMPLE_LABEL})` : ''}`
+}
 // Tempat disimpan ringkas di sesi (cookie Kotak uji punya batas ukuran).
 const ringkas = (p: Place): Place => ({ ...p, display: p.display.slice(0, 160), name: p.name.slice(0, 80) })
 
@@ -101,19 +110,14 @@ export async function jawabOngkirAdmin(k: Konteks, deps: OngkirDeps = {}): Promi
   }
 }
 
-// Cabang asal: "dari karanglo" di pesan, lalu cabang si admin. Nomor admin dua cabang atau owner: Batu, dan disebut.
-function asalDari(k: Konteks, pesan: PesanOngkir): { slug: string; catatan: string } {
+// Cabang asal: "dari karanglo" di pesan, lalu cabang si admin. Nomor admin dua cabang atau owner: Batu.
+function asalDari(k: Konteks, pesan: PesanOngkir): string {
   const slugs = k.branches.map((b) => b.slug)
-  const nama = (slug: string) => labelCabang(k.branches.find((b) => b.slug === slug)?.name ?? slug)
-  if (pesan.asal && slugs.includes(pesan.asal)) return { slug: pesan.asal, catatan: '' }
+  if (pesan.asal && slugs.includes(pesan.asal)) return pesan.asal
   const milik = cabangAdmin(k.pengirim, k.settings, slugs)
-  if (milik.length === 1) return { slug: milik[0], catatan: '' }
+  if (milik.length === 1) return milik[0]
   const bawaan = slugs.includes('batu') ? 'batu' : (milik[0] ?? slugs[0] ?? '')
-  const pilih = milik.length > 1 && !milik.includes(bawaan) ? milik[0] : bawaan
-  const lain = slugs.find((s) => s !== pilih)
-  const ganti = lain ? `; tulis "dari ${nama(lain).replace(/^bejo ban\s*/i, '').toLowerCase()}" untuk cabang lain` : ''
-  const sebab = milik.length > 1 ? `nomor ini admin ${milik.map(nama).join(' dan ')}` : 'bawaan untuk nomor owner'
-  return { slug: pilih, catatan: ` (${sebab}${ganti})` }
+  return milik.length > 1 && !milik.includes(bawaan) ? milik[0] : bawaan
 }
 
 async function hitung(k: Konteks, pesan: PesanOngkir, place: Place | null, kotaTeks: string, deps: OngkirDeps, sebab: string): Promise<HasilOngkir> {
@@ -122,15 +126,15 @@ async function hitung(k: Konteks, pesan: PesanOngkir, place: Place | null, kotaT
   const match = place ? matchCity(place, kota) : null
   const city = place ? (match?.city ?? place.city) : kotaTeks
   const asal = asalDari(k, pesan)
-  const cabang = k.branches.find((b) => b.slug === asal.slug)
+  const cabang = k.branches.find((b) => b.slug === asal)
   const asalLabel = cabang ? labelCabang(cabang.name) : s.origin || 'toko'
-  const titik = s.origins[asal.slug]
+  const titik = s.origins[asal]
   const km = place && titik?.lat != null && titik?.lon != null ? distanceKm({ lat: titik.lat, lon: titik.lon }, place) : null
 
   const b = pesan.barang!
   const input: QuoteInput = b.jenis === 'ban' ? { tires: { count: b.jumlah, ring: b.ring }, usePacking: false } : b.jenis === 'velg' ? { velg: { count: b.jumlah }, usePacking: false } : { manualWeightKg: b.kg, usePacking: false }
   const quotes = await Promise.all(CARRIERS.map(async (c) => calcQuote(c, city, await tarif.getRate(c, city), input, s)))
-  // Berat dihitung terpisah dengan tarif kosong, supaya tetap tampil walau tarif kota belum diisi.
+  // Berat dihitung terpisah dengan tarif kosong, supaya tetap tersedia walau tarif kota belum diisi.
   const beratQ = calcQuote(CARRIERS[0], city, { carrier: CARRIERS[0], city, perKg: 0, minWeight: 0, etaDays: '', note: '', isSample: false }, input, s)
   const berat =
     beratQ.status === 'OK'
@@ -138,28 +142,34 @@ async function hitung(k: Konteks, pesan: PesanOngkir, place: Place | null, kotaT
       : 'ukuran kemasan ring ini belum diisi di pengaturan Ongkir'
 
   const pembeda = place ? (pilihanUnik([place])[0]?.pembeda ?? '') : ''
-  const lokasi = place ? `${place.name}${pembeda ? `, ${pembeda}` : ''}` : `${city} (nama kota di tabel tarif, lokasi tidak dicari)`
+  const lokasi = place ? `${place.name}${pembeda ? `, ${pembeda}` : ''}` : city
+  // Isian lama (templat tersimpan) tetap diisi, tetapi bawaan kode tidak memakainya.
   const ketepatan = place
     ? `${PRECISION_LABEL[place.precision ?? 'kota']}, ${match?.city ? `cocok dengan kota tarif "${match.city}"` : `belum ada di tabel tarif (dicoba: ${match?.tried.join(', ') || city})`}`
     : 'nama kota di tabel tarif'
   const jarak = km !== null ? `sekitar ${Math.round(km)} km garis lurus dari ${asalLabel} (bukan jarak tempuh)` : place ? 'titik cabang belum diisi di pengaturan Ongkir' : 'tidak dihitung'
-  const ok = quotes.filter((q) => q.status === 'OK')
+
+  const ok = quotes.filter((q): q is Extract<Quote, { status: 'OK' }> => q.status === 'OK')
+  const dasar = { barang: teksBarang(b), asal: asalLabel, lokasi, kota: city, ketepatan, jarak, berat }
+  const ringkasHasil = quotes.map((q) => (q.status === 'OK' ? `${q.carrier} ${q.total}` : `${q.carrier} ${q.status}`)).join(', ')
+  const reason = `ongkir untuk admin: ${teksBarang(b)} dari ${asal} ke ${city}; ${sebab}; ${ringkasHasil}`
+
+  // Tidak ada ekspedisi yang punya tarif kota ini: satu kalimat. Kalau penyebabnya ukuran kemasan, daftar tetap tampil.
+  if (!ok.length && quotes.every((q) => q.status === 'NO_RATE')) return { reply: renderTemplate(k.templates.ongkirTanpaTarif, dasar), sesi: null, reason }
+
+  const samaBerat = ok.every((q) => q.billedKg === ok[0].billedKg)
   const catatan = [
-    ok.some((q) => q.status === 'OK' && q.isSample) ? `Catatan: angka berlabel "${SAMPLE_LABEL}" belum tarif asli.` : ok.length ? 'Estimasi, tarif final mengikuti agen.' : 'Tarif kota ini belum diisi di menu Ongkir.',
-    ...(beratQ.status === 'OK' ? beratQ.notes : []),
+    ok.some((q) => q.isSample) ? `Estimasi. Angka berlabel "${SAMPLE_LABEL}" belum tarif asli.` : ok.length ? 'Estimasi, tarif final mengikuti agen.' : 'Isi ukuran kemasan ring ini di pengaturan Ongkir.',
+    // Catatan sumber berat (mis. berat velg perkiraan toko) tetap ikut; rincian berat volume tidak.
+    ...(beratQ.status === 'OK' ? beratQ.notes.filter((n) => !/berat volume/i.test(n)) : []),
   ].join('\n')
   const reply = renderTemplate(k.templates.ongkirHasil, {
-    barang: teksBarang(b),
-    asal: asalLabel + asal.catatan,
-    lokasi,
-    ketepatan,
-    jarak,
-    berat,
-    daftar: quotes.map((q) => `- ${quoteText(q)}`).join('\n'),
+    ...dasar,
+    beratDitagih: ok.length && samaBerat ? `Berat ditagih: ${kg(ok[0].billedKg)} kg` : '',
+    daftar: quotes.map((q) => barisEkspedisi(q, !samaBerat)).join('\n'),
     catatan,
   })
-  const ringkasHasil = quotes.map((q) => (q.status === 'OK' ? `${q.carrier} ${q.total}` : `${q.carrier} ${q.status}`)).join(', ')
-  return { reply, sesi: null, reason: `ongkir untuk admin: ${teksBarang(b)} dari ${asal.slug} ke ${city}; ${sebab}; ${ringkasHasil}` }
+  return { reply, sesi: null, reason }
 }
 
 // ---------- Sesi per chat admin (tabel BotOngkirSesi) ----------
