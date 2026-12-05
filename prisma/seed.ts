@@ -5,6 +5,7 @@ import "dotenv/config";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { seedContohAndrew } from "./seed-contoh-andrew";
 
 const url = process.env.DATABASE_URL;
 const sandi = process.env.SEED_PASSWORD;
@@ -173,7 +174,10 @@ async function main() {
     });
   }
 
-  console.log("Seed selesai: 2 cabang, 3 akun uji, 5 kategori, 6 produk contoh.");
+  // Data contoh fitur Andrew: batch kedua (FIFO), penjualan contoh, dan hasil model contoh berlabel.
+  await seedContohAndrew(prisma);
+
+  console.log("Seed selesai: 2 cabang, 3 akun uji, 5 kategori, 10 produk contoh, hasil model contoh.");
 }
 
 main()

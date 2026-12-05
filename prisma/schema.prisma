@@ -109,6 +109,7 @@ model Cabang {
   transferAsal       TransferStok[]       @relation("TransferAsal")
   transferTujuan     TransferStok[]       @relation("TransferTujuan")
   rekomendasiRestock RekomendasiRestock[]
+  prediksiMingguan   PrediksiMingguan[]
 
   @@map("cabang")
 }
@@ -175,6 +176,7 @@ model Produk {
   detailOpname       DetailOpname[]
   transferStok       TransferStok[]
   rekomendasiRestock RekomendasiRestock[]
+  prediksiMingguan   PrediksiMingguan[]
 
   @@index([kategoriId])
   @@map("produk")
@@ -490,13 +492,65 @@ model RekomendasiRestock {
   saranTanggal      DateTime          @map("saran_tanggal") @db.Date // menunggu DS dan AE
   penjelasanAi      String?           @map("penjelasan_ai") @db.Text // menunggu DS dan AE, tanpa API AI eksternal
   status            StatusRekomendasi @default(baru)
+  // Tambahan migration forecasting_dasar_hitung: dasar hitung yang ditampilkan di rincian rekomendasi.
+  modelId           Int?              @map("model_id") // keluaran model mana
+  dibuat            DateTime          @default(now()) @db.DateTime(3) // kapan rekomendasi ditulis job mingguan
+  rataMingguan      Decimal?          @map("rata_mingguan") @db.Decimal(10, 2) // rata-rata terjual 4 minggu terakhir
+  leadTimeHari      Int?              @map("lead_time_hari")
+  safetyStock       Int?              @map("safety_stock")
+  diperbarui        DateTime?         @db.DateTime(3) // kapan owner terakhir mengubah status
 
-  produk Produk @relation(fields: [produkId], references: [id])
-  cabang Cabang @relation(fields: [cabangId], references: [id])
+  produk Produk         @relation(fields: [produkId], references: [id])
+  cabang Cabang         @relation(fields: [cabangId], references: [id])
+  model  ModelForecast? @relation(fields: [modelId], references: [id])
 
   @@index([produkId, cabangId])
   @@index([cabangId])
+  @@index([modelId])
   @@map("rekomendasi_restock")
+}
+
+// Satu baris per kali model dilatih dan hasilnya ditulis job mingguan. Menunggu keputusan DS dan AE.
+// `contoh` = true menandai data CONTOH dari seed, bukan hasil model sungguhan.
+model ModelForecast {
+  id            Int      @id @default(autoincrement())
+  versi         String   @unique @db.VarChar(40)
+  dilatihPada   DateTime @map("dilatih_pada") @db.DateTime(3)
+  wape          Decimal? @db.Decimal(5, 2) // persen, metrik utama papan Draf 2
+  mape          Decimal? @db.Decimal(5, 2) // persen, keterangan
+  wapeBaseline  Decimal? @map("wape_baseline") @db.Decimal(5, 2) // WAPE rata-rata bergerak
+  horizonMinggu Int      @default(12) @map("horizon_minggu")
+  contoh        Boolean  @default(false)
+  catatan       String?  @db.Text
+  dibuat        DateTime @default(now()) @db.DateTime(3)
+
+  prediksi    PrediksiMingguan[]
+  rekomendasi RekomendasiRestock[]
+
+  @@map("model_forecast")
+}
+
+// Deret mingguan per produk per cabang untuk grafik aktual lawan prediksi. `minggu` = hari Senin (WIB).
+// Minggu lampau berisi `aktual` (dan prediksi backtest kalau ada), minggu depan berisi prediksi dan rentang 80 persen.
+model PrediksiMingguan {
+  id         Int      @id @default(autoincrement())
+  modelId    Int      @map("model_id")
+  produkId   Int      @map("produk_id")
+  cabangId   Int      @map("cabang_id")
+  minggu     DateTime @db.Date
+  aktual     Int?
+  prediksi   Decimal? @db.Decimal(10, 2)
+  batasBawah Decimal? @map("batas_bawah") @db.Decimal(10, 2)
+  batasAtas  Decimal? @map("batas_atas") @db.Decimal(10, 2)
+
+  model  ModelForecast @relation(fields: [modelId], references: [id])
+  produk Produk        @relation(fields: [produkId], references: [id])
+  cabang Cabang        @relation(fields: [cabangId], references: [id])
+
+  @@unique([modelId, produkId, cabangId, minggu])
+  @@index([produkId, cabangId, minggu])
+  @@index([cabangId])
+  @@map("prediksi_mingguan")
 }
 
 model LogAktivitas {
