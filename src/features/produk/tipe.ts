@@ -2,6 +2,7 @@
  * Tipe input dan respons area produk. Uang dikirim sebagai string ("850000").
  * Field `margin` hanya ada di respons untuk owner.
  */
+import type { StatusHargaBatch } from "@/features/harga/tipe";
 
 export type TipeKategori = "barang" | "jasa";
 
@@ -93,7 +94,7 @@ export type ProdukDto = {
   stok: StokCabangDto[];
 };
 
-export type StatusHargaBatch = "berlaku" | "menunggu" | "ditolak";
+export type { StatusHargaBatch };
 
 export type BatchDto = {
   id: number;

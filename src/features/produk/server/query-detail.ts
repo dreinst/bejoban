@@ -1,42 +1,10 @@
 import "server-only";
 import type { Peran } from "@/lib/akses";
 import { db } from "@/lib/db";
-import type { BatchDto, DetailProdukDto, StatusHargaBatch } from "../tipe";
+import { statusHargaBanyakBatch } from "@/features/harga/server/harga-batch";
+import type { BatchDto, DetailProdukDto } from "../tipe";
 import { ambilDaftarCabang, keProdukDto, pilihProduk, satuanProduk } from "./query";
 import { tidakDitemukan } from "./umum";
-
-export type StatusBatch = { status: StatusHargaBatch; hargaDiajukan?: string };
-
-const STATUS_DARI_PENGAJUAN: Record<"menunggu" | "disetujui" | "ditolak", StatusHargaBatch> = {
-  menunggu: "menunggu",
-  disetujui: "berlaku",
-  ditolak: "ditolak",
-};
-
-/**
- * Status harga banyak batch sekaligus (satu query). Pengajuan yang masih menunggu selalu menang;
- * selain itu status mengikuti pengajuan terakhir. Tanpa pengajuan → "berlaku".
- * Bentuknya sama dengan kontrak statusHargaBatch di docs/prd/04 (dibuat di fitur harga).
- */
-export async function statusHargaBanyakBatch(batchId: number[]): Promise<Map<number, StatusBatch>> {
-  const hasil = new Map<number, StatusBatch>();
-  if (batchId.length === 0) return hasil;
-
-  const pengajuan = await db.pengajuanHarga.findMany({
-    where: { batchId: { in: batchId }, tipe: { in: ["restock", "ubah_batch"] } },
-    select: { batchId: true, status: true, hargaBaru: true },
-    orderBy: { dibuat: "desc" },
-  });
-  for (const p of pengajuan) {
-    if (p.batchId === null) continue;
-    if (p.status === "menunggu") {
-      hasil.set(p.batchId, { status: "menunggu", hargaDiajukan: p.hargaBaru.toString() });
-      continue;
-    }
-    if (!hasil.has(p.batchId)) hasil.set(p.batchId, { status: STATUS_DARI_PENGAJUAN[p.status] });
-  }
-  return hasil;
-}
 
 async function batchAktif(produkId: number, peran: Peran): Promise<BatchDto[]> {
   const baris = await db.batchStok.findMany({

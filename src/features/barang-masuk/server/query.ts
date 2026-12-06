@@ -1,6 +1,6 @@
 import "server-only";
 import { addDays } from "date-fns";
-import { statusHargaBanyakBatch } from "@/features/produk/server/query-detail";
+import { statusHargaBanyakBatch } from "@/features/harga/server/harga-batch";
 import type { Prisma } from "@/generated/prisma/client";
 import { GalatApi } from "@/lib/api";
 import type { Sesi } from "@/lib/akses";
