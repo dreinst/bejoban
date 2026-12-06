@@ -1,70 +1,114 @@
-import type {
-  HTMLAttributes,
-  TableHTMLAttributes,
-  TdHTMLAttributes,
-  ThHTMLAttributes,
-} from "react";
-import { cn } from "@/lib/cn";
+"use client"
 
-// Kepala tabel abu muda, baris dipisah garis tipis, sorot saat hover. Angka rata kanan lewat prop `angka`.
-export function Table({ className, ...sisa }: TableHTMLAttributes<HTMLTableElement>) {
+import * as React from "react"
+import { cn } from "@/lib/utils"
+
+/*
+ * Tabel shadcn dengan gaya Figma BejoStock: kepala abu muda, baris dipisah garis tipis, sorot saat
+ * hover. Angka rata kanan dan tabular lewat prop `angka` di TableHead dan TableCell.
+ * Penamaan mengikuti shadcn: TableHeader = <thead>, TableHead = <th>.
+ */
+
+type SelProps = { angka?: boolean }
+
+function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border-default bg-surface">
-      <table className={cn("w-full min-w-[32rem] border-collapse text-left", className)} {...sisa} />
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto rounded-lg border border-border-default bg-surface"
+    >
+      <table
+        data-slot="table"
+        className={cn("w-full min-w-[32rem] caption-bottom border-collapse text-left", className)}
+        {...props}
+      />
     </div>
-  );
+  )
 }
 
-export function TableHead({ className, ...sisa }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-surface-subtle", className)} {...sisa} />;
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn("bg-surface-subtle", className)}
+      {...props}
+    />
+  )
 }
 
-export function TableBody({ className, ...sisa }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={className} {...sisa} />;
+function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+  return <tbody data-slot="table-body" className={className} {...props} />
 }
 
-export function TableRow({ className, ...sisa }: HTMLAttributes<HTMLTableRowElement>) {
+function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+  return (
+    <tfoot
+      data-slot="table-footer"
+      className={cn("border-t border-border-default bg-surface-subtle font-bold", className)}
+      {...props}
+    />
+  )
+}
+
+function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-t border-border-default first:border-t-0 hover:bg-hover", className)}
-      {...sisa}
+      data-slot="table-row"
+      className={cn(
+        "border-t border-border-default transition-colors first:border-t-0 hover:bg-hover has-aria-expanded:bg-hover data-[state=selected]:bg-selected",
+        className
+      )}
+      {...props}
     />
-  );
+  )
 }
 
-type SelProps = { angka?: boolean };
-
-export function TableHeaderCell({
-  angka,
-  className,
-  ...sisa
-}: ThHTMLAttributes<HTMLTableCellElement> & SelProps) {
+function TableHead({ className, angka, ...props }: React.ComponentProps<"th"> & SelProps) {
   return (
     <th
+      data-slot="table-head"
       scope="col"
       className={cn(
-        "px-4 py-3 text-style-label-kolom text-fg-muted",
+        "px-4 py-3 text-left align-middle whitespace-nowrap text-style-label-kolom text-fg-muted [&:has([role=checkbox])]:pr-0",
         angka && "text-right",
-        className,
+        className
       )}
-      {...sisa}
+      {...props}
     />
-  );
+  )
 }
 
-export function TableCell({
-  angka,
-  className,
-  ...sisa
-}: TdHTMLAttributes<HTMLTableCellElement> & SelProps) {
+function TableCell({ className, angka, ...props }: React.ComponentProps<"td"> & SelProps) {
   return (
     <td
+      data-slot="table-cell"
       className={cn(
-        "px-4 py-3 text-style-body-m text-fg",
+        "px-4 py-3 align-middle text-style-body-m text-fg [&:has([role=checkbox])]:pr-0",
         angka && "text-right text-style-angka-tabel",
-        className,
+        className
       )}
-      {...sisa}
+      {...props}
     />
-  );
+  )
+}
+
+function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
+  return (
+    <caption
+      data-slot="table-caption"
+      className={cn("mt-4 text-style-body-s text-fg-muted", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Table,
+  TableHeader,
+  TableBody,
+  TableFooter,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableCaption,
 }

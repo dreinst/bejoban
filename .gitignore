@@ -45,6 +45,8 @@ next-env.d.ts
 AGENTS.md
 CLAUDE.md
 .claude/
+/docs
+/data-asli
 
 # hasil generate Prisma
 /src/generated/

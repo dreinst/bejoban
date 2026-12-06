@@ -22,14 +22,26 @@ async function main() {
   // Cabang
   const batu = await prisma.cabang.upsert({
     where: { id: 1 },
-    update: {},
-    create: { id: 1, nama: "Toko Utama", alamat: "Alamat contoh, Kota Batu" },
+    update: { kode: "BTU" },
+    create: { id: 1, kode: "BTU", nama: "Toko Utama", alamat: "Alamat contoh, Kota Batu" },
   });
   const karanglo = await prisma.cabang.upsert({
     where: { id: 2 },
-    update: {},
-    create: { id: 2, nama: "Karanglo", alamat: "Alamat contoh, Karanglo" },
+    update: { kode: "KRG" },
+    create: { id: 2, kode: "KRG", nama: "Karanglo", alamat: "Alamat contoh, Karanglo" },
   });
+
+  // Satuan. Stok selalu disimpan dalam pcs; lusin dan karton hanya untuk input dan tampilan.
+  const daftarSatuan = [
+    { nama: "pcs", isiTetap: 1 },
+    { nama: "lusin", isiTetap: 12 },
+    { nama: "karton", isiTetap: null }, // isi diatur per produk
+  ];
+  for (const s of daftarSatuan) {
+    await prisma.satuan.upsert({ where: { nama: s.nama }, update: {}, create: s });
+  }
+  const pcs = await prisma.satuan.findUniqueOrThrow({ where: { nama: "pcs" } });
+  const karton = await prisma.satuan.findUniqueOrThrow({ where: { nama: "karton" } });
 
   // Akun uji
   const owner = await prisma.pengguna.upsert({
@@ -117,7 +129,18 @@ async function main() {
         const hargaBeli = Math.round((hargaJual * 0.85) / 1000) * 1000;
 
         const detail = await prisma.detailBarangMasuk.create({
-          data: { barangMasukId: bm.id, produkId: p.id, cabangId: cabang.id, jumlah, hargaBeli, hargaJual },
+          data: {
+            barangMasukId: bm.id,
+            produkId: p.id,
+            cabangId: cabang.id,
+            jumlah,
+            hargaBeli,
+            hargaJual,
+            satuanId: pcs.id,
+            jumlahSatuan: jumlah,
+            isiSatuan: 1,
+            hargaBeliSatuan: hargaBeli,
+          },
         });
         const batch = await prisma.batchStok.create({
           data: {
@@ -177,7 +200,27 @@ async function main() {
   // Data contoh fitur Andrew: batch kedua (FIFO), penjualan contoh, dan hasil model contoh berlabel.
   await seedContohAndrew(prisma);
 
-  console.log("Seed selesai: 2 cabang, 3 akun uji, 5 kategori, 10 produk contoh, hasil model contoh.");
+  // Satuan per produk: pcs isi 1 untuk setiap produk barang, ditambah karton isi 12 untuk oli (contoh).
+  const semuaBarang = await prisma.produk.findMany({
+    where: { kategori: { pakaiStok: true } },
+    select: { id: true, kategori: { select: { nama: true } } },
+  });
+  for (const p of semuaBarang) {
+    await prisma.produkSatuan.upsert({
+      where: { produkId_satuanId: { produkId: p.id, satuanId: pcs.id } },
+      update: {},
+      create: { produkId: p.id, satuanId: pcs.id, isi: 1 },
+    });
+    if (p.kategori.nama === "Oli") {
+      await prisma.produkSatuan.upsert({
+        where: { produkId_satuanId: { produkId: p.id, satuanId: karton.id } },
+        update: {},
+        create: { produkId: p.id, satuanId: karton.id, isi: 12 },
+      });
+    }
+  }
+
+  console.log("Seed selesai: 2 cabang, 3 akun uji, 3 satuan, 5 kategori, 10 produk contoh, hasil model contoh.");
 }
 
 main()
