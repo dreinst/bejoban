@@ -32,6 +32,8 @@ export const daftarHalaman: readonly Halaman[] = [
   { jalur: "/stok", judul: "Stok lintas cabang", peran: SEMUA },
   { jalur: "/barang-masuk", judul: "Barang masuk", peran: SEMUA },
   { jalur: "/opname", judul: "Stok opname", peran: SEMUA },
+  // Batas minimum diatur owner. Harus sebelum "/peringatan" (cariHalaman ambil yang pertama cocok).
+  { jalur: "/peringatan/batas", judul: "Batas minimum stok", peran: OWNER },
   { jalur: "/peringatan", judul: "Peringatan stok", peran: SEMUA },
   // Admin mengajukan harga dan diskon, owner menyetujui.
   { jalur: "/harga", judul: "Persetujuan harga dan diskon", peran: SEMUA },
