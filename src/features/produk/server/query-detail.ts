@@ -5,7 +5,7 @@ import type { BatchDto, DetailProdukDto, StatusHargaBatch } from "../tipe";
 import { ambilDaftarCabang, keProdukDto, pilihProduk, satuanProduk } from "./query";
 import { tidakDitemukan } from "./umum";
 
-type StatusBatch = { status: StatusHargaBatch; hargaDiajukan?: string };
+export type StatusBatch = { status: StatusHargaBatch; hargaDiajukan?: string };
 
 const STATUS_DARI_PENGAJUAN: Record<"menunggu" | "disetujui" | "ditolak", StatusHargaBatch> = {
   menunggu: "menunggu",
@@ -18,7 +18,7 @@ const STATUS_DARI_PENGAJUAN: Record<"menunggu" | "disetujui" | "ditolak", Status
  * selain itu status mengikuti pengajuan terakhir. Tanpa pengajuan → "berlaku".
  * Bentuknya sama dengan kontrak statusHargaBatch di docs/prd/04 (dibuat di fitur harga).
  */
-async function statusHargaBanyakBatch(batchId: number[]): Promise<Map<number, StatusBatch>> {
+export async function statusHargaBanyakBatch(batchId: number[]): Promise<Map<number, StatusBatch>> {
   const hasil = new Map<number, StatusBatch>();
   if (batchId.length === 0) return hasil;
 
