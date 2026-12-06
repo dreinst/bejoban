@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ikon } from "@/components/ikon";
 import { cn } from "@/lib/cn";
 import type { ItemMenu } from "@/features/auth/peran";
+import { PemberitahuanHarga } from "@/features/harga/komponen/pemberitahuan-harga";
 import { LoncengPeringatan, PemberitahuanPeringatan } from "@/features/peringatan/komponen/lonceng-peringatan";
 import { IndikatorKoneksi } from "./indikator-koneksi";
 
@@ -131,6 +132,8 @@ export function Sidebar(props: Props) {
   return (
     <>
       <PemberitahuanPeringatan />
+      {/* Menu dengan lencana pengajuan hanya dimiliki owner, yang menyetujui harga. */}
+      <PemberitahuanHarga penyetuju={props.menu.some((m) => m.lencana === "pengajuan")} />
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-sidebar lg:flex">
         <div className="flex items-start justify-between gap-2 pb-6 pl-5 pr-3 pt-6">
           <Logo />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bolehBukaHalaman } from "../src/features/auth/peran";
+import { bolehBukaHalaman, cariHalaman } from "../src/features/auth/peran";
 import { bulatSatuDesimal, hitungMarginPersen, hitungSelisih } from "../src/features/harga/hitung";
 import {
   skemaAjukanHarga,
@@ -98,5 +98,13 @@ describe("hak akses halaman harga", () => {
   it("/harga untuk admin dan owner", () => {
     assert.equal(bolehBukaHalaman({ peran: "admin" }, "/harga"), true);
     assert.equal(bolehBukaHalaman({ peran: "owner" }, "/harga"), true);
+  });
+
+  it("/harga/ajukan dan /harga/[id] untuk keduanya, /harga/tinjauan khusus owner", () => {
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/harga/ajukan"), true);
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/harga/12"), true);
+    assert.equal(cariHalaman("/harga/tinjauan")?.jalur, "/harga/tinjauan");
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/harga/tinjauan"), false);
+    assert.equal(bolehBukaHalaman({ peran: "owner" }, "/harga/tinjauan"), true);
   });
 });

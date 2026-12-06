@@ -47,7 +47,7 @@ describe("hak akses halaman", () => {
     for (const m of menuPeran("admin")) assert.equal(bolehBukaHalaman(adminBatu, m.jalur), true, m.jalur);
     assert.deepEqual(
       menuPeran("admin").map((m) => m.label),
-      ["Kasir", "Stok lintas cabang", "Barang masuk", "Stok opname", "Peringatan stok"],
+      ["Kasir", "Stok lintas cabang", "Barang masuk", "Stok opname", "Peringatan stok", "Pengajuan harga"],
     );
     assert.ok(menuPeran("owner").some((m) => m.jalur === "/forecasting"));
   });
