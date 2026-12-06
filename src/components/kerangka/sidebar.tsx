@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ikon } from "@/components/ikon";
 import { cn } from "@/lib/cn";
 import type { ItemMenu } from "@/features/auth/peran";
+import { LoncengPeringatan, PemberitahuanPeringatan } from "@/features/peringatan/komponen/lonceng-peringatan";
 import { IndikatorKoneksi } from "./indikator-koneksi";
 
 type Props = {
@@ -129,9 +130,11 @@ export function Sidebar(props: Props) {
 
   return (
     <>
+      <PemberitahuanPeringatan />
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-sidebar lg:flex">
-        <div className="px-5 pb-6 pt-6">
+        <div className="flex items-start justify-between gap-2 pb-6 pl-5 pr-3 pt-6">
           <Logo />
+          <LoncengPeringatan className="-mt-2" />
         </div>
         <div className="flex-1 overflow-y-auto px-3">
           <DaftarMenu menu={props.menu} jumlahPengajuan={props.jumlahPengajuan} />
@@ -144,16 +147,19 @@ export function Sidebar(props: Props) {
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-sidebar px-4 lg:hidden">
         <Logo />
-        <button
-          ref={tombolMenu}
-          type="button"
-          onClick={() => setLaci(true)}
-          aria-label="Buka menu"
-          aria-expanded={laci}
-          className="grid size-11 place-items-center rounded-lg text-paper hover:bg-white/10"
-        >
-          <Ikon nama="menu" className="size-6" />
-        </button>
+        <div className="flex items-center gap-1">
+          <LoncengPeringatan />
+          <button
+            ref={tombolMenu}
+            type="button"
+            onClick={() => setLaci(true)}
+            aria-label="Buka menu"
+            aria-expanded={laci}
+            className="grid size-11 place-items-center rounded-lg text-paper hover:bg-white/10"
+          >
+            <Ikon nama="menu" className="size-6" />
+          </button>
+        </div>
       </header>
 
       {laci ? (
