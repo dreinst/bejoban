@@ -14,6 +14,10 @@ import { kunci } from "../hooks";
  * Lencana jumlah pengajuan di menu owner dihitung server component layout, jadi disegarkan dengan router.refresh().
  * Event pengajuan jarang, jadi memuat ulang server component tidak terasa berat.
  */
+// TODO(Aira): `penyetuju` disimpulkan dari menu (ada lencana pengajuan = owner) di sidebar.tsx. Rapuh: bila lencana
+// dipindah atau diganti bentuk, owner diam-diam dianggap admin. Ganti ke sumber peran langsung begitu tersedia.
+// TODO(Aira): toast keputusan tampil untuk semua admin di cabang pengaju karena payload tanpa `pengajuId`
+// (lihat docs/prd/00-konteks-umum.md bagian 9). Perlu diperbaiki bila satu cabang punya lebih dari satu admin.
 export function PemberitahuanHarga({ penyetuju }: { penyetuju: boolean }): null {
   const router = useRouter();
   const queryClient = useQueryClient();
