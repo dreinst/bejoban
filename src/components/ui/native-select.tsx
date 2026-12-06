@@ -2,8 +2,12 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon } from "lucide-react"
 
+/*
+ * Pilihan bawaan peramban dengan gaya Figma BejoStock, disamakan dengan Input (tinggi 40, radius 8).
+ * `size="lg"` (44 px) untuk baris saringan yang bersebelahan dengan input setinggi 44 px.
+ */
 type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
-  size?: "sm" | "default"
+  size?: "sm" | "default" | "lg"
 }
 
 function NativeSelect({
@@ -23,10 +27,10 @@ function NativeSelect({
       <select
         data-slot="native-select"
         data-size={size}
-        className="h-9 w-full min-w-0 appearance-none rounded-4xl border border-input bg-input/30 py-1 pr-8 pl-3 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-[size=sm]:h-8 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+        className="h-10 w-full min-w-0 appearance-none rounded-md border border-border-input bg-surface py-0 pr-9 pl-3 text-style-body-m text-fg transition-colors outline-none focus-visible:border-border-focus focus-visible:ring-[3px] focus-visible:ring-focus-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-error-solid aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 data-[size=lg]:h-11 data-[size=sm]:h-9"
         {...props}
       />
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground select-none" aria-hidden="true" data-slot="native-select-icon" />
+      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-fg-muted select-none" aria-hidden="true" data-slot="native-select-icon" />
     </div>
   )
 }

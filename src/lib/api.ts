@@ -134,6 +134,13 @@ export function ambilHalaman(url: string | URL): { halaman: number; per: number;
   return { halaman, per, lewati: (halaman - 1) * per };
 }
 
+/** Id dari segmen URL (`/produk/41`). Bukan bilangan bulat positif → 404, karena alamat itu memang tidak ada. */
+export function bacaId(nilai: string): number {
+  const id = Number(nilai);
+  if (!Number.isInteger(id) || id <= 0) throw new GalatApi(404, "TIDAK_DITEMUKAN", "Data tidak ditemukan.");
+  return id;
+}
+
 // ---------------------------------------------------------------------------
 // Pembungkus route handler
 // ---------------------------------------------------------------------------
