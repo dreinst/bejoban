@@ -93,6 +93,7 @@ function BarisSatuan(props: {
   );
 }
 
+/** Form satuan produk, khusus owner (admin melihat InfoSatuanProduk). */
 export function TabSatuanProduk({ produk }: { produk: DetailProdukDto }) {
   const master = useSatuanMaster();
   const simpan = useSimpanSatuanProduk(produk.id);

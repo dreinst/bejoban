@@ -14,7 +14,7 @@ export const GET = tanganiRute(async (req) => {
 });
 
 export const POST = tanganiRute(async (req) => {
-  const sesi = await wajibPeran("admin", "owner");
+  const sesi = await wajibPeran("owner");
   const input = validasi(skemaProdukBaru, await bacaJson(req));
   const { hasil, event } = await buatProduk(sesi, input);
   kirimSemua(event);

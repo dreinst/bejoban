@@ -14,7 +14,7 @@ export const GET = tanganiRute(async (_req, { params }: Konteks) => {
 });
 
 export const PUT = tanganiRute(async (req, { params }: Konteks) => {
-  const sesi = await wajibPeran("admin", "owner");
+  const sesi = await wajibPeran("owner");
   const id = bacaId((await params).id);
   const daftar = validasi(skemaSatuanProduk, await bacaJson(req));
   const { hasil, event } = await simpanSatuanProduk(sesi, id, daftar);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { bolehBukaHalaman } from "../src/features/auth/peran";
 import {
   keSatuanDasar,
   pecahStok,
@@ -126,5 +127,17 @@ describe("skema produk", () => {
     const baris = { satuanId: 1, isi: 1, aktif: true };
     assert.ok(skemaSatuanProduk.validate(Array.from({ length: 6 }, () => baris), opsiJoi).error);
     assert.equal(skemaSatuanProduk.validate([baris], opsiJoi).error, undefined);
+  });
+});
+
+describe("hak akses halaman produk", () => {
+  it("admin membuka daftar dan detail produk, tetapi tidak halaman tambah produk", () => {
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/produk"), true);
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/produk/12"), true);
+    assert.equal(bolehBukaHalaman({ peran: "admin" }, "/produk/baru"), false);
+  });
+
+  it("owner membuka halaman tambah produk", () => {
+    assert.equal(bolehBukaHalaman({ peran: "owner" }, "/produk/baru"), true);
   });
 });

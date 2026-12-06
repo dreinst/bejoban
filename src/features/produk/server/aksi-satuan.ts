@@ -49,7 +49,7 @@ export async function ubahSatuanMaster(sesi: Sesi, id: number, input: InputSatua
 }
 
 // ---------------------------------------------------------------------------
-// Satuan produk (admin dan owner)
+// Satuan produk (khusus owner, dijaga di route handler)
 // ---------------------------------------------------------------------------
 
 async function ambilProdukBarang(produkId: number): Promise<void> {

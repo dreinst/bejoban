@@ -28,8 +28,6 @@ export type PayloadEvent = {
   "opname:dikirim": { id: number; nomor: string; cabangId: number; jumlahSelisih: number };
   "opname:diputuskan": { id: number; nomor: string; status: string };
   "master:berubah": { entitas: "produk" | "kategori" | "satuan"; id: number };
-  /** Notifikasi untuk owner setiap admin membuat produk baru. */
-  "produk:baru": { id: number; kode: string; nama: string; pembuat: string; cabang: string | null };
 };
 
 export type NamaEvent = keyof PayloadEvent;

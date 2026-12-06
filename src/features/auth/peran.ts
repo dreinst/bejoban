@@ -35,7 +35,8 @@ export const daftarHalaman: readonly Halaman[] = [
   { jalur: "/peringatan", judul: "Peringatan stok", peran: SEMUA },
   // Admin mengajukan harga dan diskon, owner menyetujui.
   { jalur: "/harga", judul: "Persetujuan harga dan diskon", peran: SEMUA },
-  // Admin hanya melihat produk, owner mengelola (aksi ubah dijaga terpisah).
+  // Admin hanya melihat produk; menambah produk khusus owner. Harus sebelum "/produk" (cariHalaman ambil yang pertama cocok).
+  { jalur: "/produk/baru", judul: "Tambah produk", peran: OWNER },
   { jalur: "/produk", judul: "Produk", peran: SEMUA },
   { jalur: "/akses-ditolak", judul: "Akses ditolak", peran: SEMUA },
   { jalur: "/dashboard", judul: "Dashboard", peran: OWNER },

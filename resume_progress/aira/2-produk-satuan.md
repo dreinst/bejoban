@@ -87,3 +87,22 @@ Uji HTTP meninggalkan beberapa kategori dan produk uji di database lokal `asah` 
 2. PR `fitur/produk-satuan` ke `main` setelah PR #3 di-merge (atau sebutkan di PR bahwa branch ini berbasis `fitur/aira-fondasi`).
 3. Fitur berikutnya: `03` fungsi inti `evaluasiPeringatan` di `fitur/peringatan-stok`.
 4. Menu admin belum punya tautan ke `/produk` (sidebar Andrew); halaman bisa dibuka lewat URL.
+
+## 7. Revisi 6 Desember 2026: produk hanya dikelola owner
+
+Keputusan tim (dikonfirmasi Aira): **admin tidak boleh menambah atau mengubah produk**, termasuk satuannya. Admin hanya
+melihat daftar dan detail. Ini menggantikan "admin boleh membuat dan mengubah produk, kecuali harga acuan dan status".
+
+- API khusus owner (`wajibPeran("owner")`, admin → 403): `POST /api/v1/produk`, `PATCH /api/v1/produk/:id`,
+  `PUT /api/v1/produk/:id/satuan`, `GET /api/v1/produk/kode-berikutnya`. GET daftar, detail, dan satuan tetap untuk semua.
+- `aksi-produk.ts`: pemeriksaan "field khusus owner" dan event `produk:baru` dihapus, karena admin tidak lagi bisa
+  membuat produk. `NotifikasiProdukBaru` dihapus beserta pemasangannya di `layout.tsx` dan tipe event di
+  `realtime-tipe.ts` (keputusan nomor 2 di atas tidak berlaku lagi).
+- Halaman `/produk/baru` khusus owner: entri baru di `daftarHalaman` (`src/features/auth/peran.ts`, file Andrew,
+  sebelum `/produk`). Admin yang membuka alamat itu mendapat 403.
+- Tampilan: tombol "Tambah produk" dan "Kelola kategori" hanya untuk owner. Admin melihat tab Data dan Satuan sebagai
+  tampilan baca saja (`komponen/info-produk.tsx`), bukan form.
+- `src/lib/area.ts`: teks `ringkas` `/produk` diperbarui.
+- Hasil uji: lint, typecheck lulus; `npm test` 122 lulus (tambah 2 tes `bolehBukaHalaman` untuk `/produk/baru`).
+  Uji HTTP ke server dev 13/13 lulus: admin POST, PATCH, PUT satuan, kode berikutnya → 403 dan data tidak berubah;
+  admin GET daftar dan detail → 200; owner tetap 201/200; halaman `/produk/baru` admin 403, owner 200.

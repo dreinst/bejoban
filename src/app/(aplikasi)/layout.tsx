@@ -4,7 +4,6 @@ import { PenyediaKlien } from "@/components/penyedia-klien";
 import { keluar } from "@/features/auth/aksi";
 import { menuPeran, namaTampil } from "@/features/auth/peran";
 import { wajibSesi } from "@/features/auth/sesi";
-import { NotifikasiProdukBaru } from "@/features/produk/komponen/notifikasi-produk-baru";
 import { PenyambungRealtime } from "@/features/stok/realtime";
 import { db } from "@/lib/db";
 
@@ -26,7 +25,6 @@ async function Kerangka({ children }: { children: ReactNode }) {
     <PenyediaKlien>
       <div className="min-h-dvh lg:flex">
         <PenyambungRealtime />
-        {sesi.peran === "owner" ? <NotifikasiProdukBaru /> : null}
         <Sidebar
           menu={menuPeran(sesi.peran)}
           nama={nama}

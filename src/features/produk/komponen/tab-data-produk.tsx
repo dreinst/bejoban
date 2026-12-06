@@ -2,15 +2,13 @@
 
 import { joiResolver } from "@hookform/resolvers/joi";
 import { useState } from "react";
-import { Controller, useForm, type Control } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import type { Peran } from "@/features/auth/peran";
 import { opsiJoi } from "@/lib/api";
-import { formatRupiah } from "@/lib/rupiah";
 import { useDaftarKategori, useUbahProduk } from "../hooks";
 import { skemaProdukUbah } from "../skema";
 import type { DetailProdukDto, InputProdukUbah } from "../tipe";
@@ -21,18 +19,16 @@ const KOLOM_FORM = ["nama", "kategoriId", "merek", "ukuran", "barcode", "hargaAc
 
 type Kotor = Partial<Record<keyof InputProdukUbah, boolean>>;
 
-function nilaiDariProduk(produk: DetailProdukDto, peran: Peran): InputProdukUbah {
-  const umum = {
+function nilaiDariProduk(produk: DetailProdukDto): InputProdukUbah {
+  return {
     nama: produk.nama,
     kategoriId: produk.kategori.id,
     merek: produk.merek ?? "",
     ukuran: produk.ukuran ?? "",
     barcode: produk.barcode ?? "",
+    hargaAcuan: produk.hargaAcuan === null ? undefined : Number(produk.hargaAcuan),
+    aktif: produk.aktif,
   };
-  // Admin tidak mengirim harga acuan dan status sama sekali (server menolak dengan 403).
-  if (peran !== "owner") return umum;
-  const hargaAcuan = produk.hargaAcuan === null ? undefined : Number(produk.hargaAcuan);
-  return { ...umum, hargaAcuan, aktif: produk.aktif };
 }
 
 /** Hanya field yang diubah pengguna yang dikirim. */
@@ -48,40 +44,14 @@ function ambilPerubahan(nilai: InputProdukUbah, kotor: Kotor): InputProdukUbah {
   return hasil;
 }
 
-function KolomKhususOwner(props: { peran: Peran; produk: DetailProdukDto; control: Control<InputProdukUbah> }) {
-  if (props.peran !== "owner") {
-    return (
-      <div className="flex flex-col gap-1 rounded-md bg-surface-subtle p-3">
-        <span className="text-style-label-kolom text-fg-label">Harga acuan dan status</span>
-        <span className="text-style-body-m">
-          {props.produk.hargaAcuan === null ? "–" : formatRupiah(props.produk.hargaAcuan)} ·{" "}
-          {props.produk.aktif ? "Aktif" : "Nonaktif"}
-        </span>
-        <span className="text-style-body-s text-fg-muted">Hanya owner yang dapat mengubah harga acuan dan status.</span>
-      </div>
-    );
-  }
-  return (
-    <Controller
-      control={props.control}
-      name="aktif"
-      render={({ field }) => (
-        <label className="flex min-h-11 items-center gap-3">
-          <Switch checked={field.value ?? false} onCheckedChange={(v) => field.onChange(v)} />
-          <span className="text-style-body-m">Produk aktif</span>
-        </label>
-      )}
-    />
-  );
-}
-
-export function TabDataProduk({ produk, peran }: { produk: DetailProdukDto; peran: Peran }) {
+/** Form ubah produk, khusus owner (admin melihat InfoDataProduk). */
+export function TabDataProduk({ produk }: { produk: DetailProdukDto }) {
   const kategori = useDaftarKategori();
   const ubah = useUbahProduk(produk.id);
   const [pesan, setPesan] = useState<string | null>(null);
   const { register, handleSubmit, setError, control, formState } = useForm<InputProdukUbah>({
     resolver: joiResolver(skemaProdukUbah, opsiJoi),
-    values: nilaiDariProduk(produk, peran),
+    values: nilaiDariProduk(produk),
     resetOptions: { keepDirtyValues: true },
   });
 
@@ -125,16 +95,23 @@ export function TabDataProduk({ produk, peran }: { produk: DetailProdukDto; pera
           barcode: galat.barcode?.message,
         }}
       />
-      {peran === "owner" ? (
-        <Input
-          label="Harga acuan (Rp)"
-          inputMode="numeric"
-          bantuan="Mengubah harga acuan tidak mengubah harga batch yang sudah ada."
-          galat={galat.hargaAcuan?.message}
-          {...register("hargaAcuan", { valueAsNumber: true })}
-        />
-      ) : null}
-      <KolomKhususOwner peran={peran} produk={produk} control={control} />
+      <Input
+        label="Harga acuan (Rp)"
+        inputMode="numeric"
+        bantuan="Mengubah harga acuan tidak mengubah harga batch yang sudah ada."
+        galat={galat.hargaAcuan?.message}
+        {...register("hargaAcuan", { valueAsNumber: true })}
+      />
+      <Controller
+        control={control}
+        name="aktif"
+        render={({ field }) => (
+          <label className="flex min-h-11 items-center gap-3">
+            <Switch checked={field.value ?? false} onCheckedChange={(v) => field.onChange(v)} />
+            <span className="text-style-body-m">Produk aktif</span>
+          </label>
+        )}
+      />
       {galat.aktif?.message ? <p className="text-style-body-s text-fg-danger">{galat.aktif.message}</p> : null}
       <div className="flex justify-end">
         <Button type="submit" className="h-11" memuat={formState.isSubmitting}>

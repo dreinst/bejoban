@@ -123,6 +123,20 @@ function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; 
   );
 }
 
+/** Kategori dan produk baru hanya dikelola owner; admin melihat daftar saja. */
+function AksiOwner() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link href="/kategori" className={buttonVariants({ variant: "outline", className: "h-11" })}>
+        Kelola kategori
+      </Link>
+      <Link href="/produk/baru" className={buttonVariants({ className: "h-11" })}>
+        Tambah produk
+      </Link>
+    </div>
+  );
+}
+
 export function LayarProduk({ peran }: { peran: Peran }) {
   useSegarkanMasterRealtime();
   const [kata, setKata] = useState("");
@@ -146,18 +160,7 @@ export function LayarProduk({ peran }: { peran: Peran }) {
       <KepalaHalaman
         judul="Produk"
         keterangan="Stok dalam pcs untuk kedua cabang."
-        aksi={
-          <div className="flex flex-wrap gap-2">
-            {peran === "owner" ? (
-              <Link href="/kategori" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-                Kelola kategori
-              </Link>
-            ) : null}
-            <Link href="/produk/baru" className={buttonVariants({ className: "h-11" })}>
-              Tambah produk
-            </Link>
-          </div>
-        }
+        aksi={peran === "owner" ? <AksiOwner /> : null}
       />
       <BarisSaringan kata={kata} setKata={ubahKata} saringan={saringan} ubah={ubahSaringan} />
       <IsiDaftar daftar={daftar} adaSaringan={adaSaringan} />
@@ -175,7 +178,7 @@ function IsiDaftar({ daftar, adaSaringan }: { daftar: ReturnType<typeof useDafta
     return <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci atau saringan lain." />;
   }
   if (data.length === 0) {
-    return <KeadaanKosong judul="Belum ada produk" keterangan="Tambahkan produk pertama lewat tombol Tambah produk." />;
+    return <KeadaanKosong judul="Belum ada produk" keterangan="Owner menambahkan produk lewat tombol Tambah produk." />;
   }
   const cabang = cabangDariData(data);
   return (

@@ -1,16 +1,12 @@
 import "server-only";
-import { catatAktivitas } from "@/features/auth/log";
 import type { Prisma } from "@/generated/prisma/client";
 import { GalatApi } from "@/lib/api";
 import type { Sesi } from "@/lib/akses";
 import { db } from "@/lib/db";
-import type { EventRealtime } from "@/lib/realtime";
 import type { InputProdukBaru, InputProdukUbah } from "../tipe";
 import { simpanProdukBaru, type ProdukTersimpan } from "./buat-produk-tx";
 import { NAMA_SATUAN_DASAR } from "./satuan";
 import { catatLogTx, eventMaster, galatValidasi, kosongKeNull, tidakDitemukan, type HasilAksi } from "./umum";
-
-const PESAN_KHUSUS_OWNER = "Hanya owner yang dapat mengubah harga acuan atau status produk";
 
 export type { ProdukTersimpan };
 
@@ -44,17 +40,6 @@ async function pastikanBarcodeBebas(barcode: string | null | undefined, kecualiI
 // Buat produk
 // ---------------------------------------------------------------------------
 
-function eventProdukBaru(sesi: Sesi, produk: ProdukTersimpan): EventRealtime[] {
-  const event: EventRealtime[] = [eventMaster("produk", produk.id)];
-  if (sesi.peran !== "admin") return event;
-  event.push({
-    ruang: "owner",
-    nama: "produk:baru",
-    data: { ...produk, pembuat: sesi.username, cabang: sesi.namaCabang },
-  });
-  return event;
-}
-
 export async function buatProduk(sesi: Sesi, input: InputProdukBaru): Promise<HasilAksi<ProdukTersimpan>> {
   const kategori = await ambilKategoriAktif(input.kategoriId);
   await pastikanKodeBebas(input.kode);
@@ -73,19 +58,12 @@ export async function buatProduk(sesi: Sesi, input: InputProdukBaru): Promise<Ha
       batasMinimum: input.batasMinimum,
     }),
   );
-  return { hasil: produk, event: eventProdukBaru(sesi, produk) };
+  return { hasil: produk, event: [eventMaster("produk", produk.id)] };
 }
 
 // ---------------------------------------------------------------------------
 // Ubah produk
 // ---------------------------------------------------------------------------
-
-async function tolakFieldKhususOwner(sesi: Sesi, id: number, input: InputProdukUbah): Promise<void> {
-  if (sesi.peran === "owner") return;
-  if (input.hargaAcuan === undefined && input.aktif === undefined) return;
-  await catatAktivitas(sesi.uid, "aksi_ditolak", "produk", { id, alasan: "field_khusus_owner" });
-  throw new GalatApi(403, "DITOLAK", PESAN_KHUSUS_OWNER);
-}
 
 /** Produk yang masih punya stok tidak boleh dinonaktifkan; detail berisi sisa stok per cabang. */
 async function pastikanBolehNonaktif(produkId: number): Promise<void> {
@@ -113,8 +91,7 @@ const PILIH_LAMA = {
 
 type ProdukLama = Prisma.ProdukGetPayload<{ select: typeof PILIH_LAMA }>;
 
-async function periksaPerubahan(sesi: Sesi, id: number, input: InputProdukUbah): Promise<ProdukLama> {
-  await tolakFieldKhususOwner(sesi, id, input);
+async function periksaPerubahan(id: number, input: InputProdukUbah): Promise<ProdukLama> {
   const lama = await db.produk.findUnique({ where: { id }, select: PILIH_LAMA });
   if (!lama) throw tidakDitemukan("Produk");
   if (input.kategoriId !== undefined && input.kategoriId !== lama.kategoriId) {
@@ -126,7 +103,7 @@ async function periksaPerubahan(sesi: Sesi, id: number, input: InputProdukUbah):
 }
 
 export async function ubahProduk(sesi: Sesi, id: number, input: InputProdukUbah): Promise<HasilAksi<ProdukTersimpan>> {
-  const lama = await periksaPerubahan(sesi, id, input);
+  const lama = await periksaPerubahan(id, input);
   const hargaBerubah = input.hargaAcuan !== undefined && !lama.hargaAcuan?.equals(input.hargaAcuan);
 
   const produk = await db.$transaction(async (tx) => {

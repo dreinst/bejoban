@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Peran } from "@/features/auth/peran";
 import { GalatKlien, pesanGalat } from "@/lib/api-klien";
 import { useDetailProduk, useSegarkanMasterRealtime } from "../hooks";
+import { InfoDataProduk, InfoSatuanProduk } from "./info-produk";
 import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "./keadaan";
 import { TabDataProduk } from "./tab-data-produk";
 import { TabSatuanProduk } from "./tab-satuan-produk";
@@ -50,6 +51,7 @@ export function LayarDetailProduk({ id, peran }: { id: number; peran: Peran }) {
 
   const produk = detail.data;
   const barang = produk.kategori.tipe === "barang";
+  const bisaKelola = peran === "owner";
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
       <TautanKembali />
@@ -73,11 +75,11 @@ export function LayarDetailProduk({ id, peran }: { id: number; peran: Peran }) {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="data" className="pt-4">
-          <TabDataProduk produk={produk} peran={peran} />
+          {bisaKelola ? <TabDataProduk produk={produk} /> : <InfoDataProduk produk={produk} />}
         </TabsContent>
         {barang ? (
           <TabsContent value="satuan" className="pt-4">
-            <TabSatuanProduk produk={produk} />
+            {bisaKelola ? <TabSatuanProduk produk={produk} /> : <InfoSatuanProduk produk={produk} />}
           </TabsContent>
         ) : null}
         <TabsContent value="stok" className="pt-4">
