@@ -96,3 +96,27 @@ Untuk Susanta: `catatUntukDitinjau` dan `statusHargaBatch` sudah tersedia (lihat
 2. Setelah PR #3 dan #4 di-merge: urutan PR peringatan-stok → barang-masuk → harga-tinjauan.
 3. Tautan ke transaksi di `/harga/tinjauan` setelah modul kasir Susanta ada.
 4. Berikutnya: PRD 05 stok opname di `fitur/stok-opname`.
+
+## 7. Tambahan 7 Desember 2026: teks minimal 14 px
+
+Permintaan Aira untuk keterbacaan. Cakupan yang dipilih: infrastruktur bersama saja (token dan `src/components/ui`),
+bukan file halaman milik Andrew.
+
+- `src/app/globals.css`: `text-style-body-s`, `label-kolom`, `label-tombol-s`, `caption`, `caption-strong` menjadi
+  14 px / 20 px (spasi huruf caption-strong 2 px → 1 px). **Menyimpang dari token Figma**: kabari Andrew di PR dan
+  pemegang Figma tim (serta mentor bila termasuk penilaian) supaya desainnya ikut diperbarui.
+- `src/components/ui/*`: semua `text-xs` → `text-sm`; badge 11 px → 14 px; kotak kbd dan angka menu shadcn
+  h-5 → h-6 supaya muat.
+- `lonceng-peringatan.tsx`: angka lencana 11 px → 14 px (kotak h-6).
+
+Masih di bawah 14 px di file Andrew (sengaja tidak diubah, untuk Andrew):
+- `src/components/kerangka/sidebar.tsx` baris 26 (10 px), 57 (11 px, lencana pengajuan), 93 (13 px), 98 (12 px)
+- `src/components/kerangka/indikator-koneksi.tsx` baris 13 (12 px)
+- `src/app/masuk/page.tsx` baris 29 (10 px), 41 (12 px); `src/features/auth/form-masuk.tsx` baris 28, 125 (12 px)
+- `src/features/stok/layar-stok.tsx` baris 193 (13 px), 274, 321 (12 px); `drawer-rincian.tsx` baris 115, 117
+  (12 px), 156, 193 (11 px)
+- `src/features/forecasting/layar-forecasting.tsx` baris 154 (13 px), 241, 277, 361–378 (12 px), 254, 414 (11 px);
+  `grafik.tsx` baris 144 (12 px)
+
+Uji: lint, typecheck, 192/192 tes lulus. `npm run build` dan cek visual belum dijalankan karena server dev sedang
+berjalan dan perlu dijalankan ulang dulu (lihat catatan muat ulang berulang).

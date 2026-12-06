@@ -348,6 +348,11 @@
 /*
  * Text style dari Figma. Dipakai sebagai class biasa, misalnya class="text-style-h1".
  * Nama mengikuti Figma: Display, Heading H1 sampai H4, Body L/M/S, Label, Caption, Angka.
+ *
+ * MENYIMPANG DARI FIGMA (7 Des 2026, keputusan Aira untuk keterbacaan): ukuran teks paling kecil 14 px.
+ * Figma: body-s dan label-kolom 12 px, label-tombol-s 13 px, caption dan caption-strong 11 px (spasi huruf 2 px).
+ * Hierarki kecil-besar sekarang dibedakan lewat warna (text-fg-muted) dan ketebalan, bukan ukuran.
+ * Perlu dikabarkan ke pemegang Figma supaya desainnya ikut diperbarui.
  */
 @layer components {
   .text-style-display { font-family: var(--font-display); font-weight: 800; font-size: 36px; line-height: 44px; letter-spacing: -1px; }
@@ -358,13 +363,13 @@
   .text-style-body-l { font-size: 16px; line-height: 24px; font-weight: 400; }
   .text-style-body-m { font-size: 14px; line-height: 20px; font-weight: 400; }
   .text-style-body-m-strong { font-size: 14px; line-height: 20px; font-weight: 600; }
-  .text-style-body-s { font-size: 12px; line-height: 16px; font-weight: 400; }
-  .text-style-label-kolom { font-size: 12px; line-height: 16px; font-weight: 600; }
+  .text-style-body-s { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-style-label-kolom { font-size: 14px; line-height: 20px; font-weight: 600; }
   .text-style-label-tombol-l { font-size: 16px; line-height: 24px; font-weight: 700; }
   .text-style-label-tombol { font-size: 14px; line-height: 20px; font-weight: 700; }
-  .text-style-label-tombol-s { font-size: 13px; line-height: 18px; font-weight: 700; }
-  .text-style-caption { font-size: 11px; line-height: 16px; font-weight: 400; }
-  .text-style-caption-strong { font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 2px; }
+  .text-style-label-tombol-s { font-size: 14px; line-height: 20px; font-weight: 700; }
+  .text-style-caption { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-style-caption-strong { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 1px; }
   .text-style-angka-kpi { font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 32px; letter-spacing: -1px; }
   .text-style-angka-total { font-size: 18px; line-height: 28px; font-weight: 800; }
   .text-style-angka-tabel { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
