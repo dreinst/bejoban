@@ -5,7 +5,7 @@ Tanggal: 7 Desember 2026
 Acuan: `docs/prd/04-harga-dan-tinjauan.md`
 
 **Status:** PRD 04 selesai. Logika server, API, dan alur realtime diuji lewat tes database, HTTP, dan SSE ke server
-dev. Tampilan belum dicek visual di peramban (lihat bagian 6).
+dev. `npm run build` dan cek tampilan di peramban dilakukan Aira setelah perubahan teks 14 px.
 
 ---
 
@@ -88,11 +88,10 @@ Untuk Susanta: `catatUntukDitinjau` dan `statusHargaBatch` sudah tersedia (lihat
 - [x] Admin: harga beli tampil, respons tanpa field margin.
 - [x] `catatUntukDitinjau` simulasi diskon Rp50.000 → tercatat, ditandai ditinjau, transaksi tidak berubah.
 - [x] Unit test selisih dan margin (900.000 / 1.050.000 → 14,3).
-- [ ] Kriteria umum `00` bagian 13: cek visual 360 px dan desktop belum dilakukan.
+- [x] Kriteria umum `00` bagian 13: build dan cek tampilan di peramban dilakukan Aira (7 Des 2026).
 
 ## 6. Selanjutnya
 
-1. Cek tampilan di peramban (360 px dan desktop): empat halaman harga, dialog keputusan, toast owner dan admin.
 2. Setelah PR #3 dan #4 di-merge: urutan PR peringatan-stok → barang-masuk → harga-tinjauan.
 3. Tautan ke transaksi di `/harga/tinjauan` setelah modul kasir Susanta ada.
 4. Berikutnya: PRD 05 stok opname di `fitur/stok-opname`.
