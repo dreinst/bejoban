@@ -56,3 +56,29 @@ export function KepalaHalaman({ judul, keterangan, aksi }: { judul: string; kete
     </div>
   );
 }
+
+type PropsNavigasi = { halaman: number; total: number; per: number; pindah: (halaman: number) => void };
+
+/** Tombol sebelumnya/berikutnya di bawah daftar. Tidak tampil bila hanya satu halaman. */
+export function NavigasiHalaman({ halaman, total, per, pindah }: PropsNavigasi) {
+  const jumlahHalaman = Math.max(1, Math.ceil(total / per));
+  if (jumlahHalaman === 1) return null;
+  return (
+    <nav className="flex items-center justify-between gap-3" aria-label="Halaman">
+      <Button variant="outline" className="h-11" disabled={halaman <= 1} onClick={() => pindah(halaman - 1)}>
+        Sebelumnya
+      </Button>
+      <span className="text-style-body-s text-fg-muted">
+        Halaman {halaman} dari {jumlahHalaman}
+      </span>
+      <Button
+        variant="outline"
+        className="h-11"
+        disabled={halaman >= jumlahHalaman}
+        onClick={() => pindah(halaman + 1)}
+      >
+        Berikutnya
+      </Button>
+    </nav>
+  );
+}

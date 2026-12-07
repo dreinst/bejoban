@@ -30,7 +30,7 @@ async function bacaGalat(res: Response): Promise<GalatKlien> {
 
 export async function panggilApi<T>(
   url: string,
-  opsi: { method?: "GET" | "POST" | "PATCH" | "PUT"; body?: unknown } = {},
+  opsi: { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown } = {},
 ): Promise<ResponsApi<T>> {
   let res: Response;
   try {

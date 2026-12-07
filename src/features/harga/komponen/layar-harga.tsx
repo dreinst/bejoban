@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Peran } from "@/features/auth/peran";
-import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
+import {
+  KeadaanGalat,
+  KeadaanKosong,
+  KeadaanMemuat,
+  KepalaHalaman,
+  NavigasiHalaman,
+} from "@/features/produk/komponen/keadaan";
 import { pesanGalat } from "@/lib/api-klien";
 import { cn } from "@/lib/utils";
 import { useDaftarPengajuan, useRingkasanPengajuan, useSegarkanPengajuanRealtime } from "../hooks";
@@ -24,29 +30,6 @@ const KOSONG: Record<StatusPengajuan, { judul: string; keterangan: string }> = {
   disetujui: { judul: "Belum ada yang disetujui", keterangan: "Pengajuan yang disetujui owner akan tampil di sini." },
   ditolak: { judul: "Belum ada yang ditolak", keterangan: "Pengajuan yang ditolak owner akan tampil di sini." },
 };
-
-function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; pindah: (h: number) => void }) {
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
-  if (jumlahHalaman === 1) return null;
-  return (
-    <nav className="flex items-center justify-between gap-3" aria-label="Halaman">
-      <Button variant="outline" className="h-11" disabled={halaman <= 1} onClick={() => pindah(halaman - 1)}>
-        Sebelumnya
-      </Button>
-      <span className="text-style-body-s text-fg-muted">
-        Halaman {halaman} dari {jumlahHalaman}
-      </span>
-      <Button
-        variant="outline"
-        className="h-11"
-        disabled={halaman >= jumlahHalaman}
-        onClick={() => pindah(halaman + 1)}
-      >
-        Berikutnya
-      </Button>
-    </nav>
-  );
-}
 
 function DaftarPengajuan({ status }: { status: StatusPengajuan }) {
   const [halaman, setHalaman] = useState(1);
@@ -68,7 +51,7 @@ function DaftarPengajuan({ status }: { status: StatusPengajuan }) {
           </li>
         ))}
       </ul>
-      <Navigasi halaman={halaman} total={daftar.data.meta?.total ?? 0} pindah={setHalaman} />
+      <NavigasiHalaman halaman={halaman} total={daftar.data.meta?.total ?? 0} per={PER_HALAMAN} pindah={setHalaman} />
     </div>
   );
 }
