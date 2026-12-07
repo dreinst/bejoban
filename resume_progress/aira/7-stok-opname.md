@@ -94,16 +94,16 @@ Lainnya:
   hanya di sidebar/kepala milik Andrew.
 
 **Berbeda dari hasil yang diharapkan atau tertunda:**
-1. *Simpan baris dengan `selisih` dari klien*: diharapkan tetap disimpan dengan selisih hitungan server. Kenyataannya
-   request **ditolak 422** (`baris.0.selisih` tidak dikenal), karena `opsiJoi` tidak membuang field asing. Klien tetap tidak
-   bisa memengaruhi selisih, tetapi perilakunya beda. Bila ingin diterima: `selisih: Joi.any().strip()` di `skemaItem`.
-   Menunggu keputusan Aira.
+1. *Simpan baris dengan `selisih` dari klien* → **422** (`baris.0.selisih` tidak dikenal). Disetujui Aira (7 Des 2026):
+   tetap ditolak, tidak memakai `Joi.any().strip()`, demi konsistensi dengan endpoint lain (perilaku bawaan Joi) dan
+   karena skema yang sama dipakai form lewat `joiResolver`, jadi bug klien cepat ketahuan. PRD 05 dan lembar uji sudah
+   mengikuti.
 2. *Nomor `…-0001`*: yang diuji formatnya (`OP-<kode cabang>-<yymmdd>-<4 digit>`). Angka 0001 hanya untuk opname pertama
    hari itu, sedangkan penghitung BTU hari ini sudah naik karena uji berulang.
 3. *`stok:berubah`*: dikirim `jalankanMutasi` di `aksi.ts` (`server-only`, tidak bisa diimpor tes), jadi diuji lewat SSE
    di tahap 3, bukan di tes MySQL.
 4. *Query invarian "tab Panduan"*: tab itu tidak ada di repo; dipakai query setara (di atas).
-5. Cek tangan di ponsel sungguhan belum dilakukan.
+5. **Tertunda** (bukan gagal): cek tangan di ponsel sungguhan.
 
 ## 5. Kriteria selesai PRD 05
 
@@ -119,6 +119,7 @@ Lainnya:
 
 ## 6. Selanjutnya
 
-1. Cek tangan di ponsel sungguhan (input angka, keyboard numerik).
-2. Urutan PR: peringatan-stok → barang-masuk → harga-tinjauan → stok-opname.
+1. Tertunda: cek tangan di ponsel sungguhan (input angka, keyboard numerik).
+2. Urutan PR: PR untuk peringatan-stok dan barang-masuk dibuka setelah #3 dan #4 di-merge; lalu harga-tinjauan,
+   lalu #5 (stok-opname).
 3. Bila perlu: toast owner saat `opname:dikirim` (butuh memasang komponen di `sidebar.tsx` Andrew).
