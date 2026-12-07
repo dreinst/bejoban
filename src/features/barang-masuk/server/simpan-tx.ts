@@ -202,7 +202,7 @@ async function terapkanAturanHarga(
  * batas minimum 0. Produk lama yang belum pernah ada di cabang ini mengikuti batas cabang lain (PRD 02 langkah 4.3).
  * Membuat baris dengan jumlah 0 tidak mengubah stok, jadi tidak perlu buku_stok.
  */
-async function siapkanBarisStok(tx: Tx, produkId: number, cabangId: number): Promise<number> {
+export async function siapkanBarisStok(tx: Tx, produkId: number, cabangId: number): Promise<number> {
   const ada = await tx.stokCabang.findUnique({
     where: { produkId_cabangId: { produkId, cabangId } },
     select: { id: true },

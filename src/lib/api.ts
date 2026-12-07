@@ -58,6 +58,17 @@ export async function bacaJson(req: Request): Promise<unknown> {
   }
 }
 
+/** Body boleh kosong (misalnya tombol tanpa catatan) dan dibaca sebagai {}. JSON rusak tetap 400 FORMAT. */
+export async function bacaJsonOpsional(req: Request): Promise<unknown> {
+  const teks = await req.text();
+  if (teks.trim() === "") return {};
+  try {
+    return JSON.parse(teks);
+  } catch {
+    throw new GalatApi(400, "FORMAT", "Format data tidak dapat dibaca.");
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Validasi Joi dengan pesan Bahasa Indonesia
 // ---------------------------------------------------------------------------
