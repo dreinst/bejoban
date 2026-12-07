@@ -76,18 +76,34 @@ File area Aira yang ikut berubah: `src/lib/api.ts` (`bacaJsonOpsional`, dipindah
 
 ## 4. Hasil uji
 
-- `npm run lint`, `npm run typecheck`: lulus.
-- `npm test` dengan `DATABASE_URL_UJI` ke MySQL lokal: **213/213 lulus**, termasuk `tests/opname.test.ts`
-  (10 unit) dan `tests/opname-db.test.ts` (10 kasus MySQL).
-- HTTP ke server dev (28 cek, skrip sementara di luar repo): 401/403/404/409/422 sesuai, admin cabang lain 403,
-  catatan kembalikan < 5 → 422, finalisasi kedua 409, ringkasan estimasi benar, halaman 200 untuk owner dan admin.
-- SSE: owner menerima `opname:dikirim`; admin BTU menerima `opname:diputuskan` (DRAFT, FINALIZED); admin KRG tidak
-  menerima apa pun.
-- Data uji dibersihkan (produk, kategori, opname, batch, buku stok, log).
-- `npm run build`: lulus, `/opname` dan `/opname/[id]` ter-prerender sebagian.
-- Tampilan (Chrome headless lewat CDP, skrip sementara di luar repo): daftar, draf, galat 422 kirim, terkirim
-  (owner dan admin), dialog kembalikan dan finalisasi, final; di 360 px dan 1280 px. Tidak ada luapan horizontal di
-  360 px. Teks < 14 px hanya di sidebar/kepala milik Andrew (sudah dicatat di `6-harga-tinjauan.md`).
+Mengikuti rencana uji Aira (tahap 0 sampai 3, regresi). Ringkasan:
+
+| Tahap | Cara | Hasil |
+| --- | --- | --- |
+| 0 Persiapan | `npm run lint`, `npm run typecheck` | lulus |
+| 1 Unit | `tests/opname.test.ts`: `hitungSelisih` (3), `alokasiPengurangan` (8, termasuk 2/5/10 kurangi 8 → 2, 5, 1; sisa 0 dilewati; total 7 kurangi 10 → `GalatStok`; tanggal sama → id terkecil), `periksaBarisKirim` (2), skema Joi (5) | 18/18 lulus |
+| 2 Server | `tests/opname-db.test.ts` ke MySQL: buat, 409 opname terbuka, muat semua/per kategori/satu, produk jasa dan nonaktif tidak ikut, produk tanpa stok = 0, selisih dihitung server, simpan/hapus saat SUBMITTED → 409 + status, kirim tanpa baris/tanpa alasan → 422, kembalikan, finalisasi minus FIFO dan plus batch penyesuaian (`tanggalMasuk` = waktu finalisasi), harga jual dari batch cabang sama dan harga beli dari batch terbaru mana pun, 422 tanpa acuan dan tanpa batch, stok negatif → 422 tanpa perubahan, dua finalisasi → satu 409, jejak (`finalizedAt`, `finalizedBy`, `stockBeforeAdjustment`, satu log), invarian, `evaluasiPeringatan` | 12/12 lulus |
+| 3 API | HTTP ke server dev dengan `admin.batu.contoh`, `admin.karanglo.contoh`, owner (skrip sementara di luar repo): 401 `BELUM_MASUK`, KRG hanya melihat KRG (juga dengan `?cabangId=` BTU), owner POST → 403 `DITOLAK`, 201 `OP-BTU-…`, 409 + id terbuka, muat semua melaporkan jumlah, stok fisik negatif → 422 `baris.0.stokFisik`, kirim tanpa alasan → 422 daftar produk, admin finalisasi → 403 `DITOLAK`, kembalikan tanpa catatan → 422, finalisasi saat DRAFT → 409 dengan status; SSE `opname:dikirim` ke owner, `opname:diputuskan` FINALIZED ke BTU, KRG tidak menerima apa pun, `event: stok` untuk kedua produk | 20/20 lulus |
+| Regresi | `npm test` penuh dengan `DATABASE_URL_UJI` | 223/223 lulus, 0 dilewati |
+| Regresi | Query invarian (`stok_cabang.jumlah <> SUM(batch_stok.sisa)`, dan batch bersisa tanpa `stok_cabang`) setelah semua uji | 0 baris |
+| Regresi | Query cabang dengan lebih dari satu opname DRAFT/SUBMITTED | 0 baris |
+
+Lainnya:
+- `npm run build` lulus.
+- Tampilan di Chrome headless 360 px dan 1280 px untuk semua status dan dialog; tidak ada luapan horizontal. Teks < 14 px
+  hanya di sidebar/kepala milik Andrew.
+
+**Berbeda dari hasil yang diharapkan atau tertunda:**
+1. *Simpan baris dengan `selisih` dari klien*: diharapkan tetap disimpan dengan selisih hitungan server. Kenyataannya
+   request **ditolak 422** (`baris.0.selisih` tidak dikenal), karena `opsiJoi` tidak membuang field asing. Klien tetap tidak
+   bisa memengaruhi selisih, tetapi perilakunya beda. Bila ingin diterima: `selisih: Joi.any().strip()` di `skemaItem`.
+   Menunggu keputusan Aira.
+2. *Nomor `…-0001`*: yang diuji formatnya (`OP-<kode cabang>-<yymmdd>-<4 digit>`). Angka 0001 hanya untuk opname pertama
+   hari itu, sedangkan penghitung BTU hari ini sudah naik karena uji berulang.
+3. *`stok:berubah`*: dikirim `jalankanMutasi` di `aksi.ts` (`server-only`, tidak bisa diimpor tes), jadi diuji lewat SSE
+   di tahap 3, bukan di tes MySQL.
+4. *Query invarian "tab Panduan"*: tab itu tidak ada di repo; dipakai query setara (di atas).
+5. Cek tangan di ponsel sungguhan belum dilakukan.
 
 ## 5. Kriteria selesai PRD 05
 

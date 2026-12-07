@@ -19,17 +19,26 @@ const HARGA_BELI = 400_000;
 const HARGA_JUAL = 500_000;
 const HARGA_ACUAN_BARU = 75_000;
 const SATU_HARI_MS = 24 * 60 * 60 * 1000;
+const HARGA_JUAL_CABANG = 111_000;
+const HARGA_BELI_CABANG = 90_000;
+const HARGA_JUAL_LAIN = 222_000;
+const HARGA_BELI_LAIN = 180_000;
+const SELISIH_WAKTU_MAKS_MS = 5_000;
 
 describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tidak diisi" }, () => {
   let db: PrismaClient;
   const kode = `UJI-OP-${Date.now()}`;
   let kategoriId = 0;
+  let kategoriJasa = 0;
+  let kodeCabang = "";
   let cabangId = 0;
   let cabangLain = 0;
   let admin: PelakuOpname;
   let adminLain: PelakuOpname;
   let owner: PelakuOpname;
-  const produk: Record<"a" | "b" | "c" | "d" | "e", number> = { a: 0, b: 0, c: 0, d: 0, e: 0 };
+  const produk: Record<"a" | "b" | "c" | "d" | "e" | "f" | "g" | "jasa" | "nonaktif", number> = {
+    a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0, jasa: 0, nonaktif: 0,
+  };
   const batchA: { tua: number; muda: number } = { tua: 0, muda: 0 };
   const opnameUji: number[] = [];
   let logAwal = 0;
@@ -70,6 +79,7 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     const akunOwner = await db.pengguna.findFirstOrThrow({ where: { peran: "owner" } });
     cabangId = akunAdmin.cabangId ?? 0;
     cabangLain = (await db.cabang.findFirstOrThrow({ where: { id: { not: cabangId } } })).id;
+    kodeCabang = (await db.cabang.findUniqueOrThrow({ where: { id: cabangId } })).kode;
     admin = { uid: akunAdmin.id, peran: "admin", cabangId };
     adminLain = { uid: akunAdmin.id, peran: "admin", cabangId: cabangLain };
     owner = { uid: akunOwner.id, peran: "owner", cabangId: null };
@@ -83,6 +93,14 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     produk.c = await buatProduk("C", HARGA_JUAL);
     produk.d = await buatProduk("D", HARGA_JUAL);
     produk.e = await buatProduk("E", null);
+    produk.f = await buatProduk("F", null);
+    produk.g = await buatProduk("G", HARGA_JUAL);
+    produk.nonaktif = await buatProduk("N", HARGA_JUAL);
+    await db.produk.update({ where: { id: produk.nonaktif }, data: { aktif: false } });
+    kategoriJasa = (await db.kategori.create({ data: { nama: `${kode}-jasa`, tipe: "jasa" } })).id;
+    produk.jasa = (
+      await db.produk.create({ data: { kode: `${kode}-J`, nama: `Jasa ${kode}`, kategoriId: kategoriJasa, hargaAcuan: HARGA_JUAL } })
+    ).id;
     [batchA.tua, batchA.muda] = await isiStok(produk.a, [4, 6], 8);
     await isiStok(produk.b, [10]);
     await isiStok(produk.c, [5]);
@@ -99,7 +117,7 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     await db.detailOpname.deleteMany({ where: { opnameId: { in: opnameUji } } });
     await db.stokOpname.deleteMany({ where: { id: { in: opnameUji } } });
     await db.produk.deleteMany({ where: { id: { in: Object.values(produk) } } });
-    await db.kategori.deleteMany({ where: { id: kategoriId } });
+    await db.kategori.deleteMany({ where: { id: { in: [kategoriId, kategoriJasa] } } });
     await db.logAktivitas.deleteMany({ where: { id: { gt: logAwal }, entitas: "stok_opname" } });
     await db.$disconnect();
   });
@@ -139,7 +157,7 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     opnameId = hasil.id;
     opnameUji.push(hasil.id);
     assert.equal(hasil.status, "DRAFT");
-    assert.match(hasil.nomor, /^OP-[A-Z]+-\d{6}-\d{4}$/);
+    assert.match(hasil.nomor, new RegExp(`^OP-${kodeCabang}-\\d{6}-\\d{4}$`));
 
     const galat = await galatDari(buat());
     assert.equal(galat.status, 409);
@@ -147,8 +165,10 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
   });
 
   it("muat per kategori → stok sistem terkini; muat ulang melewati produk yang sudah ada", async () => {
-    assert.deepEqual(await muat(opnameId), { ditambah: 5, dilewati: 0 });
-    assert.deepEqual(await muat(opnameId), { ditambah: 0, dilewati: 5 });
+    assert.deepEqual(await muat(opnameId), { ditambah: 7, dilewati: 0 });
+    assert.deepEqual(await muat(opnameId), { ditambah: 0, dilewati: 7 });
+    await db.$transaction((tx) => hapusItemTx(tx, admin, opnameId, produk.f));
+    await db.$transaction((tx) => hapusItemTx(tx, admin, opnameId, produk.g));
     const satu = await db.$transaction((tx) => muatProdukTx(tx, admin, opnameId, { produkId: produk.a }));
     assert.deepEqual(satu, { ditambah: 0, dilewati: 1 });
     const a = await db.detailOpname.findFirstOrThrow({ where: { opnameId, produkId: produk.a } });
@@ -168,6 +188,8 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
       { produkId: produk.a, stokFisik: 8 },
       { produkId: produk.b, stokFisik: 13 },
     ]);
+    const a = await db.detailOpname.findFirstOrThrow({ where: { opnameId, produkId: produk.a } });
+    assert.deepEqual([a.stokSistem, a.stokFisik, a.selisih], [10, 8, -2], "selisih dihitung server");
     const galat = await galatDari(kirim(opnameId));
     assert.equal(galat.status, 422);
     assert.deepEqual(Object.keys(galat.detail ?? {}).sort(), [`produk.${produk.a}`, `produk.${produk.b}`].sort());
@@ -186,6 +208,10 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
 
     const terkunci = await galatDari(simpan(opnameId, [{ produkId: produk.a, stokFisik: 9 }]));
     assert.equal(terkunci.status, 409);
+    assert.equal(terkunci.detail?.status, "SUBMITTED");
+    const hapusTerkunci = await galatDari(db.$transaction((tx) => hapusItemTx(tx, admin, opnameId, produk.c)));
+    assert.equal(hapusTerkunci.status, 409);
+    assert.equal(hapusTerkunci.detail?.status, "SUBMITTED");
 
     const kembali = await kembalikan(opnameId);
     assert.equal(kembali.hasil.status, "DRAFT");
@@ -232,6 +258,13 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     assert.equal(penyesuaian.jumlahAwal, 3);
     assert.equal(penyesuaian.hargaJual.toNumber(), HARGA_JUAL);
     assert.equal(penyesuaian.hargaBeli.toNumber(), HARGA_BELI);
+    assert.ok(opname.finalizedAt);
+    assert.equal(opname.finalizedBy, owner.uid);
+    const jarak = Math.abs(penyesuaian.tanggalMasuk.getTime() - opname.finalizedAt.getTime());
+    assert.ok(jarak < SELISIH_WAKTU_MAKS_MS, "tanggal masuk batch penyesuaian = waktu finalisasi");
+    const logFinal = await db.logAktivitas.findMany({ where: { id: { gt: logAwal }, aksi: "opname_difinalisasi" } });
+    const logOpnameIni = logFinal.filter((l) => JSON.stringify(l.detail).includes(`"nomor":"${opname.nomor}"`));
+    assert.equal(logOpnameIni.length, 1, "dua tab finalisasi hanya mencatat satu log");
     const batchB = await db.batchStok.findMany({ where: { produkId: produk.b }, orderBy: [{ tanggalMasuk: "asc" }, { id: "asc" }] });
     assert.equal(batchB.at(-1)?.id, penyesuaian.id, "batch penyesuaian dijual paling akhir");
 
@@ -272,7 +305,8 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
 
     const galat = await galatDari(finalisasi(opnameKedua));
     assert.equal(galat.status, 422);
-    assert.ok(galat.detail?.[`produk.${produk.e}`]);
+    assert.match(galat.detail?.[`produk.${produk.e}`] ?? "", /isi harga acuan produk dulu/);
+    assert.equal(await status(opnameKedua), "SUBMITTED");
 
     await db.produk.update({ where: { id: produk.e }, data: { hargaAcuan: HARGA_ACUAN_BARU } });
     await finalisasi(opnameKedua);
@@ -288,5 +322,63 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     assert.equal(galat.status, 409);
     assert.equal(galat.detail?.status, "FINALIZED");
     assert.equal((await galatDari(finalisasi(opnameId))).status, 409);
+  });
+
+  it("tanpa harga acuan: harga jual dari batch terbaru cabang yang sama, harga beli dari batch terbaru mana pun", async () => {
+    await db.batchStok.create({
+      data: {
+        produkId: produk.f, cabangId, hargaBeli: HARGA_BELI_CABANG, hargaJual: HARGA_JUAL_CABANG,
+        jumlahAwal: 1, sisa: 1, tanggalMasuk: new Date(Date.now() - 2 * SATU_HARI_MS),
+      },
+    });
+    await db.stokCabang.create({ data: { produkId: produk.f, cabangId, jumlah: 1 } });
+    await db.batchStok.create({
+      data: {
+        produkId: produk.f, cabangId: cabangLain, hargaBeli: HARGA_BELI_LAIN, hargaJual: HARGA_JUAL_LAIN,
+        jumlahAwal: 1, sisa: 1, tanggalMasuk: new Date(Date.now() - SATU_HARI_MS),
+      },
+    });
+    await db.stokCabang.create({ data: { produkId: produk.f, cabangId: cabangLain, jumlah: 1 } });
+
+    const id = (await buat()).hasil.id;
+    opnameUji.push(id);
+    await db.$transaction((tx) => muatProdukTx(tx, admin, id, { produkId: produk.f }));
+    await simpan(id, [{ produkId: produk.f, stokFisik: 3, alasanSelisih: "salah_catat" }]);
+    await kirim(id);
+    await finalisasi(id);
+
+    assert.equal(await stok(produk.f), 3);
+    const penyesuaian = await db.batchStok.findFirstOrThrow({ where: { produkId: produk.f, sumber: "opname" } });
+    assert.equal(penyesuaian.cabangId, cabangId);
+    assert.equal(penyesuaian.jumlahAwal, 2);
+    assert.equal(penyesuaian.hargaJual.toNumber(), HARGA_JUAL_CABANG);
+    assert.equal(penyesuaian.hargaBeli.toNumber(), HARGA_BELI_LAIN);
+    assert.deepEqual(await invarian(produk.f), []);
+  });
+
+  it("kirim tanpa baris → 422; muat semua → hanya produk barang aktif, produk tanpa stok di cabang = 0", async () => {
+    const id = (await buat()).hasil.id;
+    opnameUji.push(id);
+    assert.equal((await galatDari(kirim(id))).status, 422);
+
+    const hasil = await db.$transaction((tx) => muatProdukTx(tx, admin, id, { semua: true }));
+    const harapan = await db.produk.count({ where: { aktif: true, kategori: { tipe: "barang" } } });
+    assert.deepEqual(hasil, { ditambah: harapan, dilewati: 0 });
+
+    const baris = await db.detailOpname.findMany({
+      where: { opnameId: id },
+      select: { produkId: true, stokSistem: true, stokFisik: true, produk: { select: { aktif: true, kategori: { select: { tipe: true } } } } },
+    });
+    const idBaris = new Set(baris.map((b) => b.produkId));
+    assert.ok(idBaris.has(produk.g));
+    assert.ok(!idBaris.has(produk.jasa), "produk jasa tidak dimuat");
+    assert.ok(!idBaris.has(produk.nonaktif), "produk nonaktif tidak dimuat");
+    assert.ok(baris.every((b) => b.produk.aktif && b.produk.kategori.tipe === "barang"));
+    assert.equal(baris.find((b) => b.produkId === produk.g)?.stokSistem, 0);
+
+    const stokCabang = await db.stokCabang.findMany({ where: { cabangId }, select: { produkId: true, jumlah: true } });
+    const jumlahPerProduk = new Map(stokCabang.map((s) => [s.produkId, s.jumlah]));
+    const tidakCocok = baris.filter((b) => b.stokSistem !== (jumlahPerProduk.get(b.produkId) ?? 0) || b.stokFisik !== b.stokSistem);
+    assert.deepEqual(tidakCocok, []);
   });
 });
