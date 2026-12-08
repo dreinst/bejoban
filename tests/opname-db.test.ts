@@ -153,7 +153,14 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
   let opnameId = 0;
 
   it("buat → DRAFT bernomor OP; opname kedua di cabang yang sama → 409 dengan id opname terbuka", async () => {
-    const { hasil } = await buat();
+    // Dua admin menekan Buat bersamaan: hanya satu yang jadi, yang lain 409 (bergiliran lewat kunci nomor_urut).
+    const serentak = await Promise.allSettled([buat(), buat()]);
+    const jadi = serentak.filter((h) => h.status === "fulfilled").map((h) => h.value);
+    const tolak = serentak.filter((h) => h.status === "rejected").map((h) => h.reason as unknown);
+    assert.equal(jadi.length, 1, "hanya satu opname yang boleh terbuat");
+    assert.equal(tolak.length, 1);
+    assert.ok(tolak[0] instanceof GalatApi && tolak[0].status === 409, String(tolak[0]));
+    const { hasil } = jadi[0];
     opnameId = hasil.id;
     opnameUji.push(hasil.id);
     assert.equal(hasil.status, "DRAFT");

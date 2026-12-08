@@ -25,11 +25,12 @@ function cabangAdmin(pelaku: PelakuOpname): number {
 }
 
 /**
- * Baris cabang dikunci dulu supaya dua admin yang membuat opname bersamaan bergiliran, dan yang kedua melihat
- * opname yang baru dibuat yang pertama (hanya satu opname terbuka per cabang).
+ * Dipanggil sesudah ambilNomorBerikut(tx, "OP", ...). Baris nomor_urut OP cabang itu sudah terkunci, jadi dua admin
+ * yang membuat opname bersamaan bergiliran, dan yang kedua melihat opname yang baru dibuat yang pertama (hanya satu
+ * opname terbuka per cabang). Baris cabang sengaja tidak dikunci: insert ke buku_stok dan batch_stok butuh kunci
+ * baca di baris itu (foreign key), jadi kunci eksklusif di sana membuat penjualan di cabang yang sama tertahan.
  */
 async function pastikanTidakAdaYangTerbuka(tx: Tx, cabangId: number): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM cabang WHERE id = ${cabangId} FOR UPDATE`;
   const terbuka = await tx.stokOpname.findFirst({
     where: { cabangId, status: { in: [...STATUS_TERBUKA] } },
     select: { id: true, nomor: true },
@@ -41,8 +42,10 @@ async function pastikanTidakAdaYangTerbuka(tx: Tx, cabangId: number): Promise<vo
 
 export async function buatOpnameTx(tx: Tx, pelaku: PelakuOpname): Promise<HasilTx<HasilAksiOpname>> {
   const cabangId = cabangAdmin(pelaku);
-  await pastikanTidakAdaYangTerbuka(tx, cabangId);
+  // Nomor diambil dulu: kunci baris nomor_urut-nya yang membuat pembuatan opname di cabang ini bergiliran.
+  // Kalau ditolak 409, transaksi batal dan nomornya ikut batal.
   const nomor = await ambilNomorBerikut(tx, "OP", cabangId);
+  await pastikanTidakAdaYangTerbuka(tx, cabangId);
   const opname = await tx.stokOpname.create({
     data: { nomor, cabangId, penginputId: pelaku.uid, status: "DRAFT" },
     select: { id: true },

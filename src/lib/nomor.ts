@@ -22,6 +22,9 @@ export async function ambilNomorBerikut(
 ): Promise<string> {
   const tanggal = tanggalWIB(waktu); // dikirim sebagai teks 'YYYY-MM-DD' supaya tidak bergeser zona waktu
   // Baris (jenis, cabang, tanggal) terkunci sampai transaksi selesai, jadi pemanggil lain menunggu giliran.
+  // Hanya baris nomor_urut yang dikunci (FOR UPDATE OF n). Tanpa OF, JOIN ikut mengunci baris cabang secara
+  // eksklusif, padahal setiap insert ke buku_stok dan batch_stok butuh kunci baca di baris cabang itu (foreign key).
+  // Akibatnya penjualan dan barang masuk di cabang yang sama saling menunggu atau deadlock.
   await tx.$executeRaw`
     INSERT INTO nomor_urut (jenis, cabang_id, tanggal, terakhir)
     VALUES (${jenis}, ${cabangId}, ${tanggal}, 1)
@@ -30,7 +33,7 @@ export async function ambilNomorBerikut(
     SELECT n.terakhir, c.kode
     FROM nomor_urut n JOIN cabang c ON c.id = n.cabang_id
     WHERE n.jenis = ${jenis} AND n.cabang_id = ${cabangId} AND n.tanggal = ${tanggal}
-    FOR UPDATE`;
+    FOR UPDATE OF n`;
   if (!baris.length) throw new Error(`Cabang ${cabangId} tidak ditemukan saat membuat nomor ${jenis}`);
   return formatNomor(jenis, baris[0].kode, waktu, Number(baris[0].terakhir));
 }
