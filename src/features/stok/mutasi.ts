@@ -149,3 +149,68 @@ export async function tambahStokBatch(tx: Tx, pelaku: Pelaku, m: TambahBatch): P
   });
   return { batchId: batch.id };
 }
+
+export type TambahPenyesuaian = {
+  opnameId: number;
+  produkId: number;
+  cabangId: number;
+  jumlah: number;
+  hargaBeli: number;
+  hargaJual: number;
+  /** Waktu finalisasi, supaya batch penyesuaian dijual paling akhir menurut FIFO. */
+  tanggalMasuk: Date;
+  /** Nomor opname. */
+  refId: string;
+};
+
+/**
+ * Tambahan Aira untuk stok opname (docs/prd/05-stok-opname.md, finalisasi langkah 5): selisih plus menjadi satu batch
+ * penyesuaian baru (`sumber = opname`, tanpa detail_barang_masuk) dengan buku_stok tipe `opname`.
+ * Sengaja fungsi terpisah dari `tambahStokBatch` supaya fungsi barang masuk tidak berubah; kunci, cek invarian,
+ * dan pola buku_stok-nya sama.
+ */
+export async function tambahStokPenyesuaian(
+  tx: Tx,
+  pelaku: Pelaku,
+  m: TambahPenyesuaian,
+): Promise<{ batchId: number }> {
+  pastikanBoleh(pelaku, m.cabangId);
+  if (!Number.isInteger(m.jumlah) || m.jumlah < 1) throw new GalatStok("Jumlah harus bilangan bulat 1 atau lebih");
+  let stok = await kunciStokCabang(tx, m.produkId, m.cabangId);
+  if (!stok) {
+    const baru = await tx.stokCabang.create({ data: { produkId: m.produkId, cabangId: m.cabangId, jumlah: 0 } });
+    stok = { id: baru.id, jumlah: 0 };
+  }
+  const batches = await kunciBatch(tx, m.produkId, m.cabangId);
+  const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batches);
+  if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
+
+  const batch = await tx.batchStok.create({
+    data: {
+      sumber: "opname",
+      opnameId: m.opnameId,
+      detailBarangMasukId: null,
+      produkId: m.produkId,
+      cabangId: m.cabangId,
+      hargaBeli: m.hargaBeli,
+      hargaJual: m.hargaJual,
+      jumlahAwal: m.jumlah,
+      sisa: m.jumlah,
+      tanggalMasuk: m.tanggalMasuk,
+    },
+  });
+  const saldo = stok.jumlah + m.jumlah;
+  await tx.stokCabang.update({ where: { id: stok.id }, data: { jumlah: saldo } });
+  await tx.bukuStok.create({
+    data: {
+      produkId: m.produkId,
+      cabangId: m.cabangId,
+      batchId: batch.id,
+      tipe: "opname",
+      perubahan: m.jumlah,
+      saldoAkhir: saldo,
+      refId: m.refId,
+    },
+  });
+  return { batchId: batch.id };
+}

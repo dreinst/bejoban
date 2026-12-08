@@ -8,6 +8,7 @@
  *   (perubahan selama terputus tidak ikut terkirim, jadi data halaman perlu dimuat ulang).
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { KirimanAplikasi } from "@/lib/realtime-tipe";
 
 export type StatusKoneksi = "menyambung" | "aktif" | "menyambung-ulang" | "terputus";
 export type KeadaanKoneksi = { status: StatusKoneksi; sinkron: number | null };
@@ -32,6 +33,7 @@ let timerPutus: ReturnType<typeof setTimeout> | null = null;
 const pengamat = new Set<() => void>();
 const pendengarStok = new Set<(p: PeristiwaStokKlien) => void>();
 const pendengarPulih = new Set<() => void>();
+const pendengarAplikasi = new Set<(p: KirimanAplikasi) => void>();
 
 function ubah(baru: Partial<KeadaanKoneksi>) {
   keadaan = { ...keadaan, ...baru };
@@ -63,6 +65,17 @@ function buka() {
       return;
     }
     for (const fn of pendengarStok) fn(p);
+  });
+  // Event fitur lain lewat koneksi yang sama (src/lib/realtime.ts). Dipakai lewat src/lib/realtime-klien.ts.
+  sumber.addEventListener("aplikasi", (e) => {
+    tersambung();
+    let p: KirimanAplikasi;
+    try {
+      p = JSON.parse((e as MessageEvent<string>).data);
+    } catch {
+      return;
+    }
+    for (const fn of pendengarAplikasi) fn(p);
   });
   sumber.onerror = () => {
     if (es !== sumber) return;
@@ -144,6 +157,20 @@ export function useSiaranStok(fn: (p: PeristiwaStokKlien) => void) {
     pendengarStok.add(f);
     return () => {
       pendengarStok.delete(f);
+    };
+  }, []);
+}
+
+export function useSiaranAplikasi(fn: (p: KirimanAplikasi) => void) {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  useEffect(() => {
+    const f = (p: KirimanAplikasi) => ref.current(p);
+    pendengarAplikasi.add(f);
+    return () => {
+      pendengarAplikasi.delete(f);
     };
   }, []);
 }

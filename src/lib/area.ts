@@ -53,7 +53,7 @@ export const daftarArea: Area[] = [
     pemilik: "Aira (usulan)",
     folder: "produk",
     useCase: "UC-12 (master produk)",
-    ringkas: "Daftar dan form produk, konversi satuan. Owner kelola, admin hanya lihat.",
+    ringkas: "Daftar dan form produk, konversi satuan. Hanya owner yang membuat dan mengubah produk serta satuannya; admin melihat saja.",
   },
   {
     path: "/kategori",

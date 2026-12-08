@@ -32,10 +32,15 @@ export const daftarHalaman: readonly Halaman[] = [
   { jalur: "/stok", judul: "Stok lintas cabang", peran: SEMUA },
   { jalur: "/barang-masuk", judul: "Barang masuk", peran: SEMUA },
   { jalur: "/opname", judul: "Stok opname", peran: SEMUA },
+  // Batas minimum diatur owner. Harus sebelum "/peringatan" (cariHalaman ambil yang pertama cocok).
+  { jalur: "/peringatan/batas", judul: "Batas minimum stok", peran: OWNER },
   { jalur: "/peringatan", judul: "Peringatan stok", peran: SEMUA },
-  // Admin mengajukan harga dan diskon, owner menyetujui.
+  // Antrean tinjauan khusus owner. Harus sebelum "/harga" (cariHalaman ambil yang pertama cocok).
+  { jalur: "/harga/tinjauan", judul: "Tinjauan transaksi", peran: OWNER },
+  // Admin mengajukan harga batch, owner menyetujui. /harga/ajukan dan /harga/[id] ikut aturan ini.
   { jalur: "/harga", judul: "Persetujuan harga dan diskon", peran: SEMUA },
-  // Admin hanya melihat produk, owner mengelola (aksi ubah dijaga terpisah).
+  // Admin hanya melihat produk; menambah produk khusus owner. Harus sebelum "/produk" (cariHalaman ambil yang pertama cocok).
+  { jalur: "/produk/baru", judul: "Tambah produk", peran: OWNER },
   { jalur: "/produk", judul: "Produk", peran: SEMUA },
   { jalur: "/akses-ditolak", judul: "Akses ditolak", peran: SEMUA },
   { jalur: "/dashboard", judul: "Dashboard", peran: OWNER },
@@ -114,6 +119,8 @@ const menuAdmin: ItemMenu[] = [
   { jalur: "/barang-masuk", label: "Barang masuk", ikon: "barang-masuk" },
   { jalur: "/opname", label: "Stok opname", ikon: "opname" },
   { jalur: "/peringatan", label: "Peringatan stok", ikon: "peringatan" },
+  // Admin mengajukan harga batch di sini; tanpa lencana karena yang memutuskan owner.
+  { jalur: "/harga", label: "Pengajuan harga", ikon: "persetujuan" },
 ];
 
 const menuOwner: ItemMenu[] = [

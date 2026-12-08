@@ -4,6 +4,7 @@
 import { ambilSesi } from "@/features/auth/sesi";
 import { dengarStok } from "@/features/stok/siaran";
 import { db } from "@/lib/db";
+import { bolehTerima, dengarEvent, ruangSesi } from "@/lib/realtime";
 
 const DETAK_MS = 15_000;
 
@@ -45,6 +46,12 @@ export async function GET(req: Request) {
       // retry: jeda sambung ulang bawaan EventSource.
       kirim(`retry: 3000\nevent: detak\ndata: ${Date.now()}\n\n`);
       const berhenti = dengarStok((p) => kirim(`event: stok\ndata: ${JSON.stringify(p)}\n\n`));
+      // Event fitur lain (pengajuan, peringatan, opname, ...) dari src/lib/realtime.ts, disaring per ruang sesi.
+      const ruang = ruangSesi(sesi);
+      const berhentiEvent = dengarEvent((e) => {
+        if (!bolehTerima(e.ruang, ruang)) return;
+        kirim(`event: aplikasi\ndata: ${JSON.stringify({ nama: e.nama, data: e.data, waktuServer: e.waktuServer })}\n\n`);
+      });
       const detak = setInterval(async () => {
         if (await masihSah()) kirim(`event: detak\ndata: ${Date.now()}\n\n`);
         else tutup();
@@ -52,6 +59,7 @@ export async function GET(req: Request) {
       bersihkan = () => {
         clearInterval(detak);
         berhenti();
+        berhentiEvent();
       };
       req.signal.addEventListener("abort", tutup);
     },

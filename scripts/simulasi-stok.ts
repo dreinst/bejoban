@@ -50,8 +50,20 @@ async function main() {
         const bm = await tx.barangMasuk.create({
           data: { nomorPenerimaan: ref, pemasok: "Simulasi", jenisPemasok: "distributor", penggunaId: akun.id, tanggalTerima: new Date() },
         });
+        const pcs = await tx.satuan.findUniqueOrThrow({ where: { nama: "pcs" } });
         const detail = await tx.detailBarangMasuk.create({
-          data: { barangMasukId: bm.id, produkId: produk.id, cabangId, jumlah, hargaBeli: hargaJual, hargaJual },
+          data: {
+            barangMasukId: bm.id,
+            produkId: produk.id,
+            cabangId,
+            jumlah,
+            hargaBeli: hargaJual,
+            hargaJual,
+            satuanId: pcs.id,
+            jumlahSatuan: jumlah,
+            isiSatuan: 1,
+            hargaBeliSatuan: hargaJual,
+          },
         });
         await tambahStokBatch(tx, pelaku, {
           detailBarangMasukId: detail.id,

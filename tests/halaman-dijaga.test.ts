@@ -28,7 +28,8 @@ describe("penjaga halaman", () => {
     const jalur = `/${segmen.join("/")}`;
     it(`${jalur} memakai Dijaga dengan alamatnya sendiri`, () => {
       const isi = readFileSync(b, "utf8");
-      assert.match(isi, new RegExp(`<Dijaga[^>]*jalur="${jalur.replace(/[/-]/g, "\\$&")}"`));
+      // Escape semua karakter khusus regex, termasuk [ ] pada segmen dinamis seperti /produk/[id].
+      assert.match(isi, new RegExp(`<Dijaga[^>]*jalur="${jalur.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")}"`));
       assert.ok(cariHalaman(jalur), `${jalur} belum terdaftar di daftarHalaman`);
     });
   }

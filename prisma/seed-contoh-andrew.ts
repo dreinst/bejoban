@@ -58,6 +58,7 @@ export async function seedContohAndrew(prisma: PrismaClient): Promise<void> {
   const owner = await prisma.pengguna.findUniqueOrThrow({ where: { username: "owner.contoh" } });
   const pelaku: Pelaku = { uid: owner.id, peran: "owner", cabangId: null };
   const cabang = await prisma.cabang.findMany({ orderBy: { id: "asc" } });
+  const pcs = await prisma.satuan.findUniqueOrThrow({ where: { nama: "pcs" } });
 
   for (const p of produkTambahan) {
     await prisma.produk.upsert({
@@ -90,7 +91,18 @@ export async function seedContohAndrew(prisma: PrismaClient): Promise<void> {
           if (!jumlah) continue;
           const c = cabang[i];
           const detail = await tx.detailBarangMasuk.create({
-            data: { barangMasukId: bm.id, produkId: p.id, cabangId: c.id, jumlah, hargaBeli, hargaJual },
+            data: {
+              barangMasukId: bm.id,
+              produkId: p.id,
+              cabangId: c.id,
+              jumlah,
+              hargaBeli,
+              hargaJual,
+              satuanId: pcs.id,
+              jumlahSatuan: jumlah,
+              isiSatuan: 1,
+              hargaBeliSatuan: hargaBeli,
+            },
           });
           await tambahStokBatch(tx, pelaku, {
             detailBarangMasukId: detail.id,

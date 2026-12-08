@@ -16,6 +16,7 @@ describe("mesin stok di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }
   let batu = 0;
   let karanglo = 0;
   let bmId = 0;
+  let pcsId = 0;
   const kode = `UJI-${Date.now()}`;
   let adminBatu: Pelaku;
   let adminKaranglo: Pelaku;
@@ -35,13 +36,25 @@ describe("mesin stok di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }
       data: { nomorPenerimaan: kode, pemasok: "Uji", jenisPemasok: "distributor", penggunaId: pengguna.id, tanggalTerima: new Date() },
     });
     bmId = bm.id;
+    pcsId = (await db.satuan.findUniqueOrThrow({ where: { nama: "pcs" } })).id;
     // Dua batch di Batu: lama 2 pcs @100.000, baru 5 pcs @120.000.
     for (const [jumlah, harga, tanggal] of [
       [2, 100000, "2026-10-01T03:00:00Z"],
       [5, 120000, "2026-11-02T03:00:00Z"],
     ] as const) {
       const detail = await db.detailBarangMasuk.create({
-        data: { barangMasukId: bmId, produkId, cabangId: batu, jumlah, hargaBeli: harga - 10000, hargaJual: harga },
+        data: {
+          barangMasukId: bmId,
+          produkId,
+          cabangId: batu,
+          jumlah,
+          hargaBeli: harga - 10000,
+          hargaJual: harga,
+          satuanId: pcsId,
+          jumlahSatuan: jumlah,
+          isiSatuan: 1,
+          hargaBeliSatuan: harga - 10000,
+        },
       });
       await db.$transaction((tx) =>
         tambahStokBatch(tx, adminBatu, {
@@ -82,7 +95,18 @@ describe("mesin stok di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }
 
   it("admin Karanglo tidak bisa menambah batch di Toko Utama", async () => {
     const detail = await db.detailBarangMasuk.create({
-      data: { barangMasukId: bmId, produkId, cabangId: batu, jumlah: 1, hargaBeli: 1, hargaJual: 1 },
+      data: {
+        barangMasukId: bmId,
+        produkId,
+        cabangId: batu,
+        jumlah: 1,
+        hargaBeli: 1,
+        hargaJual: 1,
+        satuanId: pcsId,
+        jumlahSatuan: 1,
+        isiSatuan: 1,
+        hargaBeliSatuan: 1,
+      },
     });
     await assert.rejects(
       db.$transaction((tx) =>

@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Sidebar } from "@/components/kerangka/sidebar";
+import { PenyediaKlien } from "@/components/penyedia-klien";
 import { keluar } from "@/features/auth/aksi";
 import { menuPeran, namaTampil } from "@/features/auth/peran";
 import { wajibSesi } from "@/features/auth/sesi";
@@ -21,17 +22,19 @@ async function Kerangka({ children }: { children: ReactNode }) {
   const jumlahPengajuan =
     sesi.peran === "owner" ? await db.pengajuanHarga.count({ where: { status: "menunggu" } }) : 0;
   return (
-    <div className="min-h-dvh lg:flex">
-      <PenyambungRealtime />
-      <Sidebar
-        menu={menuPeran(sesi.peran)}
-        nama={nama}
-        keterangan={keterangan}
-        jumlahPengajuan={jumlahPengajuan}
-        keluar={keluar}
-      />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    <PenyediaKlien>
+      <div className="min-h-dvh lg:flex">
+        <PenyambungRealtime />
+        <Sidebar
+          menu={menuPeran(sesi.peran)}
+          nama={nama}
+          keterangan={keterangan}
+          jumlahPengajuan={jumlahPengajuan}
+          keluar={keluar}
+        />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </PenyediaKlien>
   );
 }
 
