@@ -2,7 +2,7 @@
  * Membuat dan mengisi opname draf (docs/prd/05-stok-opname.md, aturan admin 1–5).
  * Sengaja tanpa "server-only" supaya bisa diuji dengan node:test terhadap MySQL. Stok belum berubah di tahap ini.
  */
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { GalatApi, type DetailGalat } from "@/lib/api";
 import { ambilNomorBerikut } from "@/lib/nomor";
 import type {
@@ -29,12 +29,20 @@ function cabangAdmin(pelaku: PelakuOpname): number {
  * yang membuat opname bersamaan bergiliran, dan yang kedua melihat opname yang baru dibuat yang pertama (hanya satu
  * opname terbuka per cabang). Baris cabang sengaja tidak dikunci: insert ke buku_stok dan batch_stok butuh kunci
  * baca di baris itu (foreign key), jadi kunci eksklusif di sana membuat penjualan di cabang yang sama tertahan.
+ *
+ * Harus locking read (FOR UPDATE), bukan SELECT biasa: di REPEATABLE READ, SELECT biasa membaca snapshot yang bisa
+ * sudah diambil sebelum kunci nomor didapat (misalnya oleh pembacaan lain di transaksi yang sama), sehingga opname
+ * yang baru di-commit admin lain tidak terlihat dan dua opname terbuka bisa lolos. Locking read selalu membaca versi
+ * terbaru yang sudah di-commit.
  */
 async function pastikanTidakAdaYangTerbuka(tx: Tx, cabangId: number): Promise<void> {
-  const terbuka = await tx.stokOpname.findFirst({
-    where: { cabangId, status: { in: [...STATUS_TERBUKA] } },
-    select: { id: true, nomor: true },
-  });
+  const baris = await tx.$queryRaw<{ id: number; nomor: string }[]>`
+    SELECT id, nomor
+    FROM stok_opname
+    WHERE cabang_id = ${cabangId} AND status IN (${Prisma.join(STATUS_TERBUKA)})
+    LIMIT 1
+    FOR UPDATE`;
+  const terbuka = baris[0];
   if (!terbuka) return;
   const pesan = `Cabang ini masih punya opname terbuka (${terbuka.nomor}). Selesaikan dulu sebelum membuat yang baru.`;
   throw new GalatApi(409, "KONFLIK", pesan, { opnameId: String(terbuka.id) });

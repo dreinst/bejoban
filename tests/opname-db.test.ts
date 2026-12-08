@@ -150,6 +150,41 @@ describe("stok opname di MySQL", { skip: urlUji === "" && "DATABASE_URL_UJI tida
     return cekInvarian(`produk ${produkId}`, await stok(produkId), batch);
   }
 
+  it("snapshot lama tidak meloloskan opname kedua: cek opname terbuka memakai locking read", async () => {
+    // Transaksi kedua sudah punya snapshot (REPEATABLE READ) sebelum opname pertama di-commit. SELECT biasa akan
+    // membaca snapshot itu dan tidak melihat opname pertama, walau kunci nomor_urut sudah membuatnya bergiliran.
+    let snapshotDiambil: () => void = () => {};
+    let lanjutkan: () => void = () => {};
+    const sudahAdaSnapshot = new Promise<void>((r) => (snapshotDiambil = r));
+    const gerbang = new Promise<void>((r) => (lanjutkan = r));
+    const kedua = db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT COUNT(*) AS jumlah FROM stok_opname`;
+        snapshotDiambil();
+        await gerbang;
+        return buatOpnameTx(tx, admin);
+      },
+      { timeout: 15_000 },
+    );
+    await sudahAdaSnapshot;
+    const pertama = await buat();
+    opnameUji.push(pertama.hasil.id);
+    lanjutkan();
+
+    const [hasilKedua] = await Promise.allSettled([kedua]);
+    if (hasilKedua.status === "fulfilled") opnameUji.push(hasilKedua.value.hasil.id);
+    try {
+      const alasan = hasilKedua.status === "rejected" ? hasilKedua.reason : null;
+      assert.ok(alasan instanceof GalatApi, "opname kedua seharusnya ditolak");
+      assert.equal(alasan.status, 409);
+      assert.equal(alasan.detail?.opnameId, String(pertama.hasil.id));
+      assert.equal(await db.stokOpname.count({ where: { cabangId, status: { in: ["DRAFT", "SUBMITTED"] } } }), 1);
+    } finally {
+      // Tes berikutnya butuh cabang tanpa opname terbuka, juga saat tes ini gagal.
+      await db.stokOpname.deleteMany({ where: { id: { in: opnameUji } } });
+    }
+  });
+
   let opnameId = 0;
 
   it("buat → DRAFT bernomor OP; opname kedua di cabang yang sama → 409 dengan id opname terbuka", async () => {
