@@ -4,8 +4,9 @@ Aplikasi web kasir dan inventaris multi-cabang untuk Bejo Ban (Toko Utama Kota B
 Capstone Program Asah 2026, tim A26-CS233.
 
 Yang sudah jalan: masuk dan hak akses per peran, stok lintas cabang real-time dengan rincian batch FIFO,
-dan halaman forecasting dan restock untuk owner (angkanya masih data contoh sampai model DS dan AE siap).
-Halaman area lain masih placeholder.
+kasir penjualan barang dasar, dan halaman forecasting dan restock untuk owner (angkanya masih data contoh
+sampai model DS dan AE siap). Kasir sudah mencari produk per cabang, menghitung keranjang, menyimpan nota,
+dan mengurangi stok FIFO. Diskon, void, penjualan jasa, dan nota digital lengkap belum tersedia.
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 
@@ -130,7 +131,7 @@ Catatan usulan: bagian Aira mengikuti section "Fitur Aira" di Figma (produk dan 
 peringatan stok, persetujuan harga, opname). Section "Fitur Susanta" di Figma masih kosong, jadi
 isinya mengikuti sisa scope MVP. Beban Aira terlihat lebih berat, silakan seimbangkan.
 
-Halaman area lain masih placeholder. Ganti isi `AreaPlaceholder`, tetapi biarkan pembungkus `<Dijaga jalur="...">`.
+Untuk halaman yang masih placeholder, ganti isi `AreaPlaceholder`, tetapi biarkan pembungkus `<Dijaga jalur="...">`.
 
 ## Memakai bagian Andrew dari fitur lain
 
