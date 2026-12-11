@@ -123,3 +123,15 @@ Lainnya:
 2. Urutan PR: PR untuk peringatan-stok dan barang-masuk dibuka setelah #3 dan #4 di-merge; lalu harga-tinjauan,
    lalu #5 (stok-opname).
 3. Bila perlu: toast owner saat `opname:dikirim` (butuh memasang komponen di `sidebar.tsx` Andrew).
+
+## 7. Setelah merge #5 (8 Des 2026)
+
+- Andrew (`8abb45b`): `ambilNomorBerikut` memakai `FOR UPDATE OF n` dan buat opname tidak lagi mengunci baris `cabang`
+  (kunci eksklusif di sana bentrok dengan kunci baca FK saat insert `buku_stok`/`batch_stok`). Buat opname bergiliran
+  lewat kunci baris `nomor_urut`.
+- Branch `fitur/opname-cek-terbuka`: cek "masih ada opname terbuka" diubah dari `findFirst` (SELECT biasa) menjadi
+  locking read `SELECT ... FOR UPDATE`. Dengan SELECT biasa, snapshot REPEATABLE READ yang sudah diambil sebelum kunci
+  nomor membuat opname yang baru di-commit admin lain tidak terlihat, dan dua opname terbuka bisa lolos. Tes baru
+  memaksa kondisi itu (snapshot diambil dulu, opname pertama di-commit, baru transaksi kedua membuat opname): merah di
+  kode lama, hijau setelah diubah, 3 putaran berturut-turut. `npm test` 224/224.
+
