@@ -217,7 +217,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 2. Database: ERD di Figma ditulis untuk PostgreSQL (`timestamptz`, `jsonb`, `uuid`), sedangkan keputusan 26 Okt adalah MySQL. Repo ini memakai MySQL, jadi tipe disesuaikan.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
-5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` (skrip Python langsung ke MySQL atau API) juga perlu disepakati.
+5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` diusulkan lewat API, rinciannya di [KONTRAK-API-AI.md](KONTRAK-API-AI.md) (menunggu persetujuan AE dan DS).
 8. Dashboard owner (`/dashboard`, UC-09) belum punya pemilik. Desainnya ada di section Fitur Susanta, sedangkan forecasting dipisah ke `/forecasting`.
 9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
