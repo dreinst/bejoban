@@ -6,6 +6,7 @@ import type { InputTransaksi } from "../tipe";
 import { simpanTransaksiTx } from "./simpan-tx";
 import { hasilSebelumnya } from "./hasil-sebelumnya";
 import { voidTransaksiTx } from "./void-tx";
+import { GalatApi } from "@/lib/api";
 
 export async function batalkanTransaksi(sesi: Sesi, id: number, input: { alasan: string }) {
   return jalankanMutasi((tx) => voidTransaksiTx(tx, sesi, id, input));
@@ -23,6 +24,9 @@ export async function simpanTransaksi(sesi: Sesi, input: InputTransaksi) {
     if (typeof e === "object" && e !== null && "code" in e && e.code === "P2002") {
       const hasil = await hasilSebelumnya(db, sesi, cabangId, input);
       if (hasil) return { hasil, event: [] };
+      if (input.susulan && await db.transaksi.findUnique({ where: { cabangId_nomorManual: { cabangId, nomorManual: input.susulan.nomorManual.trim().toUpperCase() } }, select: { id: true } })) {
+        throw new GalatApi(409, "KONFLIK", "Nomor nota manual ini sudah dicatat di cabang tersebut. Buka riwayat transaksi untuk memeriksanya.");
+      }
     }
     throw e;
   }

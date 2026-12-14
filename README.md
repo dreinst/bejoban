@@ -9,8 +9,15 @@ sampai model DS dan AE siap). Kasir mencari barang per cabang dan jasa, menghitu
 dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
 transaksi cabangnya, owner semua cabang. Harga jasa memakai harga acuan master dan tidak mengurangi stok.
 Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, serta void seluruh nota yang
-mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Ekspor CSV penjualan belum tersedia.
+mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
+dengan filter tanggal WIB, cabang, dan status. Nota manual/susulan menyimpan referensi asli, waktu penjualan,
+alasan, serta waktu pencatatan, lalu mengurangi stok dan masuk tinjauan owner.
 Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
+
+Setelah mengambil perubahan nota susulan, jalankan `npm run db:generate` dan `npm run db:deploy` sebelum
+menjalankan aplikasi. Migrasi `20261214150000_nota_susulan` menambah metadata dan indeks unik nomor manual
+per cabang tanpa menghapus data lama. Rincian format CSV dan batas nota susulan ada di
+`resume_progress/susanta/4-ekspor-susulan.md`.
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 
@@ -227,4 +234,4 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
-7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Batas nota manual susulan dan persetujuan transfer stok masih perlu disepakati.
+7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Nota susulan hanya untuk penjualan yang belum tercatat; stok dikurangi saat input dari sisa batch yang sudah masuk pada waktu penjualan asli. Harga batch/jasa saat input perlu dicocokkan dengan nota asli. Persetujuan transfer stok masih perlu disepakati.

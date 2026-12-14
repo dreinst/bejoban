@@ -8,10 +8,11 @@ import { wajibSesi } from "@/features/auth/sesi";
 import { cabangUntukSesi } from "@/features/barang-masuk/server/cabang";
 import { daftarTransaksi } from "@/features/kasir/server/query-transaksi";
 import { skemaDaftarTransaksi } from "@/features/kasir/skema";
+import { FormEkspor } from "@/features/kasir/komponen/form-ekspor";
 import { KepalaHalaman, KeadaanKosong } from "@/features/produk/komponen/keadaan";
 import { db } from "@/lib/db";
 import { formatRupiah } from "@/lib/rupiah";
-import { formatWaktuWIB } from "@/lib/waktu";
+import { formatWaktuWIB, tanggalWIB } from "@/lib/waktu";
 
 export const metadata = { title: "Riwayat transaksi | BejoStock" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -35,7 +36,7 @@ async function Isi({ searchParams }: Props) {
     <main className="flex flex-col gap-6 p-4 md:p-8">
       <KepalaHalaman judul="Riwayat transaksi" keterangan="Cari nomor nota dan buka kembali rincian transaksi." aksi={<Link href="/kasir" className={buttonVariants({ variant: "outline" })}>Kembali ke kasir</Link>} />
       <form method="get" className="flex flex-wrap items-end gap-3">
-        <div className="min-w-60 flex-1"><Input label="Nomor nota" name="q" maxLength={30} defaultValue={filter.q ?? ""} placeholder="Cari nomor nota" /></div>
+        <div className="min-w-60 flex-1"><Input label="Nomor nota sistem / manual" name="q" maxLength={40} defaultValue={filter.q ?? ""} placeholder="Cari nomor nota sistem atau manual" /></div>
         {sesi.peran === "owner" ? <div className="flex flex-col gap-1">
           <label htmlFor="cabang-riwayat" className="text-style-label-kolom text-fg-label">Cabang</label>
           <select id="cabang-riwayat" name="cabangId" defaultValue={filter.cabangId ?? ""} className="h-10 rounded-lg border border-border-default bg-surface px-3 text-style-body-m">
@@ -45,11 +46,12 @@ async function Isi({ searchParams }: Props) {
         </div> : null}
         <Button type="submit" variant="outline">Cari</Button>
       </form>
+      <FormEkspor cabang={cabang} owner={sesi.peran === "owner"} hariIni={tanggalWIB(new Date())} />
       {hasil.data.length === 0 ? <KeadaanKosong judul="Transaksi tidak ditemukan" keterangan="Periksa nomor nota atau buat transaksi baru dari kasir." /> : <Table tabIndex={0}>
         <TableCaption>Transaksi tersimpan, waktu dalam WIB</TableCaption>
         <TableHeader><TableRow><TableHead>Nomor nota</TableHead><TableHead>Waktu</TableHead><TableHead>Cabang</TableHead><TableHead>Status</TableHead><TableHead angka>Total</TableHead></TableRow></TableHeader>
         <TableBody>{hasil.data.map((n) => <TableRow key={n.id}>
-          <TableCell><Link className="text-accent-fg underline underline-offset-4" href={`/kasir/transaksi/${n.id}`}>{n.nomor}</Link></TableCell>
+          <TableCell><Link className="text-accent-fg underline underline-offset-4" href={`/kasir/transaksi/${n.id}`}>{n.nomor}</Link>{n.nomorManual ? <p className="text-style-caption text-fg-muted">Susulan: {n.nomorManual}</p> : null}</TableCell>
           <TableCell className="whitespace-nowrap">{formatWaktuWIB(n.waktuTransaksi)}</TableCell>
           <TableCell>{n.cabang.nama}</TableCell><TableCell>{n.status === "void" ? "Dibatalkan" : "Selesai"}</TableCell>
           <TableCell angka>{formatRupiah(n.total)}</TableCell>

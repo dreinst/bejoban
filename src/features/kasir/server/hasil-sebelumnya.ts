@@ -26,7 +26,7 @@ export async function hasilSebelumnya(tx: Prisma.TransactionClient, sesi: Sesi, 
   const data = log?.detail;
   const sidik = data && typeof data === "object" && !Array.isArray(data) ? data.sidikInput : null;
   // Nota lama belum menyimpan sidik permintaan dan saat itu belum mendukung diskon.
-  if ((typeof sidik === "string" && sidik !== sidikPermintaan(cabangId, input)) || (typeof sidik !== "string" && input.diskon !== undefined)) {
+  if ((typeof sidik === "string" && sidik !== sidikPermintaan(cabangId, input)) || (typeof sidik !== "string" && (input.diskon !== undefined || input.susulan !== undefined))) {
     throw new GalatApi(409, "KONFLIK", "Kunci transaksi ini sudah dipakai untuk isian berbeda.");
   }
   const diskon = ada.detail.reduce((n, b) => n + BigInt(b.diskon.toString()), BigInt(0));

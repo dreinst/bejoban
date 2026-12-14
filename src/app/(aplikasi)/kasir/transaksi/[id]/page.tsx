@@ -29,6 +29,11 @@ async function Isi({ params }: Props) {
         <div><dt className="text-style-body-s text-fg-muted">Waktu (WIB)</dt><dd className="text-style-body-m text-fg">{formatWaktuWIB(nota.waktuTransaksi)}</dd></div>
         <div><dt className="text-style-body-s text-fg-muted">Metode pembayaran</dt><dd className="text-style-body-m text-fg">{nota.metodeBayar === "qris" ? "QRIS" : nota.metodeBayar === "debit" ? "Debit" : "Tunai"}</dd></div>
       </dl>
+      {nota.nomorManual ? <section aria-labelledby="judul-susulan" className="rounded-lg border border-border-default bg-surface p-4">
+        <h2 id="judul-susulan" className="text-style-h3 text-fg">Nota susulan: {nota.nomorManual}</h2>
+        <p className="mt-2 text-style-body-m text-fg">Alasan: {nota.alasanSusulan}</p>
+        {nota.dicatatPada ? <p className="text-style-body-s text-fg-muted">Dicatat pada {formatWaktuWIB(nota.dicatatPada)} WIB. Waktu penjualan di atas mengikuti nota asli.</p> : null}
+      </section> : null}
       <Table tabIndex={0}>
         <TableCaption>Rincian barang dan jasa pada nota {nota.nomor}</TableCaption>
         <TableHeader><TableRow><TableHead>Barang / jasa</TableHead><TableHead>Batch</TableHead><TableHead angka>Jumlah</TableHead><TableHead angka>Harga satuan</TableHead><TableHead angka>Diskon tercatat</TableHead><TableHead angka>Subtotal</TableHead></TableRow></TableHeader>

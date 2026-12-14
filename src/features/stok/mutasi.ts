@@ -60,6 +60,8 @@ export type KurangiStok = {
   tipe: "jual" | "transfer" | "opname";
   /** Nomor dokumen sumber, misalnya nomor transaksi. Tampil di riwayat mutasi. */
   refId: string;
+  /** Nota susulan hanya boleh memakai batch yang sudah masuk pada waktu penjualan asli. */
+  pada?: Date;
 };
 
 /**
@@ -74,7 +76,9 @@ export async function kurangiStokFifo(tx: Tx, pelaku: Pelaku, m: KurangiStok): P
   const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batches);
   if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
 
-  const potongan = pecahFifo(batches, m.jumlah);
+  const tersedia = m.pada ? batches.filter((b) => +b.tanggalMasuk <= +m.pada!) : batches;
+  if (m.pada && tersedia.reduce((n, b) => n + b.sisa, 0) < m.jumlah) throw new GalatStok("Sisa batch yang sudah masuk pada waktu nota tidak cukup. Periksa tanggal nota dan rekonsiliasi stok dengan owner.");
+  const potongan = pecahFifo(tersedia, m.jumlah);
   let saldo = stok.jumlah;
   for (const p of potongan) {
     saldo -= p.jumlah;

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
 import { useSiaranStok, useSinkronUlang } from "@/features/stok/realtime";
-import { panggilApi, pesanGalat } from "@/lib/api-klien";
+import { GalatKlien, panggilApi, pesanGalat } from "@/lib/api-klien";
 import { formatRupiah } from "@/lib/rupiah";
 import { hitungItemKasir } from "../hitung";
 import { hitungDiskonNota } from "../diskon";
@@ -27,6 +27,10 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   const [jenisDiskon, setJenisDiskon] = useState<"tanpa" | DiskonNota["jenis"]>("tanpa");
   const [nilaiDiskon, setNilaiDiskon] = useState("");
   const [alasanDiskon, setAlasanDiskon] = useState("");
+  const [notaSusulan, setNotaSusulan] = useState(false);
+  const [nomorManual, setNomorManual] = useState("");
+  const [waktuNota, setWaktuNota] = useState("");
+  const [alasanSusulan, setAlasanSusulan] = useState("");
   const [hasil, setHasil] = useState<HasilTransaksi | null>(null);
   const kunciKirim = useRef<string | null>(null);
   const queryClient = useQueryClient();
@@ -36,11 +40,15 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     return () => clearTimeout(timer);
   }, [kata]);
 
+  const waktuAsli = new Date(`${waktuNota}:00+07:00`);
+  const pada = notaSusulan && waktuNota && Number.isFinite(+waktuAsli) ? waktuAsli.toISOString() : undefined;
+  const pencarianAktif = cabangId > 0 && (!notaSusulan || Boolean(pada));
   const produk = useQuery({
-    queryKey: ["kasir", "produk", cabangId, cari],
-    enabled: cabangId > 0,
+    queryKey: ["kasir", "produk", cabangId, cari, notaSusulan ? pada ?? "belum-diisi" : null],
+    enabled: pencarianAktif,
     queryFn: async () => {
       const param = new URLSearchParams({ cabangId: String(cabangId), q: cari });
+      if (pada) param.set("pada", pada);
       return (await panggilApi<ProdukKasir[]>(`/api/v1/kasir/produk?${param}`)).data;
     },
   });
@@ -58,6 +66,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
       setJenisDiskon("tanpa");
       setNilaiDiskon("");
       setAlasanDiskon("");
+      setNotaSusulan(false); setNomorManual(""); setWaktuNota(""); setAlasanSusulan("");
       kunciKirim.current = null;
       void queryClient.invalidateQueries({ queryKey: ["kasir", "produk", cabangId] });
     },
@@ -75,10 +84,12 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   const diskon: DiskonNota | undefined = jenisDiskon === "tanpa" ? undefined : { jenis: jenisDiskon, nilai: nilaiDiskon, alasan: alasanDiskon.trim() };
   const ringkasan = total === null ? null : hitungDiskonNota(total.toString(), diskon);
   const perluAlasan = ringkasan !== null && ringkasan.diskon !== "0";
+  const detailGalat = transaksi.error instanceof GalatKlien ? Object.values(transaksi.error.detail ?? {}).join(" ") : "";
   const siap = keranjang.length > 0 && keranjang.length <= 20 &&
     keranjang.every((item) => Number.isInteger(item.jumlah) && item.jumlah >= 1 && item.jumlah <= 1000) &&
     total !== null && total <= BigInt("999999999999") && ringkasan !== null &&
-    (!perluAlasan || alasanDiskon.trim().length > 0) && !transaksi.isPending;
+    (!perluAlasan || alasanDiskon.trim().length > 0) &&
+    (!notaSusulan || (Boolean(pada) && nomorManual.trim().length > 0 && alasanSusulan.trim().length >= 3)) && !transaksi.isPending;
 
   function resetPermintaan() {
     setHasil(null);
@@ -109,6 +120,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
       metodeBayar,
       perkiraanTotal: ringkasan!.total,
       ...(diskon ? { diskon } : {}),
+      ...(notaSusulan ? { susulan: { nomorManual: nomorManual.trim().toUpperCase(), waktuTransaksi: pada!, alasan: alasanSusulan.trim() } } : {}),
       idempotencyKey: kunciKirim.current,
       baris: keranjang.map((item) => ({ produkId: item.produk.id, jumlah: item.jumlah })),
     });
@@ -143,7 +155,8 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
             ) : null}
           </div>
           <h2 id="judul-produk" className="text-style-h3 text-fg">Barang dan jasa di {cabang.find((c) => c.id === cabangId)?.nama ?? "cabang"}</h2>
-          {produk.isPending ? <KeadaanMemuat teks="Memuat produk kasir..." /> : null}
+          {notaSusulan && !pada ? <KeadaanKosong judul="Isi waktu nota terlebih dahulu" keterangan="Masukkan waktu penjualan asli pada form nota susulan sebelum memilih produk." /> : null}
+          {pencarianAktif && produk.isPending ? <KeadaanMemuat teks="Memuat produk kasir..." /> : null}
           {produk.isError ? <KeadaanGalat pesan={pesanGalat(produk.error)} ulangi={() => void produk.refetch()} /> : null}
           {produk.data?.length === 0 ? <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci lain atau periksa stok cabang ini." /> : null}
           {produk.data && produk.data.length > 0 ? (
@@ -168,6 +181,18 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
 
         <form onSubmit={simpan} className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 shadow-sm xl:sticky xl:top-6" aria-label="Keranjang transaksi">
           <h2 className="text-style-h3 text-fg">Keranjang</h2>
+          <label className="flex items-center gap-2 text-style-body-m text-fg">
+            <input type="checkbox" checked={notaSusulan} disabled={transaksi.isPending} onChange={(e) => { setNotaSusulan(e.target.checked); ubahKeranjang(() => []); }} className="size-4 accent-orange-500" />
+            Catat nota manual / susulan
+          </label>
+          {notaSusulan ? <fieldset className="flex flex-col gap-3 rounded-lg border border-border-default p-3">
+            <legend className="px-1 text-style-body-m font-semibold text-fg">Data nota asli</legend>
+            <p className="text-style-body-s text-fg-muted">Untuk penjualan yang belum tercatat. Stok dikurangi saat disimpan, dari sisa batch yang sudah masuk pada waktu nota. Mengubah waktu mengosongkan keranjang.</p>
+            <Input label="Nomor nota manual" value={nomorManual} maxLength={40} required disabled={transaksi.isPending} bantuan="Nomor unik per cabang; gunakan nomor pada nota asli." onChange={(e) => { setNomorManual(e.target.value); resetPermintaan(); }} />
+            <Input type="datetime-local" label="Waktu penjualan asli (WIB)" value={waktuNota} required disabled={transaksi.isPending} onChange={(e) => { setWaktuNota(e.target.value); ubahKeranjang(() => []); }} />
+            <Input label="Alasan pencatatan susulan" value={alasanSusulan} minLength={3} maxLength={100} required disabled={transaksi.isPending} onChange={(e) => { setAlasanSusulan(e.target.value); resetPermintaan(); }} />
+            <p className="text-style-body-s text-fg-muted">Harga memakai nilai batch/jasa saat pencatatan. Cocokkan dengan nota asli; jika berbeda, rekonsiliasikan dengan owner sebelum menyimpan.</p>
+          </fieldset> : null}
           {keranjang.length === 0 ? <p className="text-style-body-m text-fg-muted">Pilih produk untuk memulai transaksi.</p> : null}
           {keranjang.map((item) => {
             const subtotal = hitungItemKasir(item.produk, item.jumlah);
@@ -223,7 +248,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
               <NativeSelectOption value="debit">Debit</NativeSelectOption>
             </NativeSelect>
           </div>
-          {transaksi.isError ? <p role="alert" className="text-style-body-s text-fg-danger">{pesanGalat(transaksi.error)}</p> : null}
+          {transaksi.isError ? <p role="alert" className="text-style-body-s text-fg-danger">{detailGalat || pesanGalat(transaksi.error)}</p> : null}
           <Button type="submit" size="lg" disabled={!siap} memuat={transaksi.isPending}>Selesaikan transaksi</Button>
         </form>
       </div>

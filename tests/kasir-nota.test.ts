@@ -11,15 +11,17 @@ const owner: Sesi = { ...admin, peran: "owner", cabangId: null };
 // Reader memori ini hanya menggantikan I/O; query tetap wajib memasang pembatas cabang.
 function readerNota() {
   const nota = {
-    id: 7, nomor: "TRX-UJI-7", cabangId: 2, waktuTransaksi: new Date("2026-12-14T03:00:00Z"),
+    id: 7, nomor: "TRX-UJI-7", nomorManual: "MAN-CAB2-0007", cabangId: 2, waktuTransaksi: new Date("2026-12-14T03:00:00Z"),
     total: new Prisma.Decimal(100000), status: "selesai", metodeBayar: "tunai", alasanVoid: null,
     cabang: { nama: "Karanglo" }, pengguna: { username: "admin.karanglo" },
     detail: [{ id: 8, batchId: null, jumlah: 2, hargaSatuan: new Prisma.Decimal(50000), diskon: new Prisma.Decimal(0), subtotal: new Prisma.Decimal(100000), produk: { kode: "JASA-UJI", nama: "Pemasangan", kategori: { tipe: "jasa" } } }],
   };
-  type Where = { id?: number; cabangId?: number; nomor?: { contains: string } };
-  const cocok = (where: Where) => (where.id === undefined || where.id === nota.id) &&
+  type Where = { id?: number; cabangId?: number; nomor?: { contains: string }; nomorManual?: { contains: string }; OR?: Where[] };
+  const cocok = (where: Where): boolean => (where.id === undefined || where.id === nota.id) &&
     (where.cabangId === undefined || where.cabangId === nota.cabangId) &&
-    (!where.nomor || nota.nomor.includes(where.nomor.contains));
+    (!where.nomor || nota.nomor.includes(where.nomor.contains)) &&
+    (!where.nomorManual || nota.nomorManual.includes(where.nomorManual.contains)) &&
+    (!where.OR || where.OR.some(cocok));
   return { transaksi: {
     findFirst: async ({ where }: { where: Where }) => cocok(where) ? nota : null,
     count: async ({ where }: { where: Where }) => cocok(where) ? 1 : 0,
@@ -54,5 +56,10 @@ describe("akses nota kasir", () => {
     assert.equal(hasil.meta.halaman, 1);
     assert.equal(hasil.data[0].nomor, "TRX-UJI-7");
     assert.equal((await daftarTransaksi(readerNota(), owner, { halaman: 1, q: "TIDAK-ADA" })).data.length, 0);
+  });
+
+  it("nomor manual dapat dicari tanpa mengetahui nomor nota sistem", async () => {
+    const hasil = await daftarTransaksi(readerNota(), owner, { halaman: 1, q: "MAN-CAB2-0007" });
+    assert.equal(hasil.meta.total, 1);
   });
 });

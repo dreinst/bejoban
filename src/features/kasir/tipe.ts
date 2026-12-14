@@ -14,6 +14,7 @@ export type ProdukKasir = {
 
 export type BarisKasir = { produkId: number; jumlah: number };
 export type DiskonNota = { jenis: "persen" | "nominal"; nilai: string; alasan: string };
+export type NotaSusulan = { nomorManual: string; waktuTransaksi: string; alasan: string };
 
 export type InputTransaksi = {
   cabangId?: number;
@@ -22,6 +23,7 @@ export type InputTransaksi = {
   idempotencyKey: string;
   baris: BarisKasir[];
   diskon?: DiskonNota;
+  susulan?: NotaSusulan;
 };
 
 export type HasilTransaksi = {

@@ -2,12 +2,13 @@ import { Prisma, type Prisma as TipePrisma } from "@/generated/prisma/client";
 import { evaluasiPeringatan } from "@/features/peringatan/server/evaluasi";
 import { catatUntukDitinjau } from "@/features/harga/server/tinjauan";
 import { kurangiStokFifo, type Pelaku } from "@/features/stok/mutasi";
-import { GalatApi } from "@/lib/api";
+import { GalatApi, validasi } from "@/lib/api";
 import { ambilNomorBerikut } from "@/lib/nomor";
 import type { EventRealtime } from "@/lib/realtime-tipe";
 import type { HasilTransaksi, InputTransaksi } from "../tipe";
 import { bagiDiskon, hitungDiskonNota } from "../diskon";
 import { sidikPermintaan } from "./permintaan";
+import { skemaNotaSusulan } from "../skema";
 
 type Tx = TipePrisma.TransactionClient;
 const TOTAL_MAKSIMUM = new Prisma.Decimal("999999999999");
@@ -18,6 +19,7 @@ export async function simpanTransaksiTx(
   cabangId: number,
   input: InputTransaksi,
 ): Promise<{ hasil: HasilTransaksi; event: EventRealtime[] }> {
+  const susulan = input.susulan ? validasi(skemaNotaSusulan, input.susulan) : undefined;
   const cabang = await tx.cabang.findUnique({ where: { id: cabangId }, select: { id: true } });
   if (!cabang) throw new GalatApi(422, "VALIDASI", "Cabang tidak ditemukan.");
 
@@ -43,6 +45,7 @@ export async function simpanTransaksiTx(
       metodeBayar: input.metodeBayar,
       idempotencyKey: input.idempotencyKey,
       total: 0,
+      ...(susulan ? { nomorManual: susulan.nomorManual, alasanSusulan: susulan.alasan, waktuTransaksi: new Date(susulan.waktuTransaksi), dicatatPada: new Date() } : {}),
     },
     select: { id: true },
   });
@@ -75,6 +78,7 @@ export async function simpanTransaksiTx(
       jumlah: baris.jumlah,
       tipe: "jual",
       refId: nomor,
+      pada: susulan ? new Date(susulan.waktuTransaksi) : undefined,
     });
     for (const p of potongan) {
       if (p.harga <= 0) throw new GalatApi(422, "VALIDASI", "Ada batch tanpa harga jual. Hubungi owner.");
@@ -121,6 +125,7 @@ export async function simpanTransaksiTx(
     event.push(...await catatUntukDitinjau(tx, { jenis: "diskon", transaksiId: transaksi.id, nilai: new Prisma.Decimal(potongan.diskon), ringkasan: `Diskon ${nomor}: Rp${potongan.diskon}. ${input.diskon!.alasan.trim()}` }));
   }
   await tx.transaksi.update({ where: { id: transaksi.id }, data: { total: potongan.total } });
+  if (susulan) event.push(...await catatUntukDitinjau(tx, { jenis: "susulan", transaksiId: transaksi.id, nilai: new Prisma.Decimal(potongan.total), ringkasan: `Susulan ${nomor} (${susulan.nomorManual}): ${susulan.alasan}` }));
   await tx.logAktivitas.create({
     data: {
       penggunaId: pelaku.uid,

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import type { ProdukKasir } from "../tipe";
 
 /** Barang perlu stok di cabang transaksi; jasa aktif tersedia tanpa stok. */
-export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukKasir[]> {
+export async function cariProdukKasir(cabangId: number, q = "", pada?: Date): Promise<ProdukKasir[]> {
   const kata = q.trim();
   const produk = await db.produk.findMany({
     where: {
@@ -35,7 +35,7 @@ export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukK
       kategori: { select: { tipe: true } },
       stokCabang: { where: { cabangId }, select: { jumlah: true } },
       batchStok: {
-        where: { cabangId, sisa: { gt: 0 } },
+        where: { cabangId, sisa: { gt: 0 }, ...(pada ? { tanggalMasuk: { lte: pada } } : {}) },
         orderBy: [{ tanggalMasuk: "asc" }, { id: "asc" }],
         select: { sisa: true, hargaJual: true },
       },
@@ -50,7 +50,7 @@ export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukK
     merek: p.merek,
     ukuran: p.ukuran,
     tipe: p.kategori.tipe,
-    stok: p.kategori.tipe === "jasa" ? null : p.stokCabang[0]?.jumlah ?? 0,
+    stok: p.kategori.tipe === "jasa" ? null : pada ? p.batchStok.reduce((n, b) => n + b.sisa, 0) : p.stokCabang[0]?.jumlah ?? 0,
     hargaJasa: p.kategori.tipe === "jasa" ? p.hargaAcuan?.toString() ?? null : null,
     batch: p.kategori.tipe === "jasa" ? [] : p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
   }));
