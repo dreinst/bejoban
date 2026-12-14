@@ -5,6 +5,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Dijaga } from "@/features/auth/dijaga";
 import { wajibSesi } from "@/features/auth/sesi";
 import { detailTransaksi } from "@/features/kasir/server/query-transaksi";
+import { TombolVoid } from "@/features/kasir/komponen/tombol-void";
 import { KepalaHalaman } from "@/features/produk/komponen/keadaan";
 import { db } from "@/lib/db";
 import { formatRupiah } from "@/lib/rupiah";
@@ -38,9 +39,14 @@ async function Isi({ params }: Props) {
           <TableCell angka>{formatRupiah(r.hargaSatuan)}</TableCell><TableCell angka>{formatRupiah(r.diskon)}</TableCell><TableCell angka>{formatRupiah(r.subtotal)}</TableCell>
         </TableRow>)}</TableBody>
       </Table>
-      <p className="text-style-body-s text-fg-muted">Barang dari batch berbeda ditampilkan pada baris terpisah sesuai harga saat transaksi.</p>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-border-default bg-surface p-4 text-style-h3 text-fg"><span>Total nota</span><span>{formatRupiah(nota.total)}</span></div>
+      <p className="text-style-body-s text-fg-muted">Barang dari batch berbeda ditampilkan pada baris terpisah sesuai harga saat transaksi. Diskon nota dibagi proporsional ke setiap baris; kolom diskon adalah total potongan baris tersebut.</p>
+      <dl className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-4 text-style-body-m text-fg">
+        <div className="flex justify-between gap-4"><dt>Subtotal sebelum diskon</dt><dd>{formatRupiah(nota.subtotal)}</dd></div>
+        <div className="flex justify-between gap-4"><dt>Diskon nota</dt><dd>{formatRupiah(nota.diskon)}</dd></div>
+        <div className="flex justify-between gap-4 text-style-h3"><dt>Total nota</dt><dd>{formatRupiah(nota.total)}</dd></div>
+      </dl>
       {nota.alasanVoid ? <p className="text-style-body-m text-fg-danger">Alasan pembatalan: {nota.alasanVoid}</p> : null}
+      {nota.status === "selesai" ? <TombolVoid id={nota.id} nomor={nota.nomor} /> : null}
       <Link href="/kasir" className={`${buttonVariants({ variant: "outline" })} self-start`}>Kembali ke kasir</Link>
     </main>
   );

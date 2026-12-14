@@ -13,6 +13,7 @@ export type ProdukKasir = {
 };
 
 export type BarisKasir = { produkId: number; jumlah: number };
+export type DiskonNota = { jenis: "persen" | "nominal"; nilai: string; alasan: string };
 
 export type InputTransaksi = {
   cabangId?: number;
@@ -20,12 +21,15 @@ export type InputTransaksi = {
   perkiraanTotal: string;
   idempotencyKey: string;
   baris: BarisKasir[];
+  diskon?: DiskonNota;
 };
 
 export type HasilTransaksi = {
   id: number;
   nomor: string;
   total: string;
+  subtotal: string;
+  diskon: string;
   jumlahBarang: number;
   jumlahJasa: number;
 };

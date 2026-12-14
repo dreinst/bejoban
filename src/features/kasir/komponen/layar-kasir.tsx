@@ -11,7 +11,8 @@ import { useSiaranStok, useSinkronUlang } from "@/features/stok/realtime";
 import { panggilApi, pesanGalat } from "@/lib/api-klien";
 import { formatRupiah } from "@/lib/rupiah";
 import { hitungItemKasir } from "../hitung";
-import type { HasilTransaksi, InputTransaksi, ProdukKasir } from "../tipe";
+import { hitungDiskonNota } from "../diskon";
+import type { DiskonNota, HasilTransaksi, InputTransaksi, ProdukKasir } from "../tipe";
 
 type Cabang = { id: number; nama: string };
 type Item = { produk: ProdukKasir; jumlah: number };
@@ -23,6 +24,9 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   const [cari, setCari] = useState("");
   const [keranjang, setKeranjang] = useState<Item[]>([]);
   const [metodeBayar, setMetodeBayar] = useState<InputTransaksi["metodeBayar"]>("tunai");
+  const [jenisDiskon, setJenisDiskon] = useState<"tanpa" | DiskonNota["jenis"]>("tanpa");
+  const [nilaiDiskon, setNilaiDiskon] = useState("");
+  const [alasanDiskon, setAlasanDiskon] = useState("");
   const [hasil, setHasil] = useState<HasilTransaksi | null>(null);
   const kunciKirim = useRef<string | null>(null);
   const queryClient = useQueryClient();
@@ -51,6 +55,9 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     onSuccess: (data) => {
       setHasil(data);
       setKeranjang([]);
+      setJenisDiskon("tanpa");
+      setNilaiDiskon("");
+      setAlasanDiskon("");
       kunciKirim.current = null;
       void queryClient.invalidateQueries({ queryKey: ["kasir", "produk", cabangId] });
     },
@@ -65,15 +72,23 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     }
     return jumlah;
   }, [keranjang]);
+  const diskon: DiskonNota | undefined = jenisDiskon === "tanpa" ? undefined : { jenis: jenisDiskon, nilai: nilaiDiskon, alasan: alasanDiskon.trim() };
+  const ringkasan = total === null ? null : hitungDiskonNota(total.toString(), diskon);
+  const perluAlasan = ringkasan !== null && ringkasan.diskon !== "0";
   const siap = keranjang.length > 0 && keranjang.length <= 20 &&
     keranjang.every((item) => Number.isInteger(item.jumlah) && item.jumlah >= 1 && item.jumlah <= 1000) &&
-    total !== null && total <= BigInt("999999999999") && !transaksi.isPending;
+    total !== null && total <= BigInt("999999999999") && ringkasan !== null &&
+    (!perluAlasan || alasanDiskon.trim().length > 0) && !transaksi.isPending;
 
-  function ubahKeranjang(fn: (lama: Item[]) => Item[]) {
-    setKeranjang(fn);
+  function resetPermintaan() {
     setHasil(null);
     kunciKirim.current = null;
     transaksi.reset();
+  }
+
+  function ubahKeranjang(fn: (lama: Item[]) => Item[]) {
+    setKeranjang(fn);
+    resetPermintaan();
   }
 
   function tambah(p: ProdukKasir) {
@@ -92,7 +107,8 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     transaksi.mutate({
       cabangId,
       metodeBayar,
-      perkiraanTotal: total!.toString(),
+      perkiraanTotal: ringkasan!.total,
+      ...(diskon ? { diskon } : {}),
       idempotencyKey: kunciKirim.current,
       baris: keranjang.map((item) => ({ produkId: item.produk.id, jumlah: item.jumlah })),
     });
@@ -173,13 +189,35 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
               </div>
             );
           })}
-          <div className="flex items-center justify-between gap-2 text-style-body-m font-semibold text-fg">
-            <span>Perkiraan total</span><span>{total === null ? "—" : formatRupiah(total.toString())}</span>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="jenis-diskon-kasir" className="text-style-label-kolom text-fg-label">Diskon per nota</label>
+            <NativeSelect id="jenis-diskon-kasir" value={jenisDiskon} disabled={transaksi.isPending} onChange={(e) => {
+              setJenisDiskon(e.target.value as typeof jenisDiskon); setNilaiDiskon(""); resetPermintaan();
+            }} className="w-full">
+              <NativeSelectOption value="tanpa">Tanpa diskon</NativeSelectOption>
+              <NativeSelectOption value="persen">Persentase (%)</NativeSelectOption>
+              <NativeSelectOption value="nominal">Nominal rupiah (Rp)</NativeSelectOption>
+            </NativeSelect>
           </div>
+          {jenisDiskon !== "tanpa" ? <>
+            <Input label={jenisDiskon === "persen" ? "Persentase diskon (%)" : "Nominal diskon (Rp)"} inputMode={jenisDiskon === "persen" ? "decimal" : "numeric"}
+              value={nilaiDiskon} maxLength={jenisDiskon === "persen" ? 6 : 12} disabled={transaksi.isPending} required
+              bantuan={jenisDiskon === "persen" ? "0–100%, maksimal dua angka desimal." : "Masukkan rupiah tanpa titik atau koma."}
+              galat={nilaiDiskon !== "" && ringkasan === null ? "Diskon tidak valid atau melebihi subtotal." : undefined}
+              onChange={(e) => { setNilaiDiskon(e.target.value.replace(",", ".")); resetPermintaan(); }} />
+            <Input label="Alasan diskon" value={alasanDiskon} maxLength={100} required={perluAlasan} disabled={transaksi.isPending}
+              onChange={(e) => { setAlasanDiskon(e.target.value); resetPermintaan(); }} />
+            <p className="text-style-body-s text-fg-muted">Diskon berlaku pada nota ini dan dicatat untuk ditinjau owner.</p>
+          </> : null}
+          <dl className="flex flex-col gap-2 text-style-body-m text-fg" aria-live="polite">
+            <div className="flex justify-between gap-2"><dt>Subtotal</dt><dd>{total === null ? "—" : formatRupiah(total.toString())}</dd></div>
+            <div className="flex justify-between gap-2"><dt>Diskon</dt><dd>{ringkasan === null ? "—" : formatRupiah(ringkasan.diskon)}</dd></div>
+            <div className="flex justify-between gap-2 font-semibold"><dt>Perkiraan total</dt><dd>{ringkasan === null ? "—" : formatRupiah(ringkasan.total)}</dd></div>
+          </dl>
           <p className="text-style-body-s text-fg-muted">Harga akhir dihitung ulang saat transaksi disimpan sesuai batch yang masih tersedia.</p>
           <div className="flex flex-col gap-1">
             <label htmlFor="metode-bayar-kasir" className="text-style-label-kolom text-fg-label">Metode bayar</label>
-            <NativeSelect id="metode-bayar-kasir" value={metodeBayar} disabled={transaksi.isPending} onChange={(e) => { setMetodeBayar(e.target.value as InputTransaksi["metodeBayar"]); kunciKirim.current = null; transaksi.reset(); }} className="w-full">
+            <NativeSelect id="metode-bayar-kasir" value={metodeBayar} disabled={transaksi.isPending} onChange={(e) => { setMetodeBayar(e.target.value as InputTransaksi["metodeBayar"]); resetPermintaan(); }} className="w-full">
               <NativeSelectOption value="tunai">Tunai</NativeSelectOption>
               <NativeSelectOption value="qris">QRIS</NativeSelectOption>
               <NativeSelectOption value="debit">Debit</NativeSelectOption>

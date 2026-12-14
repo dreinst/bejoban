@@ -51,8 +51,10 @@ export async function detailTransaksi(tx: Tx, sesi: Sesi, id: number) {
     },
   });
   if (!nota) return null;
+  const diskon = nota.detail.reduce((n, d) => n + BigInt(d.diskon.toString()), BigInt(0));
   return {
     ...nota, waktuTransaksi: nota.waktuTransaksi.toISOString(), total: nota.total.toString(),
+    diskon: diskon.toString(), subtotal: (BigInt(nota.total.toString()) + diskon).toString(),
     detail: nota.detail.map((r) => ({ ...r, hargaSatuan: r.hargaSatuan.toString(), diskon: r.diskon.toString(), subtotal: r.subtotal.toString() })),
   };
 }

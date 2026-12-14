@@ -35,13 +35,13 @@ async function kunciStokCabang(tx: Tx, produkId: number, cabangId: number) {
   return baris[0] ? { id: Number(baris[0].id), jumlah: Number(baris[0].jumlah) } : null;
 }
 
-async function kunciBatch(tx: Tx, produkId: number, cabangId: number) {
+async function kunciBatch(tx: Tx, produkId: number, cabangId: number, termasukHabis = false) {
   const baris = await tx.$queryRaw<
     { id: number; sisa: number; hargaJual: unknown; tanggalMasuk: Date; jumlahAwal: number }[]
   >`
     SELECT id, sisa, harga_jual AS hargaJual, tanggal_masuk AS tanggalMasuk, jumlah_awal AS jumlahAwal
     FROM batch_stok
-    WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} AND sisa > 0
+    WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} AND (sisa > 0 OR ${termasukHabis})
     ORDER BY tanggal_masuk, id
     FOR UPDATE`;
   return baris.map((b) => ({
@@ -93,6 +93,37 @@ export async function kurangiStokFifo(tx: Tx, pelaku: Pelaku, m: KurangiStok): P
   }
   await tx.stokCabang.update({ where: { id: stok.id }, data: { jumlah: saldo } });
   return potongan;
+}
+
+/** Dipanggil setelah nota dikunci dan dipastikan belum void. Batch kosong tetap ikut dikunci. */
+export async function kembalikanStokBatchAsal(tx: Tx, pelaku: Pelaku, m: {
+  produkId: number; cabangId: number; potongan: { batchId: number; jumlah: number }[]; refId: string;
+}): Promise<{ stokId: number }> {
+  pastikanBoleh(pelaku, m.cabangId);
+  const jumlahPerBatch = new Map<number, number>();
+  for (const p of m.potongan) {
+    if (!Number.isSafeInteger(p.jumlah) || p.jumlah <= 0) throw new GalatStok("Jumlah pengembalian tidak sah");
+    jumlahPerBatch.set(p.batchId, (jumlahPerBatch.get(p.batchId) ?? 0) + p.jumlah);
+  }
+  const stok = await kunciStokCabang(tx, m.produkId, m.cabangId);
+  if (!stok) throw new GalatStok("Stok asal transaksi tidak ditemukan");
+  const batch = await kunciBatch(tx, m.produkId, m.cabangId, true);
+  const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batch);
+  if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
+  if ([...jumlahPerBatch.keys()].some((id) => !batch.some((b) => b.id === id))) throw new GalatStok("Batch asal transaksi tidak ditemukan di cabang ini");
+  let saldo = stok.jumlah;
+  for (const b of batch) {
+    const jumlah = jumlahPerBatch.get(b.id);
+    if (!jumlah) continue;
+    if (b.sisa + jumlah > b.jumlahAwal) throw new GalatStok("Pengembalian melebihi jumlah batch asal");
+    saldo += jumlah;
+    await tx.batchStok.update({ where: { id: b.id }, data: { sisa: { increment: jumlah } } });
+    await tx.bukuStok.create({ data: {
+      produkId: m.produkId, cabangId: m.cabangId, batchId: b.id, tipe: "void", perubahan: jumlah, saldoAkhir: saldo, refId: m.refId,
+    } });
+  }
+  await tx.stokCabang.update({ where: { id: stok.id }, data: { jumlah: saldo } });
+  return { stokId: stok.id };
 }
 
 export type TambahBatch = {

@@ -8,8 +8,9 @@ kasir penjualan barang dan jasa, dan halaman forecasting dan restock untuk owner
 sampai model DS dan AE siap). Kasir mencari barang per cabang dan jasa, menghitung keranjang, menyimpan nota,
 dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
 transaksi cabangnya, owner semua cabang. Harga jasa memakai harga acuan master dan tidak mengurangi stok.
-Diskon, void, serta ekspor CSV penjualan belum tersedia. Perubahan jasa dan nota masih perlu uji MySQL dan tampilan
-sebelum diajukan untuk rilis (lihat `resume_progress/susanta/2-jasa-nota.md`).
+Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, serta void seluruh nota yang
+mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Ekspor CSV penjualan belum tersedia.
+Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 
@@ -217,7 +218,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 
 ## Perlu diputuskan tim
 
-1. Diskon per item (papan Draf 2, diajukan dulu ke owner) atau per nota (Discord 4 Nov, transaksi jalan dulu lalu ditinjau). Skema sekarang mengikuti papan: diskon per item lewat `pengajuan_harga` tipe `diskon`.
+1. Kasir sekarang memakai diskon per nota dengan pilihan persentase atau nominal rupiah, lalu masuk tinjauan owner. Selaraskan papan Draf 2 yang masih menggambarkan pengajuan diskon per item sebelum transaksi.
 2. Database: ERD di Figma ditulis untuk PostgreSQL (`timestamptz`, `jsonb`, `uuid`), sedangkan keputusan 26 Okt adalah MySQL. Repo ini memakai MySQL, jadi tipe disesuaikan.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
@@ -226,4 +227,4 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
-7. Aturan yang belum tertulis: format nomor transaksi, pembulatan, efek void ke batch FIFO, batas nota manual susulan, dan apakah transfer stok perlu persetujuan owner.
+7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Batas nota manual susulan dan persetujuan transfer stok masih perlu disepakati.
