@@ -21,11 +21,11 @@ export async function simpanTransaksiTx(
   const produkId = input.baris.map((b) => b.produkId);
   const produk = await tx.produk.findMany({
     where: { id: { in: produkId } },
-    select: { id: true, aktif: true, kategori: { select: { aktif: true, tipe: true, pakaiStok: true } } },
+    select: { id: true, aktif: true, hargaAcuan: true, kategori: { select: { aktif: true, tipe: true, pakaiStok: true } } },
   });
   if (
     produk.length !== produkId.length ||
-    produk.some((p) => !p.aktif || !p.kategori.aktif || p.kategori.tipe !== "barang" || !p.kategori.pakaiStok)
+    produk.some((p) => !p.aktif || !p.kategori.aktif || (p.kategori.tipe === "barang") !== p.kategori.pakaiStok)
   ) {
     throw new GalatApi(422, "VALIDASI", "Ada produk yang sudah tidak tersedia untuk dijual.");
   }
@@ -46,9 +46,24 @@ export async function simpanTransaksiTx(
 
   let total = new Prisma.Decimal(0);
   let jumlahBarang = 0;
+  let jumlahJasa = 0;
+  const produkPerId = new Map(produk.map((p) => [p.id, p]));
   const event: EventRealtime[] = [];
   // Semua jalur stok mengunci produk menurut id agar penjualan serentak tidak saling deadlock.
   for (const baris of [...input.baris].sort((a, b) => a.produkId - b.produkId)) {
+    const p = produkPerId.get(baris.produkId)!;
+    if (p.kategori.tipe === "jasa") {
+      if (!p.hargaAcuan || p.hargaAcuan.lessThanOrEqualTo(0)) throw new GalatApi(422, "VALIDASI", "Ada jasa tanpa harga. Hubungi owner.");
+      const subtotal = p.hargaAcuan.mul(baris.jumlah);
+      total = total.plus(subtotal);
+      if (total.greaterThan(TOTAL_MAKSIMUM)) throw new GalatApi(422, "VALIDASI", "Total transaksi terlalu besar.");
+      await tx.detailTransaksi.create({ data: {
+        transaksiId: transaksi.id, produkId: baris.produkId, batchId: null, jumlah: baris.jumlah,
+        hargaSatuan: p.hargaAcuan, hargaAsli: p.hargaAcuan, diskon: 0, subtotal,
+      } });
+      jumlahJasa += baris.jumlah;
+      continue;
+    }
     const potongan = await kurangiStokFifo(tx, pelaku, {
       produkId: baris.produkId,
       cabangId,
@@ -92,8 +107,8 @@ export async function simpanTransaksiTx(
       penggunaId: pelaku.uid,
       aksi: "transaksi_dibuat",
       entitas: "transaksi",
-      detail: { id: transaksi.id, nomor, cabangId, jumlahBarang, total: total.toString() },
+      detail: { id: transaksi.id, nomor, cabangId, jumlahBarang, jumlahJasa, total: total.toString() },
     },
   });
-  return { hasil: { id: transaksi.id, nomor, total: total.toString(), jumlahBarang }, event };
+  return { hasil: { id: transaksi.id, nomor, total: total.toString(), jumlahBarang, jumlahJasa }, event };
 }

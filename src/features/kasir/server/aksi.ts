@@ -17,7 +17,7 @@ async function hasilSebelumnya(sesi: Sesi, cabangId: number, input: InputTransak
       metodeBayar: true,
       status: true,
       total: true,
-      detail: { select: { produkId: true, jumlah: true } },
+      detail: { select: { produkId: true, jumlah: true, produk: { select: { kategori: { select: { tipe: true } } } } } },
     },
   });
   if (!ada) return null;
@@ -32,7 +32,11 @@ async function hasilSebelumnya(sesi: Sesi, cabangId: number, input: InputTransak
     jumlahPerProduk.size === input.baris.length &&
     input.baris.every((b) => jumlahPerProduk.get(b.produkId) === b.jumlah);
   if (!sama) throw new GalatApi(409, "KONFLIK", "Kunci transaksi ini sudah dipakai untuk isian berbeda.");
-  return { id: ada.id, nomor: ada.nomor, total: ada.total.toString(), jumlahBarang: input.baris.reduce((n, b) => n + b.jumlah, 0) };
+  return {
+    id: ada.id, nomor: ada.nomor, total: ada.total.toString(),
+    jumlahBarang: ada.detail.filter((b) => b.produk.kategori.tipe === "barang").reduce((n, b) => n + b.jumlah, 0),
+    jumlahJasa: ada.detail.filter((b) => b.produk.kategori.tipe === "jasa").reduce((n, b) => n + b.jumlah, 0),
+  };
 }
 
 export async function simpanTransaksi(sesi: Sesi, input: InputTransaksi) {

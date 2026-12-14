@@ -2,18 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
 import { useSiaranStok, useSinkronUlang } from "@/features/stok/realtime";
 import { panggilApi, pesanGalat } from "@/lib/api-klien";
 import { formatRupiah } from "@/lib/rupiah";
-import { hitungPerkiraan } from "../hitung";
+import { hitungItemKasir } from "../hitung";
 import type { HasilTransaksi, InputTransaksi, ProdukKasir } from "../tipe";
 
 type Cabang = { id: number; nama: string };
 type Item = { produk: ProdukKasir; jumlah: number };
+const batasJumlah = (p: ProdukKasir) => p.tipe === "jasa" ? 1000 : Math.min(1000, p.stok ?? 0);
 
 export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin" | "owner" }) {
   const [cabangId, setCabangId] = useState(cabang[0]?.id ?? 0);
@@ -57,7 +59,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   const total = useMemo(() => {
     let jumlah = BigInt(0);
     for (const item of keranjang) {
-      const nilai = hitungPerkiraan(item.produk.batch, item.jumlah);
+      const nilai = hitungItemKasir(item.produk, item.jumlah);
       if (nilai === null) return null;
       jumlah += BigInt(nilai);
     }
@@ -77,7 +79,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   function tambah(p: ProdukKasir) {
     ubahKeranjang((lama) => {
       const ada = lama.find((item) => item.produk.id === p.id);
-      if (ada) return lama.map((item) => item.produk.id === p.id && item.jumlah < Math.min(1000, p.stok) ? { ...item, jumlah: item.jumlah + 1 } : item);
+      if (ada) return lama.map((item) => item.produk.id === p.id && item.jumlah < batasJumlah(p) ? { ...item, jumlah: item.jumlah + 1 } : item);
       if (lama.length >= 20) return lama;
       return [...lama, { produk: p, jumlah: 1 }];
     });
@@ -98,11 +100,12 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
 
   return (
     <main className="flex flex-col gap-6 p-4 md:p-8">
-      <KepalaHalaman judul="Kasir" keterangan="Catat penjualan barang dari stok cabang dengan harga batch FIFO." />
+      <KepalaHalaman judul="Kasir" keterangan="Catat penjualan barang dengan harga batch FIFO dan jasa dalam satu nota." aksi={<Link href="/kasir/transaksi" className={buttonVariants({ variant: "outline" })}>Riwayat transaksi</Link>} />
       {hasil ? (
         <div role="status" className="rounded-lg border border-border-default bg-surface p-4">
           <p className="text-style-body-m font-semibold text-fg">Transaksi berhasil disimpan</p>
-          <p className="text-style-body-m text-fg">Nota {hasil.nomor} · {hasil.jumlahBarang} barang · {formatRupiah(hasil.total)}</p>
+          <p className="text-style-body-m text-fg">Nota {hasil.nomor} · {hasil.jumlahBarang} barang · {hasil.jumlahJasa} jasa · {formatRupiah(hasil.total)}</p>
+          <Link href={`/kasir/transaksi/${hasil.id}`} className={buttonVariants({ variant: "link" })}>Lihat nota</Link>
         </div>
       ) : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
@@ -123,7 +126,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
               </div>
             ) : null}
           </div>
-          <h2 id="judul-produk" className="text-style-h3 text-fg">Produk tersedia di {cabang.find((c) => c.id === cabangId)?.nama ?? "cabang"}</h2>
+          <h2 id="judul-produk" className="text-style-h3 text-fg">Barang dan jasa di {cabang.find((c) => c.id === cabangId)?.nama ?? "cabang"}</h2>
           {produk.isPending ? <KeadaanMemuat teks="Memuat produk kasir..." /> : null}
           {produk.isError ? <KeadaanGalat pesan={pesanGalat(produk.error)} ulangi={() => void produk.refetch()} /> : null}
           {produk.data?.length === 0 ? <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci lain atau periksa stok cabang ini." /> : null}
@@ -132,12 +135,12 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
               {produk.data.map((p) => (
                 <article key={p.id} className="flex flex-col justify-between gap-4 rounded-lg border border-border-default bg-surface p-4 shadow-sm">
                   <div className="min-w-0">
-                    <p className="text-style-caption text-fg-muted">{p.kode} · Stok {p.stok} pcs</p>
+                    <p className="text-style-caption text-fg-muted">{p.kode} · {p.tipe === "jasa" ? "Jasa" : `Stok ${p.stok} pcs`}</p>
                     <h3 className="text-style-body-m font-semibold text-fg">{p.nama}</h3>
                     <p className="text-style-body-s text-fg-muted">{[p.merek, p.ukuran].filter(Boolean).join(" · ")}</p>
-                    <p className="mt-2 text-style-body-m text-fg">Mulai {p.batch[0] ? formatRupiah(p.batch[0].harga) : "harga belum tersedia"}</p>
+                    <p className="mt-2 text-style-body-m text-fg">{p.tipe === "jasa" ? (p.hargaJasa ? formatRupiah(p.hargaJasa) : "Harga belum tersedia") : (p.batch[0] ? `Mulai ${formatRupiah(p.batch[0].harga)}` : "Harga belum tersedia")}</p>
                   </div>
-                  <Button type="button" variant="outline" disabled={!p.batch.length || transaksi.isPending || (keranjang.length >= 20 && !keranjang.some((item) => item.produk.id === p.id)) || keranjang.some((item) => item.produk.id === p.id && item.jumlah >= Math.min(1000, p.stok))} onClick={() => tambah(p)}>
+                  <Button type="button" variant="outline" disabled={hitungItemKasir(p, 1) === null || transaksi.isPending || (keranjang.length >= 20 && !keranjang.some((item) => item.produk.id === p.id)) || keranjang.some((item) => item.produk.id === p.id && item.jumlah >= batasJumlah(p))} onClick={() => tambah(p)}>
                     Tambah ke keranjang
                   </Button>
                 </article>
@@ -151,19 +154,19 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
           <h2 className="text-style-h3 text-fg">Keranjang</h2>
           {keranjang.length === 0 ? <p className="text-style-body-m text-fg-muted">Pilih produk untuk memulai transaksi.</p> : null}
           {keranjang.map((item) => {
-            const subtotal = hitungPerkiraan(item.produk.batch, item.jumlah);
+            const subtotal = hitungItemKasir(item.produk, item.jumlah);
             return (
               <div key={item.produk.id} className="flex flex-col gap-2 border-b border-border-default pb-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-style-body-m font-semibold text-fg">{item.produk.nama}</p>
-                    <p className="text-style-caption text-fg-muted">{item.produk.kode} · Tersedia {item.produk.stok} pcs</p>
+                    <p className="text-style-caption text-fg-muted">{item.produk.kode} · {item.produk.tipe === "jasa" ? "Jasa" : `Tersedia ${item.produk.stok} pcs`}</p>
                   </div>
                   <Button type="button" size="sm" variant="ghost" disabled={transaksi.isPending} onClick={() => ubahKeranjang((lama) => lama.filter((x) => x.produk.id !== item.produk.id))}>Hapus</Button>
                 </div>
                 <div className="flex items-end justify-between gap-3">
                   <div className="w-28">
-                    <Input type="number" label="Jumlah (pcs)" min={1} max={Math.min(1000, item.produk.stok)} step={1} value={item.jumlah} disabled={transaksi.isPending} galat={subtotal === null ? "Masukkan jumlah bulat sesuai stok" : undefined} onChange={(e) => ubahKeranjang((lama) => lama.map((x) => x.produk.id === item.produk.id ? { ...x, jumlah: Number(e.target.value) } : x))} />
+                    <Input type="number" label={item.produk.tipe === "jasa" ? "Jumlah jasa" : "Jumlah (pcs)"} min={1} max={batasJumlah(item.produk)} step={1} value={item.jumlah} disabled={transaksi.isPending} galat={subtotal === null ? "Periksa jumlah dan harga" : undefined} onChange={(e) => ubahKeranjang((lama) => lama.map((x) => x.produk.id === item.produk.id ? { ...x, jumlah: Number(e.target.value) } : x))} />
                   </div>
                   <span className="text-style-body-m font-semibold text-fg">{subtotal === null ? "—" : formatRupiah(subtotal)}</span>
                 </div>

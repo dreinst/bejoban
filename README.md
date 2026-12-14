@@ -4,9 +4,12 @@ Aplikasi web kasir dan inventaris multi-cabang untuk Bejo Ban (Toko Utama Kota B
 Capstone Program Asah 2026, tim A26-CS233.
 
 Yang sudah jalan: masuk dan hak akses per peran, stok lintas cabang real-time dengan rincian batch FIFO,
-kasir penjualan barang dasar, dan halaman forecasting dan restock untuk owner (angkanya masih data contoh
-sampai model DS dan AE siap). Kasir sudah mencari produk per cabang, menghitung keranjang, menyimpan nota,
-dan mengurangi stok FIFO. Diskon, void, penjualan jasa, dan nota digital lengkap belum tersedia.
+kasir penjualan barang dan jasa, dan halaman forecasting dan restock untuk owner (angkanya masih data contoh
+sampai model DS dan AE siap). Kasir mencari barang per cabang dan jasa, menghitung keranjang, menyimpan nota,
+dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
+transaksi cabangnya, owner semua cabang. Harga jasa memakai harga acuan master dan tidak mengurangi stok.
+Diskon, void, serta ekspor CSV penjualan belum tersedia. Perubahan jasa dan nota masih perlu uji MySQL dan tampilan
+sebelum diajukan untuk rilis (lihat `resume_progress/susanta/2-jasa-nota.md`).
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 

@@ -2,14 +2,17 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { ProdukKasir } from "../tipe";
 
-/** Hanya barang aktif yang punya stok di cabang transaksi. Pencarian membatasi hasil agar kasir tetap cepat. */
+/** Barang perlu stok di cabang transaksi; jasa aktif tersedia tanpa stok. */
 export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukKasir[]> {
   const kata = q.trim();
   const produk = await db.produk.findMany({
     where: {
       aktif: true,
-      kategori: { aktif: true, tipe: "barang" },
-      stokCabang: { some: { cabangId, jumlah: { gt: 0 } } },
+      kategori: { aktif: true },
+      AND: [{ OR: [
+        { kategori: { tipe: "barang", pakaiStok: true }, stokCabang: { some: { cabangId, jumlah: { gt: 0 } } } },
+        { kategori: { tipe: "jasa", pakaiStok: false } },
+      ] }],
       ...(kata
         ? {
             OR: [
@@ -28,6 +31,8 @@ export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukK
       nama: true,
       merek: true,
       ukuran: true,
+      hargaAcuan: true,
+      kategori: { select: { tipe: true } },
       stokCabang: { where: { cabangId }, select: { jumlah: true } },
       batchStok: {
         where: { cabangId, sisa: { gt: 0 } },
@@ -44,7 +49,9 @@ export async function cariProdukKasir(cabangId: number, q = ""): Promise<ProdukK
     nama: p.nama,
     merek: p.merek,
     ukuran: p.ukuran,
-    stok: p.stokCabang[0]?.jumlah ?? 0,
-    batch: p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
+    tipe: p.kategori.tipe,
+    stok: p.kategori.tipe === "jasa" ? null : p.stokCabang[0]?.jumlah ?? 0,
+    hargaJasa: p.kategori.tipe === "jasa" ? p.hargaAcuan?.toString() ?? null : null,
+    batch: p.kategori.tipe === "jasa" ? [] : p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
   }));
 }

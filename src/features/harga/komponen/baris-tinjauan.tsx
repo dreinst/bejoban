@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,10 +32,9 @@ const JUDUL_TANDA: Record<StatusTanda, string> = {
 
 function Transaksi({ t }: { t: TinjauanDto }) {
   if (!t.transaksi) return null;
-  // TODO(Susanta): jadikan tautan ke halaman detail transaksi setelah modul kasir menyediakannya.
   return (
     <span className="flex flex-wrap items-center gap-1.5 text-style-caption text-fg-muted">
-      Nota {t.transaksi.nomor}
+      <Link href={`/kasir/transaksi/${t.transaksi.id}`} className="text-accent-fg underline underline-offset-4">Nota {t.transaksi.nomor}</Link>
       {t.jenis === "diskon" && t.transaksi.sudahVoid ? <Badge variant="destructive">Nota void</Badge> : null}
     </span>
   );

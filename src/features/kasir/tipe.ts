@@ -6,7 +6,9 @@ export type ProdukKasir = {
   nama: string;
   merek: string | null;
   ukuran: string | null;
-  stok: number;
+  tipe: "barang" | "jasa";
+  stok: number | null;
+  hargaJasa: string | null;
   batch: BatchHargaKasir[];
 };
 
@@ -25,4 +27,5 @@ export type HasilTransaksi = {
   nomor: string;
   total: string;
   jumlahBarang: number;
+  jumlahJasa: number;
 };

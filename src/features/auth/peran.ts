@@ -28,6 +28,8 @@ const OWNER: readonly Peran[] = ["owner"];
  * Halaman baru di dalam src/app/(aplikasi) WAJIB didaftarkan di sini (dicek oleh tests/halaman-dijaga.test.ts).
  */
 export const daftarHalaman: readonly Halaman[] = [
+  { jalur: "/kasir/transaksi/[id]", judul: "Detail nota", peran: SEMUA },
+  { jalur: "/kasir/transaksi", judul: "Riwayat transaksi", peran: SEMUA },
   { jalur: "/kasir", judul: "Kasir", peran: SEMUA },
   { jalur: "/stok", judul: "Stok lintas cabang", peran: SEMUA },
   { jalur: "/barang-masuk", judul: "Barang masuk", peran: SEMUA },
