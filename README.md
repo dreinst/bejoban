@@ -16,6 +16,9 @@ Owner dapat membuka `/laporan` untuk rekap penjualan harian/bulanan dan mutasi b
 dengan filter tanggal WIB dan cabang. Total penjualan berasal dari nota selesai setelah diskon; nota void
 dikecualikan. Mutasi mengikuti waktu buku stok, sedangkan nota susulan mengikuti waktu penjualan asli.
 Rincian dan batas laporan ada di `resume_progress/susanta/5-laporan-rekap.md`.
+Owner juga dapat membuka `/log` untuk melihat aktivitas yang sudah dicatat sistem, dengan filter tanggal
+WIB, pengguna dan jenis aktivitas, serta rincian perubahan. Catatan penggunaan dan batasnya ada di
+`resume_progress/susanta/6-log-aktivitas.md`.
 Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
 
 Setelah mengambil perubahan nota susulan, jalankan `npm run db:generate` dan `npm run db:deploy` sebelum

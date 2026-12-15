@@ -45,6 +45,7 @@ const jalur = {
   ),
   persetujuan: <path d="m5 12 5 5L20 7" />,
   laporan: <><path d="M4 3v18h17M8 16v-5M13 16V7M18 16v-8" /></>,
+  log: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
   forecasting: (
     <>
       <path d="m22 7-8.5 8.5-5-5L2 17" />

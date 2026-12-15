@@ -111,6 +111,7 @@ export type IkonMenu =
   | "persetujuan"
   | "forecasting"
   | "laporan"
+  | "log"
   | "pengaturan";
 
 export type ItemMenu = { jalur: string; label: string; ikon: IkonMenu; lencana?: "pengajuan" };
@@ -135,6 +136,7 @@ const menuOwner: ItemMenu[] = [
   { jalur: "/harga", label: "Persetujuan", ikon: "persetujuan", lencana: "pengajuan" },
   { jalur: "/forecasting", label: "Forecasting", ikon: "forecasting" },
   { jalur: "/laporan", label: "Laporan dan rekap", ikon: "laporan" },
+  { jalur: "/log", label: "Log aktivitas", ikon: "log" },
   { jalur: "/pengaturan", label: "Pengaturan", ikon: "pengaturan" },
 ];
 
