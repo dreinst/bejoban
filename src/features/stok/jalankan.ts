@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { Tx } from "./mutasi";
+import { opsiTransaksiStok, type Tx } from "./mutasi";
 import { periksaStokSekarang } from "./siaran";
 
 /**
@@ -10,7 +10,7 @@ import { periksaStokSekarang } from "./siaran";
  *   await jalankanMutasi((tx) => kurangiStokFifo(tx, sesi, { produkId, cabangId, jumlah, tipe: "jual", refId: nomor }));
  */
 export async function jalankanMutasi<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const hasil = await db.$transaction(fn);
+  const hasil = await db.$transaction(fn, opsiTransaksiStok);
   periksaStokSekarang();
   return hasil;
 }

@@ -18,6 +18,9 @@ import { cekInvarian, GalatStok, pecahFifo, type Potongan } from "./fifo";
 export type Tx = Prisma.TransactionClient;
 export type Pelaku = Pick<Sesi, "uid" | "peran" | "cabangId">;
 
+// Mutasi membaca status peringatan terbaru sesudah menunggu kunci stok, tanpa snapshot lama atau kunci gap tambahan.
+export const opsiTransaksiStok = { isolationLevel: "ReadCommitted" } as const;
+
 export class GalatAksesCabang extends GalatStok {
   constructor() {
     super("Admin cabang hanya boleh mengubah stok cabangnya sendiri");

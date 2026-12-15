@@ -19,6 +19,8 @@ Rincian dan batas laporan ada di `resume_progress/susanta/5-laporan-rekap.md`.
 Owner juga dapat membuka `/log` untuk melihat aktivitas yang sudah dicatat sistem, dengan filter tanggal
 WIB, pengguna dan jenis aktivitas, serta rincian perubahan. Catatan penggunaan dan batasnya ada di
 `resume_progress/susanta/6-log-aktivitas.md`.
+Hasil pemeriksaan integrasi, konfigurasi transaksi stok, dan checklist review ada di
+`resume_progress/susanta/7-integrasi-review.md`.
 Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
 
 Setelah mengambil perubahan nota susulan, jalankan `npm run db:generate` dan `npm run db:deploy` sebelum
