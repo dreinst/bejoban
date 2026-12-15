@@ -12,6 +12,10 @@ Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, 
 mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
 dengan filter tanggal WIB, cabang, dan status. Nota manual/susulan menyimpan referensi asli, waktu penjualan,
 alasan, serta waktu pencatatan, lalu mengurangi stok dan masuk tinjauan owner.
+Owner dapat membuka `/laporan` untuk rekap penjualan harian/bulanan dan mutasi barang masuk-keluar,
+dengan filter tanggal WIB dan cabang. Total penjualan berasal dari nota selesai setelah diskon; nota void
+dikecualikan. Mutasi mengikuti waktu buku stok, sedangkan nota susulan mengikuti waktu penjualan asli.
+Rincian dan batas laporan ada di `resume_progress/susanta/5-laporan-rekap.md`.
 Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
 
 Setelah mengambil perubahan nota susulan, jalankan `npm run db:generate` dan `npm run db:deploy` sebelum
