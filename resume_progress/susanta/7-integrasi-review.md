@@ -2,6 +2,13 @@
 
 Tanggal: 15 Desember 2026. Branch: `fitur/kasir-transaksi`. Pemeriksaan remote memakai `origin/main` pada `a5aa50f`.
 
+## Pembaruan 16 Desember 2026
+
+- `main` pada `1245ebc`, termasuk PR #8 dan #9, sudah digabung ke branch ini. Konflik satu file `features/stok/jalankan.ts` diselesaikan dengan signature timeout dari opname dan `db.$transaction(fn, { ...opsiTransaksiStok, ...opsi })`.
+- Opname tetap dapat memakai timeout 60 detik; seluruh mutasi stok tetap memakai `ReadCommitted`. Pemanggil kasir yang tidak mengirim opsi tetap kompatibel.
+- Hasil gabungan: **265 tes lulus tanpa skip**, termasuk finalisasi 1.500 produk dalam batas transaksi bawaan 5 detik, regresi peringatan serentak, serta integrasi penjualan sampai void. Lint, typecheck dan build produksi Turbopack lulus.
+- Pengujian memakai MySQL sementara port 3308. Penggabungan ini memperbarui branch fitur, belum menggabungkan PR #10 ke `main` atau melakukan deploy.
+
 ## Hasil integrasi
 
 - Seluruh `main` yang diperiksa sudah menjadi bagian branch ini. Tidak diperlukan merge ulang `main`, dan tidak ada branch teman yang digabung pada tahap ini.
