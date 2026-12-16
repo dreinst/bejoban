@@ -90,15 +90,25 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
     assert.deepEqual(await db.rekomendasiRestock.findMany({ where: { model: { versi: "contoh-seed" } } }), lama);
   });
 
+  const isi = async () => JSON.stringify(await Promise.all([
+    db.modelForecast.findMany({ orderBy: { id: "asc" } }),
+    db.prediksiMingguan.findMany({ orderBy: { id: "asc" } }),
+    db.rekomendasiRestock.findMany({ orderBy: { id: "asc" } }),
+  ]));
+
   it("jawaban rusak dan galat layanan tidak mengubah ketiga tabel", async () => {
-    const isi = async () => JSON.stringify(await Promise.all([
-      db.modelForecast.findMany({ orderBy: { id: "asc" } }),
-      db.prediksiMingguan.findMany({ orderBy: { id: "asc" } }),
-      db.rekomendasiRestock.findMany({ orderBy: { id: "asc" } }),
-    ]));
     const awal = await isi();
     await assert.rejects(perbaruiPrediksi(db, url, async () => ({ model, jawaban: {} })), GalatPrediksi);
     await assert.rejects(perbaruiPrediksi(db, url, async () => { throw new Error("Mati"); }), /Mati/);
+    assert.equal(await isi(), awal);
+  });
+
+  it("kegagalan saat menulis rekomendasi membatalkan seluruh transaksi", async () => {
+    const awal = await isi();
+    const gagal = db.$extends({
+      query: { rekomendasiRestock: { async createMany() { throw new Error("Gagal menulis rekomendasi"); } } },
+    }) as PrismaClient;
+    await assert.rejects(perbaruiPrediksi(gagal, url, layanan), /Gagal menulis rekomendasi/);
     assert.equal(await isi(), awal);
   });
 
