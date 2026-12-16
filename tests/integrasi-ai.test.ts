@@ -127,3 +127,20 @@ it("kolom tambahan di ketiga jawaban dibuang tanpa mengubah validasi dua desimal
   data.prediksi[0].prediksi = 1.234;
   assert.throws(() => bacaPrediksi(data, versi, badan), GalatPrediksi);
 });
+
+for (const [produk_kode, sebagian] of [
+  ["BAN-1", "BAN-10"],
+  ["OLI 10W/40", "OLI 10W/400"],
+  ["185/65.R15", "185/65XR15"],
+]) {
+  it(`peringatan untuk ${produk_kode} harus menyebut kode utuh dan harfiah`, () => {
+    const permintaan = { ...badan, stok: [...badan.stok, { ...badan.stok[0], produk_kode }] };
+    const data = prediksiTiruan(badan);
+    data.peringatan = [`Produk (${produk_kode}) tidak dikenal.`];
+    assert.equal(bacaPrediksi(data, versi, permintaan).jumlahKodeDilewati, 1);
+    for (const lain of [sebagian, `É${produk_kode}`, `${produk_kode}-A`, `A_${produk_kode}`]) {
+      data.peringatan = [`Produk ${lain} tidak dikenal.`];
+      assert.throws(() => bacaPrediksi(data, versi, permintaan), GalatPrediksi);
+    }
+  });
+}

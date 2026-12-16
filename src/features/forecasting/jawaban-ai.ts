@@ -115,7 +115,12 @@ export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): J
   // pendek untuk satu produk tidak boleh menutupi produk hilang di cabang yang sama.
   const produkDikenal = new Set(rekomendasi.map((r) => r.produk_kode));
   const cabangDikenal = new Set(rekomendasi.map((r) => r.cabang_kode));
-  const disebut = (kode: string) => hasil.peringatan.some((teks) => teks.includes(kode));
+  function disebut(kode: string) {
+    // Tanda baca di dalam kode bersifat harfiah. BAN-10 tidak menyebut BAN-1.
+    const literal = kode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pola = new RegExp(String.raw`(?<![\p{L}\p{N}_-])${literal}(?![\p{L}\p{N}_-])`, "u");
+    return hasil.peringatan.some((teks) => pola.test(teks));
+  }
   for (const p of badan.stok) {
     const n = diminta.get(kunci(p))!.size;
     const ada = saran.has(kunci(p));
