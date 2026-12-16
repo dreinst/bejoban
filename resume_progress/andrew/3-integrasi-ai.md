@@ -25,6 +25,7 @@
 Gunakan database uji lokal yang sudah diisi seed. Isi `AI_URL=http://127.0.0.1:8021`,
 `AI_API_KEY` dan `JADWAL_KUNCI` di `.env`. Kedua kunci harus berbeda. Jalankan
 `npx tsx scripts/layanan-ai-tiruan.ts` dan `npm run dev -- --port 3621` di terminal terpisah.
+Jika port 8021 terpakai, atur `AI_TIRUAN_PORT=18021` dan `AI_URL=http://127.0.0.1:18021` di `.env`.
 Masuk sebagai owner di `http://localhost:3621/forecasting`. Untuk jawaban rusak, mulai ulang tiruan
 dengan `AI_TIRUAN_GALAT=rusak`. Tiruan hanya untuk uji FS. Rincian mode lain ada di [README](../../README.md#memperbarui-prediksi-lewat-layanan-ai).
 

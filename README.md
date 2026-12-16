@@ -39,6 +39,9 @@ npm run db:seed
 npm run dev
 ```
 
+Untuk [menguji prediksi](#memperbarui-prediksi-lewat-layanan-ai), jalankan tiruan di terminal lain
+dengan `npx tsx scripts/layanan-ai-tiruan.ts`. Tiruan memakai port `AI_TIRUAN_PORT` (bawaan 8021).
+
 Buka `http://localhost:3000/masuk` untuk masuk dan `http://localhost:3000/style` untuk panduan gaya.
 
 Buka lewat `localhost`, bukan `127.0.0.1`: Next.js dev memblokir sumber daya dari origin lain, sehingga halaman tampil tetapi tombol tidak berfungsi.
@@ -204,9 +207,10 @@ fitur dan evaluasi WAPE terhadap baseline masih menunggu DS (Hanidura dan Wildan
 4. Jalankan `DATABASE_URL_UJI="mysql://asah:asah_lokal@127.0.0.1:3326/asah" npm test` bila MySQL
    uji ada di port 3326. Sesuaikan URL dengan database uji lokal. Skrip tes tidak membaca `.env`.
 
-Jika port 8021 dipakai sistem, tiruan dapat dijalankan dalam container dengan
-`AI_TIRUAN_HOST=0.0.0.0` dan pemetaan port `127.0.0.1:18021:8021`. Atur `AI_URL=http://127.0.0.1:18021`
-di aplikasi. Untuk layanan AE di jaringan internal gunakan `AI_URL=http://asah-ai:8000`.
+Jika port 8021 dipakai sistem, isi `AI_TIRUAN_PORT=18021` dan `AI_URL=http://127.0.0.1:18021`
+di `.env`, lalu jalankan ulang tiruan dan aplikasi. Tiruan bisa berjalan langsung tanpa container.
+Untuk menguji jawaban dengan kolom tambahan, jalankan `AI_TIRUAN_TAMBAHAN=1 npx tsx scripts/layanan-ai-tiruan.ts`.
+Untuk layanan AE di jaringan internal gunakan `AI_URL=http://asah-ai:8000`.
 
 Riwayat mencakup 52 minggu penuh sebelum Senin berjalan WIB. Penjualan contoh seed hanya mengubah
 stok. Tanpa nota selesai pada rentang itu, angka aktual dan prediksi tiruan bernilai nol.

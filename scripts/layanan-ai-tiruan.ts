@@ -34,6 +34,10 @@ function deretSah(badan: Permintaan) {
   return true;
 }
 
+const port = Number(process.env.AI_TIRUAN_PORT ?? 8021);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("AI_TIRUAN_PORT harus berupa bilangan bulat dari 1 sampai 65535.");
+}
 const alamat = process.env.AI_TIRUAN_HOST ?? "127.0.0.1";
 createServer(async (req, res) => {
   function kirim(status: number, data: unknown) {
@@ -61,5 +65,9 @@ createServer(async (req, res) => {
   if (!deretSah(badan) || mode === "422") return galat(422, "data", "Data tidak bisa diproses.");
   const hasil = prediksiTiruan(badan);
   if (mode === "rusak") hasil.prediksi.pop();
+  if (process.env.AI_TIRUAN_TAMBAHAN === "1") {
+    console.log("Mengirim jawaban prediksi dengan kolom tambahan.");
+    return kirim(200, { ...hasil, durasi_ms: 10, prediksi: hasil.prediksi.map((p) => ({ ...p, skor: 0.321 })) });
+  }
   kirim(200, hasil);
-}).listen(8021, alamat, () => console.log(`Layanan tiruan FS aktif di http://${alamat}:8021`));
+}).listen(port, alamat, () => console.log(`Layanan tiruan FS aktif di http://${alamat}:${port}`));
