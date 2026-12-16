@@ -22,11 +22,11 @@
 
 ## Jejak pembaruan
 
-Log aktivitas mencatat pemicu, hasil, versi dan jumlah kode unik yang dilewati. Peringatan riwayat
-pendek tidak menambah hitungan kode. Pemicu manual memakai ID owner dari sesi. Karena
-`log_aktivitas.pengguna_id` wajib terisi, pemicu jadwal memakai identitas `sistem.jadwal.forecasting`
-yang dibuat saat jadwal pertama kali mencatat aktivitas. Identitas ini nonaktif, tanpa cabang
-dan tanpa sandi yang bisa dipakai masuk. Jangan gunakan nama tersebut untuk akun manusia.
+Pembaruan manual tercatat di `log_aktivitas` dengan ID owner dari sesi. Permintaan jadwal
+dengan kunci sah menghasilkan satu baris JSON di stdout aplikasi yang memuat pemicu, status HTTP,
+versi, jumlah kode unik yang dilewati dan durasi dalam milidetik. Jadwal tidak membuat akun atau
+menulis ke `log_aktivitas`. Jejak jadwal di database ditunda sampai skema membolehkan
+`pengguna_id` kosong.
 
 ## Mencoba di lokal
 

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { catatPembaruan } from "@/features/forecasting/jejak";
+import { ringkasanPembaruan } from "@/features/forecasting/jejak";
 import { jalankanPembaruan } from "@/features/forecasting/pembaruan-server";
 
 const ringkas = (nilai: string) => createHash("sha256").update(nilai).digest();
@@ -10,7 +10,10 @@ export async function POST(req: Request) {
   if (!kunci || !header || !timingSafeEqual(ringkas(header), ringkas(kunci))) {
     return Response.json({ pesan: "Kunci jadwal tidak sah." }, { status: 401 });
   }
+  const mulai = performance.now();
   const hasil = await jalankanPembaruan();
-  await catatPembaruan("jadwal", hasil);
-  return Response.json(hasil, { status: hasil.ok ? 200 : hasil.status });
+  const ringkasan = ringkasanPembaruan(hasil);
+  const durasiMs = Math.round(performance.now() - mulai);
+  console.log(JSON.stringify({ pemicu: "jadwal", ...ringkasan, durasiMs }));
+  return Response.json({ ...hasil, ...ringkasan }, { status: ringkasan.status });
 }

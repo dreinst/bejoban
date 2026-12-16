@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { catatPembaruan } from "./jejak";
+import { ringkasanPembaruan } from "./jejak";
 import { jalankanPembaruan } from "./pembaruan-server";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
 import { catatAktivitas } from "@/features/auth/log";
@@ -33,7 +33,9 @@ export async function perbaruiDariOwner() {
   try {
     const sesi = await wajibAksi(bolehKelolaForecasting, "memperbarui prediksi");
     const hasil = await jalankanPembaruan();
-    await catatPembaruan(sesi.uid, hasil);
+    await catatAktivitas(sesi.uid, "perbarui_prediksi", "model_forecast", {
+      pemicu: "owner", ...ringkasanPembaruan(hasil),
+    });
     if (hasil.ok) refresh();
     return hasil;
   } catch (e) {

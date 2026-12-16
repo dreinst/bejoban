@@ -17,8 +17,9 @@ function ganti(jalur: string, isi: object) {
 }
 
 const kunciAwal = process.env.JADWAL_KUNCI;
-const hasil = { ok: true, versi: "uji", jumlahKodeDilewati: 2, peringatan: 3 };
-const jalankan = mock.fn(async () => hasil);
+const hasil = { ok: true as const, versi: "uji", jumlahKodeDilewati: 2, peringatan: 3 };
+type Hasil = Awaited<ReturnType<typeof import("../src/features/forecasting/pembaruan-server").jalankanPembaruan>>;
+const jalankan = mock.fn(async (): Promise<Hasil> => hasil);
 const simpanLog = mock.fn(async (arg: { data: unknown }) => arg.data);
 class GalatAkses extends Error {}
 let peran: "owner" | "admin" = "admin";
@@ -28,7 +29,6 @@ const wajibAksi = mock.fn(async (boleh: typeof bolehKelolaForecasting) => {
 });
 
 ganti("../src/lib/db", { db: {
-  pengguna: { upsert: async () => ({ id: 10, aktif: false, passwordHash: "!" }) },
   logAktivitas: { create: simpanLog },
 } });
 ganti("../src/features/auth/sesi", { wajibAksi, GalatAkses });
@@ -72,21 +72,25 @@ for (const [nama, header, env] of [
   });
 }
 
-function periksaLog(penggunaId: number, pemicu: string) {
-  assert.equal(simpanLog.mock.callCount(), 1);
-  assert.deepEqual(simpanLog.mock.calls[0].arguments[0].data, {
-    penggunaId, aksi: "perbarui_prediksi", entitas: "model_forecast",
-    detail: { pemicu, status: 200, versi: "uji", jumlahKodeDilewati: 2 },
+for (const jawaban of [hasil, { ok: false, status: 409, pesan: "Sedang diperbarui" }] as const) {
+  const status = jawaban.ok ? 200 : jawaban.status;
+  it(`jadwal dengan kunci benar mengembalikan ${status} dan menulis satu baris JSON ke stdout`, async (t) => {
+    const log = t.mock.method(console, "log", () => {});
+    jalankan.mock.mockImplementationOnce(async () => jawaban);
+    const res = await jadwal("kunci-uji");
+    const ringkasan = {
+      status, versi: jawaban.ok ? "uji" : null, jumlahKodeDilewati: jawaban.ok ? 2 : null,
+    };
+    assert.equal(res.status, status);
+    assert.deepEqual(await res.json(), { ...jawaban, ...ringkasan });
+    assert.equal(jalankan.mock.callCount(), 1);
+    assert.equal(simpanLog.mock.callCount(), 0);
+    assert.equal(log.mock.callCount(), 1);
+    const { durasiMs, ...isi } = JSON.parse(log.mock.calls[0].arguments[0]);
+    assert.ok(Number.isInteger(durasiMs) && durasiMs >= 0);
+    assert.deepEqual(isi, { pemicu: "jadwal", ...ringkasan });
   });
 }
-
-it("jadwal dengan kunci benar menghasilkan 200 dan mencatat identitas jadwal", async () => {
-  const res = await jadwal("kunci-uji");
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), hasil);
-  assert.equal(jalankan.mock.callCount(), 1);
-  periksaLog(10, "jadwal");
-});
 
 it("aksi Perbarui prediksi memanggil wajibAksi dan berhenti saat admin ditolak", async () => {
   assert.deepEqual(await perbaruiDariOwner(), { ok: false, pesan: "Ditolak" });
@@ -99,5 +103,9 @@ it("pembaruan manual mencatat ID owner dari sesi dan jumlah kode yang dilewati",
   peran = "owner";
   assert.deepEqual(await perbaruiDariOwner(), hasil);
   assert.equal(jalankan.mock.callCount(), 1);
-  periksaLog(9, "owner");
+  assert.equal(simpanLog.mock.callCount(), 1);
+  assert.deepEqual(simpanLog.mock.calls[0].arguments[0].data, {
+    penggunaId: 9, aksi: "perbarui_prediksi", entitas: "model_forecast",
+    detail: { pemicu: "owner", status: 200, versi: "uji", jumlahKodeDilewati: 2 },
+  });
 });

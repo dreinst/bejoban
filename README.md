@@ -230,6 +230,12 @@ Simpan berkas di luar repositori. Dengan `-H @berkas`, kunci tidak muncul di arg
 
 Untuk mesin berzona UTC, gunakan `0 19 * * 0` (Minggu pukul 19.00 UTC). Kunci salah atau kosong
 menghasilkan 401. Jika owner atau jadwal lain sedang memperbarui, permintaan kedua mendapat 409.
+
+Pembaruan lewat tombol tercatat di `log_aktivitas` dengan ID owner. Untuk tiap pemicu jadwal
+yang lolos pemeriksaan kunci, aplikasi mencetak satu baris JSON ke stdout berisi `pemicu`,
+`status`, `versi`, `jumlahKodeDilewati` dan `durasiMs`. Jadwal tidak membuat akun pengguna.
+Pencatatan jadwal di database ditunda sampai skema membolehkan `log_aktivitas.pengguna_id` kosong.
+
 Pembaruan versi yang sama mengganti prediksi mingguan dan menambah rekomendasi berstatus `baru`.
 Rekomendasi sebelumnya beserta status pilihan owner tetap tersimpan. Halaman dan ekspor CSV
 hanya menampilkan rekomendasi dengan waktu `dibuat` terbaru untuk model yang dipilih.
