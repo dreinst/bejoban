@@ -5,6 +5,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { modelTiruan, prediksiTiruan } from "../scripts/prediksi-tiruan";
 import { mingguWib, type Permintaan } from "../src/features/forecasting/permintaan-ai";
+import { rekomendasiTerbaru } from "../src/features/forecasting/rekomendasi-terbaru";
 import { perbaruiPrediksi } from "../src/features/forecasting/perbarui";
 import { GalatPrediksi } from "../src/features/forecasting/jawaban-ai";
 
@@ -72,9 +73,6 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
       assert.ok(batu.lead_time_hari !== null);
       return layanan(badan);
     });
-    await perbaruiPrediksi(db, url, async (badan) => ({
-      ...await layanan(badan), model: { ...model, catatan: "Berubah" },
-    }));
     const data = await db.modelForecast.findUniqueOrThrow({
       where: { versi }, include: { prediksi: { include: { cabang: true } }, rekomendasi: true },
     });
@@ -88,6 +86,28 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
     assert.equal(data.rekomendasi.length, 2);
     assert.ok(data.rekomendasi.every((r) => r.status === "baru" && r.penjelasanAi?.includes("Stok")));
     assert.deepEqual(await db.rekomendasiRestock.findMany({ where: { model: { versi: "contoh-seed" } } }), lama);
+  });
+
+  it("versi yang sama mempertahankan pesanan owner dan hanya menampilkan set terbaru", async () => {
+    await perbaruiPrediksi(db, url, layanan);
+    const { id } = await db.modelForecast.findUniqueOrThrow({ where: { versi } });
+    const awal = await rekomendasiTerbaru(db, id, null);
+    assert.equal(awal.length, 2);
+    const pesanan = await db.rekomendasiRestock.update({
+      where: { id: awal[0].id }, data: { status: "dipesan", diperbarui: new Date() },
+    });
+    await perbaruiPrediksi(db, url, async (badan) => ({
+      ...await layanan(badan), model: { ...model, catatan: "Berubah" },
+    }));
+    assert.deepEqual(await db.rekomendasiRestock.findUnique({ where: { id: pesanan.id } }), pesanan);
+    assert.equal((await db.modelForecast.findUniqueOrThrow({ where: { id } })).catatan, model.catatan);
+    const tampil = await rekomendasiTerbaru(db, id, null);
+    assert.equal(tampil.length, 2);
+    assert.ok(tampil.every((r) => r.status === "baru" && r.dibuat > pesanan.dibuat));
+    assert.equal(new Set(tampil.map((r) => +r.dibuat)).size, 1);
+    const cabang = await rekomendasiTerbaru(db, id, pesanan.cabangId);
+    assert.equal(cabang.length, 1);
+    assert.equal(cabang[0].id, tampil.find((r) => r.cabangId === pesanan.cabangId)?.id);
   });
 
   const isi = async () => JSON.stringify(await Promise.all([

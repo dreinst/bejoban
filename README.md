@@ -224,8 +224,9 @@ dan sesuaikan alamat aplikasi. Cron tidak otomatis membaca `.env` proyek.
 
 Untuk mesin berzona UTC, gunakan `0 19 * * 0` (Minggu pukul 19.00 UTC). Kunci salah atau kosong
 menghasilkan 401. Jika owner atau jadwal lain sedang memperbarui, permintaan kedua mendapat 409.
-Pembaruan versi yang sama mengganti prediksi dan rekomendasinya dengan status baru. Rekomendasi
-beserta status dari versi lain tetap tersimpan.
+Pembaruan versi yang sama mengganti prediksi mingguan dan menambah rekomendasi berstatus `baru`.
+Rekomendasi sebelumnya beserta status pilihan owner tetap tersimpan. Halaman dan ekspor CSV
+hanya menampilkan rekomendasi dengan waktu `dibuat` terbaru untuk model yang dipilih.
 
 ## Skema database
 

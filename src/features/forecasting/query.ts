@@ -1,6 +1,7 @@
 import "server-only";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { rekomendasiTerbaru } from "./rekomendasi-terbaru";
 import {
   gabungDeret,
   isoTanggal,
@@ -94,13 +95,7 @@ export async function ambilForecasting(s: SaringanForecast): Promise<DataForecas
   const akhirGrafik = tambahHari(seninIni, 7 * (s.rentang - 1));
 
   const [rekRaw, mingguDepan, produkAda] = await Promise.all([
-    db.rekomendasiRestock.findMany({
-      where: { modelId: model.id, ...(s.cabangId ? { cabangId: s.cabangId } : {}) },
-      include: {
-        produk: { select: { nama: true, ukuran: true, kategori: { select: { nama: true } } } },
-        cabang: { select: { nama: true } },
-      },
-    }),
+    rekomendasiTerbaru(db, model.id, s.cabangId),
     // Prediksi 4 minggu mulai minggu ini, untuk kolom rincian dan perkiraan habis.
     db.prediksiMingguan.findMany({
       where: {

@@ -16,9 +16,9 @@
   `detail_transaksi.jumlah` dalam pcs dari nota `transaksi.status = selesai`. Baris yang terpecah
   karena FIFO dijumlahkan. Cabang dan waktu transaksi berasal dari nota. Minggu kosong diisi nol.
 - Hasil satu transaksi meliputi metadata model baru, 52 minggu aktual, 12 minggu prediksi
-  dan rekomendasi berstatus `baru`. Pembaruan versi yang sama mempertahankan metadata dan
-  mengganti hasil versi tersebut. Status rekomendasi versi lain tetap tersimpan. Halaman memilih
-  hasil yang terakhir disimpan karena waktu pelatihan bisa lebih lama dari waktu seed.
+  dan rekomendasi berstatus `baru`. Pembaruan versi yang sama mengganti prediksi mingguan,
+  mempertahankan metadata model dan menambah rekomendasi. Status lama tetap tersimpan.
+  Halaman dan CSV hanya membaca rekomendasi dengan `dibuat` terbaru untuk model terpilih.
 
 ## Mencoba di lokal
 
@@ -46,6 +46,6 @@ Usulan klarifikasi untuk integrasi berikutnya
   dilengkapi menjadi 52 minggu. Tiruan memberi peringatan bila benar-benar menerima kurang dari delapan minggu.
 - Bedakan kode yang dilewati lewat data terstruktur. Saat ini back-end mencari kode dalam teks
   peringatan agar pasangan yang hilang tanpa penjelasan tetap ditolak.
-- Sepakati penanganan status rekomendasi saat versi sama dijalankan ulang, nilai kosong untuk
+- Sepakati nilai kosong untuk
   merek dan ukuran, serta cara menghitung lead time. Saat ini setiap dokumen penerimaan dihitung
   sekali per pasangan. Selisih tanggal WIB dirata-ratakan dan dibulatkan ke hari penuh.

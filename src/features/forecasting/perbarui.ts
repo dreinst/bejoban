@@ -43,9 +43,8 @@ async function simpan(tx: Prisma.TransactionClient, sumber: Sumber, model: Model
     },
   });
 
-  // Pembaruan ulang versi yang sama mengganti satu set hasil. Versi lain tetap utuh.
+  // Hanya prediksi mingguan yang unik per versi. Status rekomendasi lama tetap tersimpan.
   await tx.prediksiMingguan.deleteMany({ where: { modelId } });
-  await tx.rekomendasiRestock.deleteMany({ where: { modelId } });
   const diterima = new Set(hasil.rekomendasi.map(kunci));
   await tx.prediksiMingguan.createMany({
     data: badan.riwayat.filter((r) => diterima.has(kunci(r))).map((r) => ({
@@ -58,7 +57,11 @@ async function simpan(tx: Prisma.TransactionClient, sumber: Sumber, model: Model
       batasBawah: p.batas_bawah, batasAtas: p.batas_atas,
     })),
   });
-  const dibuat = new Date();
+  // Semua baris dalam satu pembaruan berbagi waktu yang sama, berbeda dari set sebelumnya.
+  const sebelumnya = await tx.rekomendasiRestock.findFirst({
+    where: { modelId }, orderBy: { dibuat: "desc" }, select: { dibuat: true },
+  });
+  const dibuat = new Date(Math.max(Date.now(), (sebelumnya?.dibuat.getTime() ?? 0) + 1));
   await tx.rekomendasiRestock.createMany({
     data: hasil.rekomendasi.map((r) => ({
       modelId, ...ids.get(kunci(r))!, dibuat, status: "baru" as const,
