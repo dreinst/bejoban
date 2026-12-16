@@ -61,7 +61,7 @@ export function LayarDetailProduk({ id, peran }: { id: number; peran: Peran }) {
         aksi={produk.aktif ? null : <Badge variant="outline">Nonaktif</Badge>}
       />
       <Tabs defaultValue="data">
-        <TabsList variant="line" className="w-full justify-start overflow-x-auto group-data-horizontal/tabs:h-11">
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="data" className="flex-none px-3">
             Data
           </TabsTrigger>

@@ -38,14 +38,9 @@ import { KartuPeringatan } from "./kartu-peringatan";
 
 const PER_HALAMAN = 30;
 
-/*
- * Latar bawaan TabsList (bg-muted) sama dengan latar halaman, sehingga tab tidak terlihat seperti tab.
- * Di sini daftar tab diberi permukaan putih dan tab aktif abu-abu. Teks tetap gelap saat aktif maupun hover,
- * supaya tidak ada kombinasi teks dan latar yang sama-sama gelap.
- */
-const KELAS_DAFTAR_TAB = "w-full border border-border-default bg-surface group-data-horizontal/tabs:h-11 sm:w-fit";
-const KELAS_TAB =
-  "h-full flex-1 rounded-4xl px-4 text-fg-muted hover:bg-hover hover:text-fg data-active:bg-selected data-active:font-semibold data-active:text-fg sm:flex-none dark:data-active:border-transparent dark:data-active:bg-selected";
+/** Di HP daftar tab selebar layar supaya kedua tab mudah ditekan. */
+const KELAS_DAFTAR_TAB = "w-full sm:w-fit";
+const KELAS_TAB = "flex-1 sm:flex-none";
 const KELAS_ANGKA_TAB =
   "grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-style-caption-strong leading-none tracking-normal text-on-accent";
 

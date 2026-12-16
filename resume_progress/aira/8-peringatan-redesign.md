@@ -23,7 +23,7 @@ Acuan: `docs/prd/03-peringatan-stok.md`, lanjutan `5-peringatan-stok.md`
 
 1. Tingkat dihitung dari stok 0 (habis) atau bukan (menipis). Peringatan aktif selalu stoknya ≤ batas, jadi tidak perlu membandingkan kolom.
 2. Bentuk `RingkasanPeringatanDto` hanya ditambah field, jadi pemakai lama (`layar-tinjauan.tsx`) tetap jalan.
-3. Latar bawaan `TabsList` shadcn (`bg-muted`) sama dengan latar halaman sehingga tab tidak terlihat; kelasnya ditimpa di halaman ini saja, `src/components/ui/tabs.tsx` tidak diubah.
+3. Latar bawaan `TabsList` shadcn (`bg-muted`) sama dengan latar halaman sehingga tab tidak terlihat. Atas permintaan Aira, gaya baru (putih berbingkai, tab aktif abu-abu, teks selalu gelap) dijadikan **varian default** di `src/components/ui/tabs.tsx`, jadi semua tab ikut: peringatan, harga, dan detail produk (detail produk pindah dari varian `line` ke default).
 4. Dokumentasi: Base UI Popover (controlled `open`/`onOpenChange`) lewat Context7. `actionProps` toast dibaca dari `node_modules/@base-ui/react/toast/useToastManager.d.ts`.
 
 ## 3. File milik orang lain yang tersentuh
