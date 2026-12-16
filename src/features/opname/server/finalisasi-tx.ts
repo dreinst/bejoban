@@ -26,7 +26,6 @@ type StokTerkunci = { id: number; jumlah: number };
 type HargaPenyesuaian = { hargaBeli: number; hargaJual: number };
 
 type RencanaBaris = {
-  detailId: number;
   produkId: number;
   nama: string;
   selisih: number;
@@ -63,13 +62,12 @@ async function kunciStokOpname(tx: Tx, cabangId: number, produkId: number[]): Pr
 async function susunRencana(tx: Tx, opname: OpnameTerkunci): Promise<RencanaBaris[]> {
   const baris = await tx.detailOpname.findMany({
     where: { opnameId: opname.id },
-    select: { id: true, produkId: true, selisih: true, produk: { select: { nama: true } } },
+    select: { produkId: true, selisih: true, produk: { select: { nama: true } } },
     orderBy: { produkId: "asc" },
   });
   if (baris.length === 0) return [];
   const stok = await kunciStokOpname(tx, opname.cabangId, baris.map((b) => b.produkId));
   return baris.map((b) => ({
-    detailId: b.id,
     produkId: b.produkId,
     nama: b.produk.nama,
     selisih: b.selisih,
@@ -156,14 +154,25 @@ async function tambahBaris(k: KonteksFinal, r: RencanaBaris, harga: HargaPenyesu
   return stokCabangId;
 }
 
-/** Satu baris: catat stok sebelum koreksi, terapkan selisih lewat mutasi.ts, lalu evaluasi peringatan. */
+/**
+ * Stok sebelum koreksi untuk semua baris dalam satu query, bukan satu UPDATE per baris (opname 1000 produk dulu melewati
+ * batas waktu transaksi). Dipanggil sebelum mutasi apa pun; baris stok_cabang sudah terkunci di susunRencana, jadi
+ * angkanya sama dengan stokSebelum di rencana. Produk tanpa baris stok dicatat 0.
+ */
+async function catatStokSebelum(tx: Tx, opname: OpnameTerkunci): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE detail_opname d
+    LEFT JOIN stok_cabang s ON s.produk_id = d.produk_id AND s.cabang_id = ${opname.cabangId}
+    SET d.stock_before_adjustment = COALESCE(s.jumlah, 0)
+    WHERE d.opname_id = ${opname.id}`;
+}
+
+/** Satu baris berselisih: terapkan selisih lewat mutasi.ts, lalu evaluasi peringatan. */
 async function terapkanBaris(
   k: KonteksFinal,
   r: RencanaBaris,
   harga: Map<number, HargaPenyesuaian>,
 ): Promise<EventRealtime[]> {
-  await k.tx.detailOpname.update({ where: { id: r.detailId }, data: { stockBeforeAdjustment: r.stokSebelum } });
-  if (r.selisih === 0) return [];
   const stokCabangId = r.selisih < 0 ? await kurangiBaris(k, r) : await tambahBaris(k, r, harga.get(r.produkId));
   return evaluasiPeringatan(k.tx, stokCabangId);
 }
@@ -182,11 +191,13 @@ export async function finalisasiOpnameTx(
   pastikanTidakNegatif(rencana);
   const harga = await hargaPenyesuaian(tx, opname.cabangId, rencana.filter((r) => r.selisih > 0));
 
+  await catatStokSebelum(tx, opname);
   const k: KonteksFinal = { tx, owner, opname, waktu };
   const event: EventRealtime[] = [];
-  for (const r of rencana) event.push(...(await terapkanBaris(k, r, harga)));
+  const berselisih = rencana.filter((r) => r.selisih !== 0);
+  for (const r of berselisih) event.push(...(await terapkanBaris(k, r, harga)));
 
-  const berubah = rencana.filter((r) => r.selisih !== 0).length;
+  const berubah = berselisih.length;
   await catatLogOpname(tx, owner, "opname_difinalisasi", { id, nomor: opname.nomor, jumlahBaris: rencana.length, berubah });
   event.push(eventDiputuskan(opname, "FINALIZED"));
   return { hasil: { id, nomor: opname.nomor, status: "FINALIZED" }, event };

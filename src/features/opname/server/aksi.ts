@@ -45,5 +45,7 @@ export async function kembalikanOpname(sesi: Sesi, id: number, input: InputKemba
 }
 
 export async function finalisasiOpname(sesi: Sesi, id: number): Promise<HasilTx<HasilAksiOpname>> {
-  return jalankanMutasi((tx) => finalisasiOpnameTx(tx, sesi, id));
+  // Opname bisa memuat ratusan produk dengan banyak selisih. Batas bawaan 5 detik membuat opname besar tidak pernah bisa
+  // difinalisasi (tetap SUBMITTED), jadi aksi ini diberi 60 detik.
+  return jalankanMutasi((tx) => finalisasiOpnameTx(tx, sesi, id), { timeout: 60_000 });
 }
