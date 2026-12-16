@@ -372,6 +372,9 @@ model Transaksi {
   // UUID dari klien, mencegah kiriman ganda.
   idempotencyKey String           @unique @map("idempotency_key") @db.Char(36)
   waktuTransaksi DateTime         @default(now()) @map("waktu_transaksi") @db.DateTime(3)
+  nomorManual    String?          @map("nomor_manual") @db.VarChar(40)
+  alasanSusulan  String?          @map("alasan_susulan") @db.VarChar(100)
+  dicatatPada    DateTime?        @map("dicatat_pada") @db.DateTime(3)
 
   cabang   Cabang   @relation(fields: [cabangId], references: [id])
   pengguna Pengguna @relation(fields: [penggunaId], references: [id])
@@ -380,6 +383,7 @@ model Transaksi {
   tinjauan TinjauanTransaksi[]
 
   @@index([cabangId, waktuTransaksi])
+  @@unique([cabangId, nomorManual])
   @@index([penggunaId])
   @@map("transaksi")
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import type { Tx } from "./mutasi";
+import { opsiTransaksiStok, type Tx } from "./mutasi";
 import { periksaStokSekarang } from "./siaran";
 
 /**
@@ -11,7 +11,7 @@ import { periksaStokSekarang } from "./siaran";
  */
 export async function jalankanMutasi<T>(fn: (tx: Tx) => Promise<T>, opsi?: { timeout?: number }): Promise<T> {
   // Bawaan Prisma 5 detik. Hanya aksi yang memang bisa menyentuh ratusan baris (finalisasi opname) yang memperpanjang.
-  const hasil = await db.$transaction(fn, opsi);
+  const hasil = await db.$transaction(fn, { ...opsiTransaksiStok, ...opsi });
   periksaStokSekarang();
   return hasil;
 }

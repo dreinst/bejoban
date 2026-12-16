@@ -28,6 +28,8 @@ const OWNER: readonly Peran[] = ["owner"];
  * Halaman baru di dalam src/app/(aplikasi) WAJIB didaftarkan di sini (dicek oleh tests/halaman-dijaga.test.ts).
  */
 export const daftarHalaman: readonly Halaman[] = [
+  { jalur: "/kasir/transaksi/[id]", judul: "Detail nota", peran: SEMUA },
+  { jalur: "/kasir/transaksi", judul: "Riwayat transaksi", peran: SEMUA },
   { jalur: "/kasir", judul: "Kasir", peran: SEMUA },
   { jalur: "/stok", judul: "Stok lintas cabang", peran: SEMUA },
   { jalur: "/barang-masuk", judul: "Barang masuk", peran: SEMUA },
@@ -108,6 +110,8 @@ export type IkonMenu =
   | "peringatan"
   | "persetujuan"
   | "forecasting"
+  | "laporan"
+  | "log"
   | "pengaturan";
 
 export type ItemMenu = { jalur: string; label: string; ikon: IkonMenu; lencana?: "pengajuan" };
@@ -131,6 +135,8 @@ const menuOwner: ItemMenu[] = [
   { jalur: "/opname", label: "Stok opname", ikon: "opname" },
   { jalur: "/harga", label: "Persetujuan", ikon: "persetujuan", lencana: "pengajuan" },
   { jalur: "/forecasting", label: "Forecasting", ikon: "forecasting" },
+  { jalur: "/laporan", label: "Laporan dan rekap", ikon: "laporan" },
+  { jalur: "/log", label: "Log aktivitas", ikon: "log" },
   { jalur: "/pengaturan", label: "Pengaturan", ikon: "pengaturan" },
 ];
 

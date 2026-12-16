@@ -41,6 +41,7 @@ type StokDievaluasi = {
  * WAJIB dipanggil di DALAM transaksi pemanggil, SETELAH baris stok_cabang itu dikunci dengan
  * `SELECT ... FOR UPDATE` dan jumlah atau batasnya diubah. MySQL tidak punya partial unique index, jadi
  * kunci baris itulah yang menjaga agar hanya ada satu peringatan aktif per produk per cabang.
+ * Pemanggil memakai opsiTransaksiStok (ReadCommitted) agar status setelah menunggu kunci tidak kedaluwarsa.
  *
  * Event yang dikembalikan dikirim pemanggil dengan `kirimSemua` setelah transaksi commit.
  */
