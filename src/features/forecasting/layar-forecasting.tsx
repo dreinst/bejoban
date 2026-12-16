@@ -57,7 +57,7 @@ export function TombolPerbarui() {
           toast.add({ type: "error", title: "Prediksi gagal diperbarui", description: hasil.pesan });
           return;
         }
-        const catatan = hasil.peringatan ? ` Ada ${hasil.peringatan} peringatan di log server.` : "";
+        const catatan = hasil.jumlahKodeDilewati ? ` ${hasil.jumlahKodeDilewati} kode dilewati.` : "";
         toast.add({ type: "success", title: "Prediksi diperbarui", description: `Versi ${hasil.versi}.${catatan}` });
       } catch {
         toast.add({ type: "error", title: "Koneksi terputus", description: "Muat ulang halaman untuk melihat hasil terakhir." });

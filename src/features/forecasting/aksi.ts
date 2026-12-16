@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { catatPembaruan } from "./jejak";
 import { jalankanPembaruan } from "./pembaruan-server";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
 import { catatAktivitas } from "@/features/auth/log";
@@ -30,12 +31,13 @@ export async function ubahStatusRekomendasi(id: number, status: StatusRekomendas
 
 export async function perbaruiDariOwner() {
   try {
-    await wajibAksi(bolehKelolaForecasting, "memperbarui prediksi");
+    const sesi = await wajibAksi(bolehKelolaForecasting, "memperbarui prediksi");
+    const hasil = await jalankanPembaruan();
+    await catatPembaruan(sesi.uid, hasil);
+    if (hasil.ok) refresh();
+    return hasil;
   } catch (e) {
     if (e instanceof GalatAkses) return { ok: false as const, pesan: e.message };
     throw e;
   }
-  const hasil = await jalankanPembaruan();
-  if (hasil.ok) refresh();
-  return hasil;
 }

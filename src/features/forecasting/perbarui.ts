@@ -80,6 +80,6 @@ export async function perbaruiPrediksi(db: PrismaClient, url: string, layanan: L
     const hasil = bacaPrediksi(jawaban, model.versi_model, sumber.badan);
     for (const pesan of hasil.peringatan) console.warn("Peringatan layanan AI", pesan);
     await db.$transaction((tx) => simpan(tx, sumber, model, hasil), { timeout: 60_000 });
-    return { versi: model.versi_model, peringatan: hasil.peringatan.length };
+    return { versi: model.versi_model, peringatan: hasil.peringatan.length, jumlahKodeDilewati: hasil.jumlahKodeDilewati };
   });
 }

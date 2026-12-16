@@ -20,6 +20,14 @@
   mempertahankan metadata model dan menambah rekomendasi. Status lama tetap tersimpan.
   Halaman dan CSV hanya membaca rekomendasi dengan `dibuat` terbaru untuk model terpilih.
 
+## Jejak pembaruan
+
+Log aktivitas mencatat pemicu, hasil, versi dan jumlah kode unik yang dilewati. Peringatan riwayat
+pendek tidak menambah hitungan kode. Pemicu manual memakai ID owner dari sesi. Karena
+`log_aktivitas.pengguna_id` wajib terisi, pemicu jadwal memakai identitas `sistem.jadwal.forecasting`
+yang dibuat saat jadwal pertama kali mencatat aktivitas. Identitas ini nonaktif, tanpa cabang
+dan tanpa sandi yang bisa dipakai masuk. Jangan gunakan nama tersebut untuk akun manusia.
+
 ## Mencoba di lokal
 
 Gunakan database uji lokal yang sudah diisi seed. Isi `AI_URL=http://127.0.0.1:8021`,
