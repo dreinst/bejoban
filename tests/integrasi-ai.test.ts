@@ -55,6 +55,7 @@ it("tiruan memakai rata-rata bergerak, lead time bawaan dan peringatan riwayat p
   assert.equal(hasil.rekomendasi[0].lead_time_hari, 5);
   assert.equal(hasil.rekomendasi[0].saran_jumlah, 7);
   assert.equal(hasil.peringatan.length, 1);
+  assert.equal(hasil.jumlahKodeDilewati, 0);
 });
 
 it("tolak utuh bila versi, tanggal, jumlah, rentang, panjang atau kelengkapan salah", () => {
@@ -63,7 +64,7 @@ it("tolak utuh bila versi, tanggal, jumlah, rentang, panjang atau kelengkapan sa
     { versi_model: "lain" }, { prediksi: asli.prediksi.slice(1) },
     { prediksi: asli.prediksi.map(() => asli.prediksi[0]) },
     { rekomendasi: [] }, { rekomendasi: [...asli.rekomendasi, ...asli.rekomendasi] },
-    { peringatan: [3] }, { tambahan: true },
+    { peringatan: [3] },
   ]) assert.throws(() => bacaPrediksi({ ...asli, ...ubah }, versi, badan), GalatPrediksi);
   for (const ubah of [{ minggu: "2026-12-15" }, { minggu: "2027-06-07" }, { prediksi: "5" },
     { prediksi: 4.234 }, { batas_atas: 1 }, { batas_bawah: -1 }]) {
@@ -89,10 +90,40 @@ it("kode asing dilewati dan dicatat, pasangan hilang tanpa peringatan ditolak", 
   assert.equal(hasil.prediksi.length, 12);
   assert.equal(hasil.rekomendasi.length, 1);
   assert.equal(hasil.peringatan.length, 2);
+  assert.equal(hasil.jumlahKodeDilewati, 2);
   const dua = { ...badan, stok: [...badan.stok, { ...badan.stok[0], produk_kode: "BARU" }] };
   assert.throws(() => bacaPrediksi(data, versi, dua), GalatPrediksi);
   data.peringatan.push("Riwayat BAN-001 di BTU kurang dari 8 minggu.");
   assert.throws(() => bacaPrediksi(data, versi, dua), GalatPrediksi);
   data.peringatan.push("Produk BARU tidak dikenal.");
   assert.equal(bacaPrediksi(data, versi, dua).rekomendasi.length, 1);
+});
+
+it("kode dengan spasi, garis miring dan titik dikenali utuh dan dihitung sekali", () => {
+  const data = prediksiTiruan(badan);
+  const stok = [...badan.stok];
+  for (const produk_kode of ["OLI 10W/40", "185/65.R15"]) {
+    stok.push({ ...badan.stok[0], produk_kode }, { ...badan.stok[0], produk_kode, cabang_kode: "KRG" });
+    data.peringatan.push(`Produk ${produk_kode} tidak dikenal.`);
+  }
+  const hasil = bacaPrediksi(data, versi, { ...badan, stok });
+  assert.equal(hasil.jumlahKodeDilewati, 2);
+  assert.equal(hasil.rekomendasi.length, 1);
+  data.peringatan.pop();
+  assert.throws(() => bacaPrediksi(data, versi, { ...badan, stok }), GalatPrediksi);
+});
+
+it("kolom tambahan di ketiga jawaban dibuang tanpa mengubah validasi dua desimal", () => {
+  assert.equal(bacaKesehatan({ status: "ok", versi_model: versi, durasi: 2 }), versi);
+  const model = { ...modelTiruan, durasi: 4, metrik: { ...modelTiruan.metrik, mae: 2 } };
+  assert.deepEqual(bacaModel(model, versi), modelTiruan);
+  const asli = prediksiTiruan(badan);
+  const data = {
+    ...asli, durasi: 2,
+    prediksi: asli.prediksi.map((p) => ({ ...p, skor: 0.321 })),
+    rekomendasi: asli.rekomendasi.map((r) => ({ ...r, metode: "uji" })),
+  };
+  assert.deepEqual(bacaPrediksi(data, versi, badan), { ...asli, jumlahKodeDilewati: 0 });
+  data.prediksi[0].prediksi = 1.234;
+  assert.throws(() => bacaPrediksi(data, versi, badan), GalatPrediksi);
 });

@@ -65,7 +65,7 @@ const jawaban = Joi.object({
 });
 
 function periksa<T>(skema: Joi.Schema, data: unknown): T {
-  const { error, value } = skema.validate(data, { convert: false, presence: "required" });
+  const { error, value } = skema.validate(data, { convert: false, presence: "required", stripUnknown: { objects: true } });
   if (error) tidakValid();
   return value;
 }
@@ -80,7 +80,7 @@ export function bacaModel(data: unknown, versi: string) {
   return hasil;
 }
 
-export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): Jawaban {
+export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): Jawaban & { jumlahKodeDilewati: number } {
   const hasil = periksa<Jawaban>(jawaban, data);
   if (hasil.versi_model !== versi) tidakValid();
 
@@ -88,8 +88,15 @@ export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): J
   const minggu = new Set(Array.from({ length: HORIZON }, (_, i) => tambahHari(badan.minggu_mulai, i * 7)));
   const saran = new Set<string>();
   const peringatan = new Set(hasil.peringatan);
+  // Hitung tiap kode sekali meski muncul di banyak minggu atau cabang.
+  const produkDiminta = new Set(badan.stok.map((p) => p.produk_kode));
+  const cabangDiminta = new Set(badan.stok.map((p) => p.cabang_kode));
+  const produkDilewati = new Set<string>();
+  const cabangDilewati = new Set<string>();
   function dikenal(p: Pasangan) {
     if (diminta.has(kunci(p))) return true;
+    if (!produkDiminta.has(p.produk_kode)) produkDilewati.add(p.produk_kode);
+    if (!cabangDiminta.has(p.cabang_kode)) cabangDilewati.add(p.cabang_kode);
     peringatan.add(`Pasangan ${p.produk_kode} di ${p.cabang_kode} tidak dikenal dan dilewati.`);
     return false;
   }
@@ -108,17 +115,19 @@ export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): J
   // pendek untuk satu produk tidak boleh menutupi produk hilang di cabang yang sama.
   const produkDikenal = new Set(rekomendasi.map((r) => r.produk_kode));
   const cabangDikenal = new Set(rekomendasi.map((r) => r.cabang_kode));
-  const disebut = new Set(hasil.peringatan.flatMap((teks) => teks.split(/[^\p{L}\p{N}_-]+/u)));
+  const disebut = (kode: string) => hasil.peringatan.some((teks) => teks.includes(kode));
   for (const p of badan.stok) {
     const n = diminta.get(kunci(p))!.size;
     const ada = saran.has(kunci(p));
     if (n === HORIZON && ada) continue;
-    if (!n && !ada && (
-      (!produkDikenal.has(p.produk_kode) && disebut.has(p.produk_kode)) ||
-      (!cabangDikenal.has(p.cabang_kode) && disebut.has(p.cabang_kode))
-    )) continue;
-    tidakValid();
+    if (n || ada) tidakValid();
+    const produk = !produkDikenal.has(p.produk_kode) && disebut(p.produk_kode);
+    const cabang = !cabangDikenal.has(p.cabang_kode) && disebut(p.cabang_kode);
+    if (!produk && !cabang) tidakValid();
+    if (produk) produkDilewati.add(p.produk_kode);
+    if (cabang) cabangDilewati.add(p.cabang_kode);
   }
   if (!saran.size) tidakValid();
-  return { versi_model: versi, prediksi, rekomendasi, peringatan: [...peringatan] };
+  const jumlahKodeDilewati = produkDilewati.size + cabangDilewati.size;
+  return { versi_model: versi, prediksi, rekomendasi, peringatan: [...peringatan], jumlahKodeDilewati };
 }
