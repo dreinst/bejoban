@@ -34,6 +34,7 @@ function deretSah(badan: Permintaan) {
   return true;
 }
 
+const alamat = process.env.AI_TIRUAN_HOST ?? "127.0.0.1";
 createServer(async (req, res) => {
   function kirim(status: number, data: unknown) {
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -61,4 +62,4 @@ createServer(async (req, res) => {
   const hasil = prediksiTiruan(badan);
   if (mode === "rusak") hasil.prediksi.pop();
   kirim(200, hasil);
-}).listen(8021, "127.0.0.1", () => console.log("Layanan tiruan FS aktif di http://127.0.0.1:8021"));
+}).listen(8021, alamat, () => console.log(`Layanan tiruan FS aktif di http://${alamat}:8021`));
