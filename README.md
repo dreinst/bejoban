@@ -4,8 +4,29 @@ Aplikasi web kasir dan inventaris multi-cabang untuk Bejo Ban (Toko Utama Kota B
 Capstone Program Asah 2026, tim A26-CS233.
 
 Yang sudah jalan: masuk dan hak akses per peran, stok lintas cabang real-time dengan rincian batch FIFO,
-dan halaman forecasting dan restock untuk owner (angkanya masih data contoh sampai model DS dan AE siap).
-Halaman area lain masih placeholder.
+kasir penjualan barang dan jasa, dan halaman forecasting dan restock untuk owner (angkanya masih data contoh
+sampai model DS dan AE siap). Kasir mencari barang per cabang dan jasa, menghitung keranjang, menyimpan nota,
+dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
+transaksi cabangnya, owner semua cabang. Harga jasa memakai harga acuan master dan tidak mengurangi stok.
+Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, serta void seluruh nota yang
+mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
+dengan filter tanggal WIB, cabang, dan status. Nota manual/susulan menyimpan referensi asli, waktu penjualan,
+alasan, serta waktu pencatatan, lalu mengurangi stok dan masuk tinjauan owner.
+Owner dapat membuka `/laporan` untuk rekap penjualan harian/bulanan dan mutasi barang masuk-keluar,
+dengan filter tanggal WIB dan cabang. Total penjualan berasal dari nota selesai setelah diskon; nota void
+dikecualikan. Mutasi mengikuti waktu buku stok, sedangkan nota susulan mengikuti waktu penjualan asli.
+Rincian dan batas laporan ada di `resume_progress/susanta/5-laporan-rekap.md`.
+Owner juga dapat membuka `/log` untuk melihat aktivitas yang sudah dicatat sistem, dengan filter tanggal
+WIB, pengguna dan jenis aktivitas, serta rincian perubahan. Catatan penggunaan dan batasnya ada di
+`resume_progress/susanta/6-log-aktivitas.md`.
+Hasil pemeriksaan integrasi, konfigurasi transaksi stok, dan checklist review ada di
+`resume_progress/susanta/7-integrasi-review.md`.
+Perubahan masih berada di branch fitur; perlu review tim sebelum merge dan rilis.
+
+Setelah mengambil perubahan nota susulan, jalankan `npm run db:generate` dan `npm run db:deploy` sebelum
+menjalankan aplikasi. Migrasi `20261214150000_nota_susulan` menambah metadata dan indeks unik nomor manual
+per cabang tanpa menghapus data lama. Rincian format CSV dan batas nota susulan ada di
+`resume_progress/susanta/4-ekspor-susulan.md`.
 
 Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
 
@@ -130,7 +151,7 @@ Catatan usulan: bagian Aira mengikuti section "Fitur Aira" di Figma (produk dan 
 peringatan stok, persetujuan harga, opname). Section "Fitur Susanta" di Figma masih kosong, jadi
 isinya mengikuti sisa scope MVP. Beban Aira terlihat lebih berat, silakan seimbangkan.
 
-Halaman area lain masih placeholder. Ganti isi `AreaPlaceholder`, tetapi biarkan pembungkus `<Dijaga jalur="...">`.
+Untuk halaman yang masih placeholder, ganti isi `AreaPlaceholder`, tetapi biarkan pembungkus `<Dijaga jalur="...">`.
 
 ## Memakai bagian Andrew dari fitur lain
 
@@ -213,7 +234,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 
 ## Perlu diputuskan tim
 
-1. Diskon per item (papan Draf 2, diajukan dulu ke owner) atau per nota (Discord 4 Nov, transaksi jalan dulu lalu ditinjau). Skema sekarang mengikuti papan: diskon per item lewat `pengajuan_harga` tipe `diskon`.
+1. Kasir sekarang memakai diskon per nota dengan pilihan persentase atau nominal rupiah, lalu masuk tinjauan owner. Selaraskan papan Draf 2 yang masih menggambarkan pengajuan diskon per item sebelum transaksi.
 2. Database: ERD di Figma ditulis untuk PostgreSQL (`timestamptz`, `jsonb`, `uuid`), sedangkan keputusan 26 Okt adalah MySQL. Repo ini memakai MySQL, jadi tipe disesuaikan.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
@@ -222,4 +243,4 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
-7. Aturan yang belum tertulis: format nomor transaksi, pembulatan, efek void ke batch FIFO, batas nota manual susulan, dan apakah transfer stok perlu persetujuan owner.
+7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Nota susulan hanya untuk penjualan yang belum tercatat; stok dikurangi saat input dari sisa batch yang sudah masuk pada waktu penjualan asli. Harga batch/jasa saat input perlu dicocokkan dengan nota asli. Persetujuan transfer stok masih perlu disepakati.

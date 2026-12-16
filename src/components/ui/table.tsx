@@ -11,11 +11,12 @@ import { cn } from "@/lib/utils"
 
 type SelProps = { angka?: boolean }
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, wadahProps, ...props }: React.ComponentProps<"table"> & { wadahProps?: React.ComponentProps<"div"> }) {
   return (
     <div
+      {...wadahProps}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto rounded-lg border border-border-default bg-surface"
+      className={cn("relative w-full overflow-x-auto rounded-lg border border-border-default bg-surface", wadahProps?.className)}
     >
       <table
         data-slot="table"

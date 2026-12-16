@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaClient } from "../src/generated/prisma/client";
+import { ambilLog, pilihanLog } from "../src/features/log/server/query";
+import type { Sesi } from "../src/features/auth/peran";
+
+const url = process.env.DATABASE_URL_UJI;
+describe("log aktivitas di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }, () => {
+  let db: PrismaClient;
+  before(() => { db = new PrismaClient({ adapter: new PrismaMariaDb(url!) }); });
+  after(async () => { await db?.$disconnect(); });
+
+  it("menyaring waktu WIB/pengguna/aksi dan menjaga urutan serta halaman tanpa mengubah log", async () => {
+    const batal = new Error("rollback fixture log");
+    await assert.rejects(db.$transaction(async (tx) => {
+      const kode = randomUUID().slice(0, 8);
+      const cabang = await tx.cabang.create({ data: { kode: kode.slice(0, 5), nama: `Log ${kode}`, alamat: "Fixture" } });
+      const owner = await tx.pengguna.create({ data: { username: `log.owner.${kode}`, passwordHash: "fixture", peran: "owner" } });
+      const a = await tx.pengguna.create({ data: { username: `log.a.${kode}`, passwordHash: "fixture", peran: "admin", cabangId: cabang.id, aktif: false } });
+      const b = await tx.pengguna.create({ data: { username: `log.b.${kode}`, passwordHash: "fixture", peran: "admin", cabangId: cabang.id } });
+      const sesi: Sesi = { uid: owner.id, username: owner.username, peran: "owner", cabangId: null };
+      const buat = (penggunaId: number, waktu: string, aksi: string) => tx.logAktivitas.create({ data: { penggunaId, waktu: new Date(waktu), aksi, entitas: "transaksi" } });
+      await buat(a.id, "2009-07-14T16:59:59.999Z", "masuk");
+      const awal = await buat(a.id, "2009-07-14T17:00:00.000Z", "masuk");
+      const tengah = await tx.logAktivitas.create({ data: { penggunaId: a.id, waktu: new Date("2009-07-15T03:00:00Z"), aksi: "transaksi_dibuat", entitas: "transaksi", detail: { nomor: "LOG-01", sidikInput: "hash-internal", total: "125000" } } });
+      const sama = await buat(b.id, "2009-07-15T03:00:00Z", "transaksi_dibuat");
+      const akhir = await buat(a.id, "2009-07-15T16:59:59.999Z", "harga_batch_diubah");
+      await buat(a.id, "2009-07-15T17:00:00Z", "masuk");
+      const filter = { dari: "2009-07-15", sampai: "2009-07-15", halaman: 1 };
+      const semua = await ambilLog(tx, sesi, filter);
+      assert.equal(semua.meta.total, 4);
+      assert.deepEqual(semua.baris.map((r) => r.id), [akhir.id, sama.id, tengah.id, awal.id]);
+      assert.deepEqual(semua.baris[3].rincian, []);
+      assert.equal(semua.baris[2].pengguna.username, a.username);
+      assert.equal(semua.baris[2].waktu, "2009-07-15T03:00:00.000Z");
+      assert.ok(!JSON.stringify(semua).includes("hash-internal"));
+      assert.ok(!JSON.stringify(semua).includes("passwordHash"));
+      const gabungan = await ambilLog(tx, sesi, { ...filter, penggunaId: a.id, aksi: "transaksi_dibuat" });
+      assert.deepEqual(gabungan.baris.map((r) => r.id), [tengah.id]);
+      assert.equal((await ambilLog(tx, sesi, { ...filter, penggunaId: a.id })).meta.total, 3);
+      const kosong = await ambilLog(tx, sesi, { ...filter, aksi: `tidak_ada_${kode}`, halaman: 99 });
+      assert.deepEqual(kosong, { baris: [], meta: { halaman: 1, per: 20, total: 0 } });
+      await tx.logAktivitas.createMany({ data: Array.from({ length: 21 }, () => ({ penggunaId: a.id, waktu: new Date("2009-07-15T03:00:00Z"), aksi: `baru_${kode}`, entitas: "contoh" })) });
+      const jumlahSebelum = await tx.logAktivitas.count();
+      const pertama = await ambilLog(tx, sesi, filter);
+      const kedua = await ambilLog(tx, sesi, { ...filter, halaman: 999 });
+      assert.deepEqual(pertama.meta, { halaman: 1, per: 20, total: 25 });
+      assert.deepEqual(kedua.meta, { halaman: 2, per: 20, total: 25 });
+      assert.equal(pertama.baris.length, 20); assert.equal(kedua.baris.length, 5);
+      assert.equal(new Set([...pertama.baris, ...kedua.baris].map((r) => r.id)).size, 25);
+      const pilihan = await pilihanLog(tx, sesi);
+      assert.ok(pilihan.pengguna.some((p) => p.id === a.id));
+      assert.ok(pilihan.aksi.includes(`baru_${kode}`));
+      assert.ok(!JSON.stringify(pilihan).includes("passwordHash"));
+      assert.equal(await tx.logAktivitas.count(), jumlahSebelum);
+      throw batal;
+    }, { timeout: 20000, isolationLevel: "RepeatableRead" }), (e) => e === batal);
+  });
+});
