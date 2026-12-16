@@ -29,11 +29,12 @@ Jika port 8021 terpakai, atur `AI_TIRUAN_PORT=18021` dan `AI_URL=http://127.0.0.
 Masuk sebagai owner di `http://localhost:3621/forecasting`. Untuk jawaban rusak, mulai ulang tiruan
 dengan `AI_TIRUAN_GALAT=rusak`. Tiruan hanya untuk uji FS. Rincian mode lain ada di [README](../../README.md#memperbarui-prediksi-lewat-layanan-ai).
 
-Contoh crontab Senin pukul 02.00 WIB bila mesin memakai Asia/Jakarta dan kunci tersedia
-di lingkungan cron. Belum ada cron yang dipasang.
+Contoh crontab Senin pukul 02.00 WIB bila mesin memakai Asia/Jakarta. Simpan header
+`X-Jadwal-Kunci: nilai-rahasia` di `/etc/bejostock/jadwal.header` milik pengguna cron dengan izin
+`600`. Ganti `nilai-rahasia` dengan nilai `JADWAL_KUNCI` aplikasi. Belum ada cron yang dipasang.
 
 ```cron
-0 2 * * 1 curl -fsS -X POST -H "X-Jadwal-Kunci: $JADWAL_KUNCI" http://localhost:3621/api/forecasting/perbarui
+0 2 * * 1 curl -fsS -X POST -H @/etc/bejostock/jadwal.header http://localhost:3621/api/forecasting/perbarui
 ```
 
 ## Hal yang perlu diselaraskan

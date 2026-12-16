@@ -219,11 +219,13 @@ kosong, tiruan memakai lima hari untuk ban dan velg atau tiga hari untuk produk 
 
 **Jadwal mingguan** memakai `POST /api/forecasting/perbarui` dengan header `X-Jadwal-Kunci`.
 Contoh crontab untuk mesin dengan zona waktu Asia/Jakarta dan aplikasi lokal di port 3621
-berikut berjalan setiap Senin pukul 02.00 WIB. Sediakan `JADWAL_KUNCI` di lingkungan tugas cron
-dan sesuaikan alamat aplikasi. Cron tidak otomatis membaca `.env` proyek.
+berikut berjalan setiap Senin pukul 02.00 WIB. Siapkan berkas `/etc/bejostock/jadwal.header`
+milik pengguna cron dengan izin `600` (`chmod 600 /etc/bejostock/jadwal.header`). Isi satu baris
+`X-Jadwal-Kunci: nilai-rahasia` dan ganti `nilai-rahasia` dengan nilai `JADWAL_KUNCI` aplikasi.
+Simpan berkas di luar repositori. Dengan `-H @berkas`, kunci tidak muncul di argumen proses curl.
 
 ```cron
-0 2 * * 1 curl -fsS -X POST -H "X-Jadwal-Kunci: $JADWAL_KUNCI" http://localhost:3621/api/forecasting/perbarui
+0 2 * * 1 curl -fsS -X POST -H @/etc/bejostock/jadwal.header http://localhost:3621/api/forecasting/perbarui
 ```
 
 Untuk mesin berzona UTC, gunakan `0 19 * * 0` (Minggu pukul 19.00 UTC). Kunci salah atau kosong
