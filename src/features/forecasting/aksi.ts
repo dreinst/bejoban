@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { ubahStatusTerbaru } from "./rekomendasi-terbaru";
 import { ringkasanPembaruan } from "./jejak";
 import { jalankanPembaruan } from "./pembaruan-server";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
@@ -18,9 +19,8 @@ export async function ubahStatusRekomendasi(id: number, status: StatusRekomendas
   try {
     const sesi = await wajibAksi(bolehKelolaForecasting, "ubah status rekomendasi restock");
     if (!Number.isInteger(id) || !STATUS_BOLEH.includes(status)) return { ok: false, pesan: "Permintaan tidak valid." };
-    const lama = await db.rekomendasiRestock.findUnique({ where: { id }, select: { status: true } });
-    if (!lama) return { ok: false, pesan: "Rekomendasi tidak ditemukan. Mungkin sudah diganti hasil model terbaru." };
-    await db.rekomendasiRestock.update({ where: { id }, data: { status, diperbarui: new Date() } });
+    const lama = await ubahStatusTerbaru(db, id, status);
+    if (!lama) return { ok: false, pesan: "Rekomendasi sudah diperbarui. Muat ulang halaman untuk melihat saran terbaru." };
     await catatAktivitas(sesi.uid, "ubah_status_rekomendasi", "rekomendasi_restock", { id, dari: lama.status, ke: status });
     return { ok: true };
   } catch (e) {

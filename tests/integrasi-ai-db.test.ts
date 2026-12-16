@@ -5,7 +5,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { modelTiruan, prediksiTiruan } from "../scripts/prediksi-tiruan";
 import { mingguWib, type Permintaan } from "../src/features/forecasting/permintaan-ai";
-import { rekomendasiTerbaru } from "../src/features/forecasting/rekomendasi-terbaru";
+import { rekomendasiTerbaru, ubahStatusTerbaru } from "../src/features/forecasting/rekomendasi-terbaru";
 import { perbaruiPrediksi } from "../src/features/forecasting/perbarui";
 import { GalatPrediksi } from "../src/features/forecasting/jawaban-ai";
 
@@ -13,6 +13,7 @@ const url = process.env.DATABASE_URL_UJI ?? "";
 
 describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }, () => {
   const versi = `uji-${randomUUID()}`;
+  const versiLain = `uji-${randomUUID()}`;
   const model = { ...modelTiruan, versi_model: versi };
   const nomor = `AI-${Date.now()}`;
   let db: PrismaClient;
@@ -48,9 +49,10 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
     if (!db) return;
     try {
       await db.$transaction(async (tx) => {
-        await tx.prediksiMingguan.deleteMany({ where: { model: { versi } } });
-        await tx.rekomendasiRestock.deleteMany({ where: { model: { versi } } });
-        await tx.modelForecast.deleteMany({ where: { versi } });
+        const modelUji = { versi: { in: [versi, versiLain] } };
+        await tx.prediksiMingguan.deleteMany({ where: { model: modelUji } });
+        await tx.rekomendasiRestock.deleteMany({ where: { model: modelUji } });
+        await tx.modelForecast.deleteMany({ where: modelUji });
         const where = { nomor: { startsWith: nomor } };
         await tx.detailTransaksi.deleteMany({ where: { transaksi: where } });
         await tx.transaksi.deleteMany({ where });
@@ -108,6 +110,28 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
     const cabang = await rekomendasiTerbaru(db, id, pesanan.cabangId);
     assert.equal(cabang.length, 1);
     assert.equal(cabang[0].id, tampil.find((r) => r.cabangId === pesanan.cabangId)?.id);
+  });
+
+  it("menolak status dari halaman lama setelah pembaruan versi sama atau pergantian model", async () => {
+    await perbaruiPrediksi(db, url, layanan);
+    const { id } = await db.modelForecast.findUniqueOrThrow({ where: { versi } });
+    const [lama] = await rekomendasiTerbaru(db, id, null);
+    await perbaruiPrediksi(db, url, layanan);
+    assert.equal(await ubahStatusTerbaru(db, lama.id, "dipesan"), null);
+    const baca = (id: number) => db.rekomendasiRestock.findUniqueOrThrow({ where: { id } });
+    assert.equal((await baca(lama.id)).status, "baru");
+    assert.equal((await baca(lama.id)).diperbarui, null);
+
+    const [aktif] = await rekomendasiTerbaru(db, id, null);
+    assert.deepEqual(await ubahStatusTerbaru(db, aktif.id, "dipesan"), { status: "baru" });
+    const pesanan = await baca(aktif.id);
+    assert.equal(pesanan.status, "dipesan");
+    await perbaruiPrediksi(db, url, async (badan) => ({
+      model: { ...model, versi_model: versiLain },
+      jawaban: { ...prediksiTiruan(badan), versi_model: versiLain },
+    }));
+    assert.equal(await ubahStatusTerbaru(db, aktif.id, "diabaikan"), null);
+    assert.deepEqual(await baca(aktif.id), pesanan);
   });
 
   const isi = async () => JSON.stringify(await Promise.all([

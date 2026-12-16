@@ -446,16 +446,15 @@ function DrawerRekomendasi({ r, hariIni, onTutup }: { r: BarisRekomendasi; hariI
               Slot milik layanan AI tim (AE). Opsional di scope MVP. Tanpa API AI eksternal, jadi sumber teks perlu dicek dulu.
             </p>
           </section>
-
-          {pesan ? (
-            <p role="alert" className="rounded-md border border-error-line bg-error-bg p-3 text-style-body-s text-error-fg">
-              {pesan}
-            </p>
-          ) : null}
         </div>
 
         {/* Drawer hanya 460 px, jadi tombol utama selebar drawer dan dua tombol lain berbagi baris kedua. */}
         <div className="grid grid-cols-2 gap-2 border-t border-border-default px-5 py-3">
+          {pesan ? (
+            <p role="alert" className="col-span-2 rounded-md border border-error-line bg-error-bg p-3 text-style-body-s text-error-fg">
+              {pesan}
+            </p>
+          ) : null}
           <Button memuat={proses} disabled={r.status === "dipesan"} onClick={() => ubah("dipesan")} className="col-span-2 whitespace-nowrap">
             {proses ? null : <Ikon nama="centang" />}
             Tandai sudah dipesan
