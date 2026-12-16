@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type {
   BarisBatasDto,
   FilterPeringatan,
+  TingkatPeringatan,
   PeringatanDto,
   RingkasanPeringatanDto,
   StokCabangLainDto,
@@ -30,11 +31,18 @@ function syaratProduk(filter: FilterPeringatan): Prisma.ProdukWhereInput {
   return syarat;
 }
 
+/** Peringatan aktif selalu stoknya di bawah atau sama dengan batas, jadi tingkat cukup dibedakan dari stok 0. */
+function syaratTingkat(tingkat: TingkatPeringatan): Prisma.IntFilter {
+  if (tingkat === "habis") return { equals: 0 };
+  return { gt: 0 };
+}
+
 function syaratDaftar(sesi: Sesi, filter: FilterPeringatan): Prisma.PeringatanStokWhereInput {
   const status = filter.status ?? "aktif";
   const syaratStok: Prisma.StokCabangWhereInput = { produk: syaratProduk(filter) };
   const cabangId = cabangYangDilihat(sesi, filter.cabangId);
   if (cabangId !== undefined) syaratStok.cabangId = cabangId;
+  if (filter.tingkat !== undefined) syaratStok.jumlah = syaratTingkat(filter.tingkat);
 
   const syarat: Prisma.PeringatanStokWhereInput = { status, stokCabang: syaratStok };
   if (status === "ditutup") syarat.ditutup = { gte: subDays(new Date(), HARI_RIWAYAT) };
@@ -90,20 +98,31 @@ function kePeringatanDto(p: BarisPeringatan, stok: Map<number, StokCabangLainDto
   };
 }
 
+/** Yang paling gawat (stok paling sedikit, habis lebih dulu) di atas supaya ditangani lebih dulu. */
+const URUTAN_AKTIF: Prisma.PeringatanStokOrderByWithRelationInput[] = [
+  { stokCabang: { jumlah: "asc" } },
+  { dibuat: "desc" },
+  { id: "desc" },
+];
+const URUTAN_RIWAYAT: Prisma.PeringatanStokOrderByWithRelationInput[] = [{ ditutup: "desc" }, { id: "desc" }];
+
 export async function daftarPeringatan(
   sesi: Sesi,
   filter: FilterPeringatan,
   halaman: Halaman,
 ): Promise<{ data: PeringatanDto[]; total: number }> {
   const where = syaratDaftar(sesi, filter);
-  const urutan: Prisma.PeringatanStokOrderByWithRelationInput[] =
-    filter.status === "ditutup" ? [{ ditutup: "desc" }, { id: "desc" }] : [{ dibuat: "desc" }, { id: "desc" }];
+  const urutan = filter.status === "ditutup" ? URUTAN_RIWAYAT : URUTAN_AKTIF;
   const [baris, total] = await Promise.all([
     db.peringatanStok.findMany({ where, select: pilihPeringatan, orderBy: urutan, skip: halaman.lewati, take: halaman.per }),
     db.peringatanStok.count({ where }),
   ]);
   const stok = await stokPerProduk([...new Set(baris.map((b) => b.stokCabang.produk.id))]);
   return { data: baris.map((b) => kePeringatanDto(b, stok)), total };
+}
+
+function hitungHabis(stok: { jumlah: number }[]): number {
+  return stok.filter((s) => s.jumlah === 0).length;
 }
 
 /** Jumlah peringatan aktif untuk lonceng dan dashboard. Admin hanya mendapat cabangnya. */
@@ -118,15 +137,15 @@ export async function ringkasanPeringatan(sesi: Sesi): Promise<RingkasanPeringat
     // Peringatan aktif paling banyak satu per produk per cabang, jadi barisnya sedikit dan cukup dihitung di sini.
     db.peringatanStok.findMany({
       where: { status: "aktif", stokCabang: cabangId === undefined ? undefined : { cabangId } },
-      select: { stokCabang: { select: { cabangId: true } } },
+      select: { stokCabang: { select: { cabangId: true, jumlah: true } } },
     }),
   ]);
-  const perCabang = cabang.map((c) => ({
-    cabangId: c.id,
-    nama: c.nama,
-    jumlah: aktif.filter((p) => p.stokCabang.cabangId === c.id).length,
-  }));
-  return { totalAktif: aktif.length, perCabang };
+  const stokAktif = aktif.map((p) => p.stokCabang);
+  const perCabang = cabang.map((c) => {
+    const milikCabang = stokAktif.filter((s) => s.cabangId === c.id);
+    return { cabangId: c.id, nama: c.nama, jumlah: milikCabang.length, habis: hitungHabis(milikCabang) };
+  });
+  return { totalAktif: stokAktif.length, totalHabis: hitungHabis(stokAktif), perCabang };
 }
 
 /**

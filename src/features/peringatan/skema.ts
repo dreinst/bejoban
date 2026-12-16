@@ -41,6 +41,7 @@ export const skemaBatasMinimum = Joi.array<InputBatas[]>()
 
 export const skemaFilterPeringatan = Joi.object<FilterPeringatan>({
   status: Joi.string().valid("aktif", "ditutup").default("aktif").label("Status"),
+  tingkat: Joi.string().valid("habis", "menipis").label("Tingkat"),
   cabangId: idPositif("Cabang"),
   kategoriId: idPositif("Kategori"),
   q: Joi.string().trim().max(PANJANG_CARI).allow("").label("Pencarian"),

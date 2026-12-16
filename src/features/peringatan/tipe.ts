@@ -4,8 +4,12 @@
 
 export type StatusPeringatan = "aktif" | "ditutup";
 
+/** Habis = stok 0, menipis = masih ada tetapi sudah sama dengan atau di bawah batas. Hanya untuk peringatan aktif. */
+export type TingkatPeringatan = "habis" | "menipis";
+
 export type FilterPeringatan = {
   status?: StatusPeringatan;
+  tingkat?: TingkatPeringatan;
   cabangId?: number;
   kategoriId?: number;
   q?: string;
@@ -28,9 +32,11 @@ export type PeringatanDto = {
   stokCabangLain: StokCabangLainDto[];
 };
 
+/** `jumlah` adalah banyak peringatan aktif, `habis` bagian darinya yang stoknya 0. */
 export type RingkasanPeringatanDto = {
   totalAktif: number;
-  perCabang: { cabangId: number; nama: string; jumlah: number }[];
+  totalHabis: number;
+  perCabang: { cabangId: number; nama: string; jumlah: number; habis: number }[];
 };
 
 export type BarisBatasDto = {

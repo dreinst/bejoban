@@ -2,12 +2,14 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { id as lokalIndonesia } from "date-fns/locale";
+import { CircleCheckIcon, PackagePlusIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatWaktuWIB } from "@/lib/waktu";
 import type { PeringatanDto } from "../tipe";
+import { AngkaStok, BarStok, IkonTingkat, labelTingkat, tingkatDari } from "./tingkat";
 
 /** "2 jam yang lalu · 6 Des 2026, 09.14" */
 function keteranganWaktu(awalan: string, iso: string): string {
@@ -15,60 +17,95 @@ function keteranganWaktu(awalan: string, iso: string): string {
   return `${awalan} ${relatif} · ${formatWaktuWIB(iso)}`;
 }
 
+/** Cabang lain yang masih punya stok ditonjolkan, karena barangnya bisa dipindah tanpa menunggu pemasok. */
 function StokCabangLain({ p }: { p: PeringatanDto }) {
   if (p.stokCabangLain.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-style-body-s text-fg-muted">
+    <ul className="flex flex-col gap-1">
       {p.stokCabangLain.map((s) => (
-        <li key={s.cabangId}>
-          Stok {s.nama}: <span className="font-bold text-fg">{s.jumlah} pcs</span>
+        <li key={s.cabangId} className="flex items-center gap-2 text-style-body-s text-fg-muted">
+          <StoreIcon aria-hidden className="size-4 shrink-0" />
+          <span>
+            {s.nama}: <span className={cn("font-bold", s.jumlah > 0 ? "text-success-fg" : "text-fg")}>{s.jumlah} pcs</span>
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-function AngkaStok({ p }: { p: PeringatanDto }) {
-  const sudahHabis = p.jumlah === 0;
+function KepalaKartu({ p, tampilkanCabang }: { p: PeringatanDto; tampilkanCabang: boolean }) {
   return (
-    <p className="text-style-body-m">
-      <span className={cn("text-style-h3", sudahHabis ? "text-error-fg" : "text-warning-fg")}>{p.jumlah}</span>
-      <span className="text-fg-muted"> pcs · batas {p.batas}</span>
-    </p>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <h2 className="text-style-body-m-strong break-words">{p.produk.nama}</h2>
+      <p className="text-style-caption text-fg-muted">
+        {p.produk.kode}
+        {tampilkanCabang ? ` · ${p.cabang.nama}` : null}
+      </p>
+    </div>
   );
 }
 
-export function KartuPeringatan({ p, disorot }: { p: PeringatanDto; disorot: boolean }) {
-  const sudahDitutup = p.status === "ditutup";
+type PropsKartu = { p: PeringatanDto; disorot: boolean; tampilkanCabang: boolean };
+
+function KartuAktif({ p, disorot, tampilkanCabang }: PropsKartu) {
+  const tingkat = tingkatDari(p.jumlah);
   return (
     <article
       className={cn(
-        "flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-4 transition-colors duration-700",
-        disorot && "border-accent bg-selected",
+        "flex h-full gap-3 rounded-lg border border-border-default bg-surface p-4 transition-colors duration-700",
+        disorot && "border-accent bg-accent-subtle",
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="text-style-body-m-strong">{p.produk.nama}</h2>
-          <span className="text-style-caption text-fg-muted">{p.produk.kode}</span>
+      <IkonTingkat tingkat={tingkat} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <KepalaKartu p={p} tampilkanCabang={tampilkanCabang} />
+          <Badge variant={tingkat === "habis" ? "destructive" : "peringatan"}>{labelTingkat(tingkat)}</Badge>
         </div>
-        <Badge variant="gelap">{p.cabang.nama}</Badge>
+        <div className="flex flex-col gap-1.5">
+          <AngkaStok jumlah={p.jumlah} batas={p.batas} />
+          <BarStok jumlah={p.jumlah} batas={p.batas} />
+        </div>
+        <StokCabangLain p={p} />
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border-default pt-3">
+          <p className="text-style-caption text-fg-muted">{keteranganWaktu("Muncul", p.dibuat)}</p>
+          <Link
+            href={`/barang-masuk/baru?produkId=${p.produk.id}`}
+            className={buttonVariants({ variant: "default", size: "sm", className: "h-11 md:h-9" })}
+          >
+            <PackagePlusIcon aria-hidden />
+            Catat barang masuk
+          </Link>
+        </div>
       </div>
-      <AngkaStok p={p} />
-      <StokCabangLain p={p} />
-      <p className="text-style-caption text-fg-muted">
-        {sudahDitutup && p.ditutup
-          ? keteranganWaktu("Ditutup", p.ditutup)
-          : keteranganWaktu("Muncul", p.dibuat)}
-      </p>
-      {sudahDitutup ? null : (
-        <Link
-          href={`/barang-masuk/baru?produkId=${p.produk.id}`}
-          className={buttonVariants({ variant: "outline", className: "h-11 self-start" })}
-        >
-          Catat barang masuk
-        </Link>
-      )}
     </article>
   );
+}
+
+function KartuDitutup({ p, tampilkanCabang }: Omit<PropsKartu, "disorot">) {
+  return (
+    <article className="flex h-full gap-3 rounded-lg border border-border-default bg-surface p-4">
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-success-bg text-success-fg">
+        <CircleCheckIcon className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <KepalaKartu p={p} tampilkanCabang={tampilkanCabang} />
+          <Badge variant="sukses">Aman</Badge>
+        </div>
+        <p className="text-style-body-s text-fg-muted">
+          Stok sekarang <span className="font-bold text-fg">{p.jumlah} pcs</span>, batas {p.batas}
+        </p>
+        <p className="text-style-caption text-fg-muted">
+          {p.ditutup ? keteranganWaktu("Tertutup", p.ditutup) : keteranganWaktu("Muncul", p.dibuat)}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+export function KartuPeringatan(props: PropsKartu) {
+  if (props.p.status === "ditutup") return <KartuDitutup p={props.p} tampilkanCabang={props.tampilkanCabang} />;
+  return <KartuAktif {...props} />;
 }
