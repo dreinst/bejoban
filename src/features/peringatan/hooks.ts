@@ -32,11 +32,13 @@ function keQueryString(filter: FilterPeringatan): string {
   return q.toString();
 }
 
-export function useDaftarPeringatan(filter: FilterPeringatan) {
+/** `aktif: false` menunda pengambilan, misalnya selama popover lonceng masih tertutup. */
+export function useDaftarPeringatan(filter: FilterPeringatan, { aktif = true }: { aktif?: boolean } = {}) {
   return useQuery({
     queryKey: kunci.daftar(filter),
     queryFn: () => panggilApi<PeringatanDto[]>(`/api/v1/peringatan?${keQueryString(filter)}`),
     placeholderData: keepPreviousData,
+    enabled: aktif,
   });
 }
 
