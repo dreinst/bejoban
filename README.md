@@ -60,6 +60,9 @@ npm run db:seed
 npm run dev
 ```
 
+Untuk [menguji prediksi](#memperbarui-prediksi-lewat-layanan-ai), jalankan tiruan di terminal lain
+dengan `npx tsx scripts/layanan-ai-tiruan.ts`. Tiruan memakai port `AI_TIRUAN_PORT` (bawaan 8021).
+
 Buka `http://localhost:3000/masuk` untuk masuk dan `http://localhost:3000/style` untuk panduan gaya.
 
 Buka lewat `localhost`, bukan `127.0.0.1`: Next.js dev memblokir sumber daya dari origin lain, sehingga halaman tampil tetapi tombol tidak berfungsi.
@@ -192,7 +195,7 @@ npm run simulasi:stok -- --sebagai owner.contoh --kode BAN-001 --cabang 2 --masu
 npm run simulasi:stok -- --sebagai admin.karanglo.contoh --kode BAN-001 --cabang 1 --jual 1   # ditolak
 ```
 
-**Forecasting.** Halaman membaca tiga tabel yang diisi model DS dan AE: `model_forecast` (versi, akurasi),
+**Forecasting.** Halaman membaca tiga tabel yang diisi back-end dari jawaban layanan AI. Tabel itu meliputi `model_forecast` (versi, akurasi),
 `prediksi_mingguan` (aktual dan prediksi per produk, cabang, dan minggu, dengan rentang 80 persen), dan
 `rekomendasi_restock` (saran pesan per cabang beserta dasar hitungnya). Kalau `model_forecast` kosong,
 halaman menampilkan keadaan "Model prediksi belum siap". Seed mengisi ketiganya dengan DATA CONTOH
@@ -202,6 +205,61 @@ slot "Penjelasan AI" untuk layanan AI tim.
 **Tes database.** `npm test` melewati tes MySQL kecuali `DATABASE_URL_UJI` diisi database uji yang
 sudah di-migrate dan di-seed (jangan database produksi). Tes itu mencoba dua penjualan bersamaan dan
 penolakan lintas cabang.
+
+### Memperbarui prediksi lewat layanan AI
+
+Ikuti [kontrak usulan v1](KONTRAK-API-AI.md). Back-end mengambil data dari MySQL, memanggil layanan,
+memeriksa jawaban dengan Joi, lalu menyimpan hasil dalam satu transaksi. Halaman dan ekspor CSV
+tetap membaca hasil terakhir di database saat layanan tidak tersedia.
+
+**Uji lokal FS** memakai tiruan dengan rata-rata bergerak empat minggu, rentang sederhana dan
+metrik contoh. Layanan asli beserta image Docker masih menunggu AE (Bintang). Dataset bersih,
+fitur dan evaluasi WAPE terhadap baseline masih menunggu DS (Hanidura dan Wildan).
+
+1. Setelah setup, gunakan MySQL lokal khusus uji yang sudah diisi seed. Isi `AI_URL=http://127.0.0.1:8021`
+   di `.env`. Buat dua nilai acak berbeda untuk `AI_API_KEY` dan `JADWAL_KUNCI` dengan cara yang sama
+   seperti `SESSION_SECRET`. Tiruan membaca `.env` dan memeriksa header `X-Api-Key`.
+2. Di terminal pertama jalankan `npx tsx scripts/layanan-ai-tiruan.ts`. Di terminal kedua jalankan
+   `npm run dev -- --port 3621`. Masuk sebagai `owner.contoh` di `http://localhost:3621/forecasting`,
+   lalu tekan **Perbarui prediksi**. Versi berubah dari `contoh-seed` ke `tiruan-fs-v1`.
+3. Hentikan tiruan untuk mencoba galat koneksi. Untuk menguji jawaban tidak lengkap, jalankan
+   `AI_TIRUAN_GALAT=rusak npx tsx scripts/layanan-ai-tiruan.ts`. Nilai lain yang tersedia adalah
+   `401`, `422`, dan `500`. Jalankan lagi tanpa variabel itu untuk kembali normal.
+4. Jalankan `DATABASE_URL_UJI="mysql://asah:asah_lokal@127.0.0.1:3326/asah" npm test` bila MySQL
+   uji ada di port 3326. Sesuaikan URL dengan database uji lokal. Skrip tes tidak membaca `.env`.
+
+Jika port 8021 dipakai sistem, isi `AI_TIRUAN_PORT=18021` dan `AI_URL=http://127.0.0.1:18021`
+di `.env`, lalu jalankan ulang tiruan dan aplikasi. Tiruan bisa berjalan langsung tanpa container.
+Untuk menguji jawaban dengan kolom tambahan, jalankan `AI_TIRUAN_TAMBAHAN=1 npx tsx scripts/layanan-ai-tiruan.ts`.
+Untuk layanan AE di jaringan internal gunakan `AI_URL=http://asah-ai:8000`.
+
+Riwayat mencakup 52 minggu penuh sebelum Senin berjalan WIB. Penjualan contoh seed hanya mengubah
+stok. Tanpa nota selesai pada rentang itu, angka aktual dan prediksi tiruan bernilai nol.
+Lama pengiriman memakai rata-rata hari dari pesan sampai terima per produk dan cabang. Bila datanya
+kosong, tiruan memakai lima hari untuk ban dan velg atau tiga hari untuk produk lain.
+
+**Jadwal mingguan** memakai `POST /api/forecasting/perbarui` dengan header `X-Jadwal-Kunci`.
+Contoh crontab untuk mesin dengan zona waktu Asia/Jakarta dan aplikasi lokal di port 3621
+berikut berjalan setiap Senin pukul 02.00 WIB. Siapkan berkas `/etc/bejostock/jadwal.header`
+milik pengguna cron dengan izin `600` (`chmod 600 /etc/bejostock/jadwal.header`). Isi satu baris
+`X-Jadwal-Kunci: nilai-rahasia` dan ganti `nilai-rahasia` dengan nilai `JADWAL_KUNCI` aplikasi.
+Simpan berkas di luar repositori. Dengan `-H @berkas`, kunci tidak muncul di argumen proses curl.
+
+```cron
+0 2 * * 1 curl -fsS -X POST -H @/etc/bejostock/jadwal.header http://localhost:3621/api/forecasting/perbarui
+```
+
+Untuk mesin berzona UTC, gunakan `0 19 * * 0` (Minggu pukul 19.00 UTC). Kunci salah atau kosong
+menghasilkan 401. Jika owner atau jadwal lain sedang memperbarui, permintaan kedua mendapat 409.
+
+Pembaruan lewat tombol tercatat di `log_aktivitas` dengan ID owner. Untuk tiap pemicu jadwal
+yang lolos pemeriksaan kunci, aplikasi mencetak satu baris JSON ke stdout berisi `pemicu`,
+`status`, `versi`, `jumlahKodeDilewati` dan `durasiMs`. Jadwal tidak membuat akun pengguna.
+Pencatatan jadwal di database ditunda sampai skema membolehkan `log_aktivitas.pengguna_id` kosong.
+
+Pembaruan versi yang sama mengganti prediksi mingguan dan menambah rekomendasi berstatus `baru`.
+Rekomendasi sebelumnya beserta status pilihan owner tetap tersimpan. Halaman dan ekspor CSV
+hanya menampilkan rekomendasi dengan waktu `dibuat` terbaru untuk model yang dipilih.
 
 ## Skema database
 
