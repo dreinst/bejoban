@@ -91,6 +91,8 @@ it("kode asing dilewati dan dicatat, pasangan hilang tanpa peringatan ditolak", 
   assert.equal(hasil.peringatan.length, 2);
   const dua = { ...badan, stok: [...badan.stok, { ...badan.stok[0], produk_kode: "BARU" }] };
   assert.throws(() => bacaPrediksi(data, versi, dua), GalatPrediksi);
+  data.peringatan.push("Riwayat BAN-001 di BTU kurang dari 8 minggu.");
+  assert.throws(() => bacaPrediksi(data, versi, dua), GalatPrediksi);
   data.peringatan.push("Produk BARU tidak dikenal.");
   assert.equal(bacaPrediksi(data, versi, dua).rekomendasi.length, 1);
 });

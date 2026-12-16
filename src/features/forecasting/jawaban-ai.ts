@@ -104,13 +104,19 @@ export function bacaPrediksi(data: unknown, versi: string, badan: Permintaan): J
     if (saran.has(kunci(r))) tidakValid();
     saran.add(kunci(r));
   }
+  // Kode yang muncul di hasil pasangan lain sudah dikenal. Peringatan riwayat
+  // pendek untuk satu produk tidak boleh menutupi produk hilang di cabang yang sama.
+  const produkDikenal = new Set(rekomendasi.map((r) => r.produk_kode));
+  const cabangDikenal = new Set(rekomendasi.map((r) => r.cabang_kode));
+  const disebut = new Set(hasil.peringatan.flatMap((teks) => teks.split(/[^\p{L}\p{N}_-]+/u)));
   for (const p of badan.stok) {
     const n = diminta.get(kunci(p))!.size;
     const ada = saran.has(kunci(p));
     if (n === HORIZON && ada) continue;
-    // Layanan boleh melewati satu pasangan utuh bila kode disebut di peringatan.
-    if (!n && !ada && hasil.peringatan.some((teks) =>
-      teks.split(/[^\p{L}\p{N}_-]+/u).some((kode) => kode === p.produk_kode || kode === p.cabang_kode))) continue;
+    if (!n && !ada && (
+      (!produkDikenal.has(p.produk_kode) && disebut.has(p.produk_kode)) ||
+      (!cabangDikenal.has(p.cabang_kode) && disebut.has(p.cabang_kode))
+    )) continue;
     tidakValid();
   }
   if (!saran.size) tidakValid();
