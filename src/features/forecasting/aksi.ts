@@ -1,5 +1,7 @@
 "use server";
 
+import { refresh } from "next/cache";
+import { jalankanPembaruan } from "./pembaruan-server";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
 import { catatAktivitas } from "@/features/auth/log";
 import { bolehKelolaForecasting } from "@/features/auth/peran";
@@ -24,4 +26,16 @@ export async function ubahStatusRekomendasi(id: number, status: StatusRekomendas
     if (e instanceof GalatAkses) return { ok: false, pesan: e.message };
     throw e;
   }
+}
+
+export async function perbaruiDariOwner() {
+  try {
+    await wajibAksi(bolehKelolaForecasting, "memperbarui prediksi");
+  } catch (e) {
+    if (e instanceof GalatAkses) return { ok: false as const, pesan: e.message };
+    throw e;
+  }
+  const hasil = await jalankanPembaruan();
+  if (hasil.ok) refresh();
+  return hasil;
 }

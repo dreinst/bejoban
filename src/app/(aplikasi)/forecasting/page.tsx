@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Ikon } from "@/components/ikon";
 import { Dijaga } from "@/features/auth/dijaga";
-import { JudulForecasting, LayarForecasting } from "@/features/forecasting/layar-forecasting";
+import { JudulForecasting, LayarForecasting, TombolPerbarui } from "@/features/forecasting/layar-forecasting";
 import { ambilForecasting, PILIHAN_RENTANG, type Rentang, type SaringanForecast } from "@/features/forecasting/query";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -29,7 +29,7 @@ async function Isi({ searchParams }: Props) {
 function BelumSiap() {
   return (
     <main className="flex flex-col gap-6 p-4 md:p-8">
-      <JudulForecasting />
+      <JudulForecasting aksi={<TombolPerbarui />} />
       <section className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong/30 bg-surface px-4 py-10 text-center">
         <h2 className="text-style-h4">Model prediksi belum siap</h2>
         <p className="max-w-2xl text-style-body-s text-fg-muted">
