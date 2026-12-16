@@ -1,6 +1,7 @@
 import "server-only";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { rekomendasiTerbaru } from "./rekomendasi-terbaru";
 import {
   gabungDeret,
   isoTanggal,
@@ -55,6 +56,7 @@ export type DataForecast =
       model: {
         versi: string;
         dilatihPada: string;
+        diperbarui: string;
         wape: number | null;
         mape: number | null;
         lebihBaik: number | null;
@@ -79,22 +81,21 @@ const angkaAtauNull = (v: unknown) => (v === null || v === undefined ? null : Nu
 
 export async function ambilForecasting(s: SaringanForecast): Promise<DataForecast> {
   const cabang = await db.cabang.findMany({ orderBy: { id: "asc" }, select: { id: true, nama: true } });
-  const model = await db.modelForecast.findFirst({ orderBy: [{ dilatihPada: "desc" }, { id: "desc" }] });
+  // Model bisa dilatih jauh sebelum digunakan, termasuk sebelum tanggal seed.
+  const terakhir = await db.rekomendasiRestock.findFirst({
+    where: { modelId: { not: null } }, orderBy: { id: "desc" }, select: { dibuat: true, model: true },
+  });
+  const model = terakhir?.model ?? await db.modelForecast.findFirst({ orderBy: { id: "desc" } });
   if (!model) return { siap: false, cabang };
 
+  const diperbarui = terakhir?.dibuat ?? model.dibuat;
   const hariIni = isoWib(new Date());
   const seninIni = seninDari(hariIni);
   const awalGrafik = tambahHari(seninIni, -7 * s.rentang);
   const akhirGrafik = tambahHari(seninIni, 7 * (s.rentang - 1));
 
   const [rekRaw, mingguDepan, produkAda] = await Promise.all([
-    db.rekomendasiRestock.findMany({
-      where: { modelId: model.id, ...(s.cabangId ? { cabangId: s.cabangId } : {}) },
-      include: {
-        produk: { select: { nama: true, ukuran: true, kategori: { select: { nama: true } } } },
-        cabang: { select: { nama: true } },
-      },
-    }),
+    rekomendasiTerbaru(db, model.id, s.cabangId),
     // Prediksi 4 minggu mulai minggu ini, untuk kolom rincian dan perkiraan habis.
     db.prediksiMingguan.findMany({
       where: {
@@ -198,12 +199,13 @@ export async function ambilForecasting(s: SaringanForecast): Promise<DataForecas
     model: {
       versi: model.versi,
       dilatihPada,
+      diperbarui: diperbarui.toISOString(),
       wape: angkaAtauNull(model.wape),
       mape: angkaAtauNull(model.mape),
       lebihBaik: persenLebihBaik(angkaAtauNull(model.wape), angkaAtauNull(model.wapeBaseline)),
       contoh: model.contoh,
       catatan: model.catatan,
-      basi: Date.now() - model.dilatihPada.getTime() > BATAS_BASI_HARI * 24 * 60 * 60 * 1000,
+      basi: Date.now() - diperbarui.getTime() > BATAS_BASI_HARI * 24 * 60 * 60 * 1000,
     },
     cabang,
     produkPilihan,

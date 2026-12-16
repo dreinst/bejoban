@@ -7,7 +7,8 @@ import { Badge, Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { angka, tanggal, tanggalPendek } from "@/lib/format";
 import type { StatusRekomendasi } from "@/generated/prisma/browser";
-import { ubahStatusRekomendasi } from "./aksi";
+import { toast } from "@/components/ui/toast";
+import { perbaruiDariOwner, ubahStatusRekomendasi } from "./aksi";
 import { GrafikProyeksi, LegendaGrafik } from "./grafik";
 import { LABEL_PRIORITAS, prediksiSelamaLeadTime, saranPesan, selisihHari, type Prioritas } from "./hitung";
 import type { BarisRekomendasi, DataForecast, Rentang, SaringanForecast } from "./query";
@@ -45,6 +46,32 @@ function LencanaPrioritas({ p }: { p: Prioritas }) {
   return <Badge nada={nada}>{LABEL_PRIORITAS[p]}</Badge>;
 }
 
+export function TombolPerbarui() {
+  const [memuat, mulai] = useTransition();
+
+  function perbarui() {
+    mulai(async () => {
+      try {
+        const hasil = await perbaruiDariOwner();
+        if (!hasil.ok) {
+          toast.add({ type: "error", title: "Prediksi gagal diperbarui", description: hasil.pesan });
+          return;
+        }
+        const catatan = hasil.jumlahKodeDilewati ? ` ${hasil.jumlahKodeDilewati} kode dilewati.` : "";
+        toast.add({ type: "success", title: "Prediksi diperbarui", description: `Versi ${hasil.versi}.${catatan}` });
+      } catch {
+        toast.add({ type: "error", title: "Koneksi terputus", description: "Muat ulang halaman untuk melihat hasil terakhir." });
+      }
+    });
+  }
+
+  return (
+    <Button type="button" memuat={memuat} onClick={perbarui}>
+      {memuat ? "Memperbarui..." : "Perbarui prediksi"}
+    </Button>
+  );
+}
+
 export function JudulForecasting({ contoh, aksi }: { contoh?: boolean; aksi?: React.ReactNode }) {
   return (
     <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -79,13 +106,16 @@ export function LayarForecasting({ data, saringan }: { data: DataSiap; saringan:
       <JudulForecasting
         contoh={model.contoh}
         aksi={
-          <a
-            href={`/api/forecasting/csv${saringan.cabangId ? `?cabang=${saringan.cabangId}` : ""}`}
-            className="inline-flex h-10 w-fit items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 text-style-label-tombol hover:bg-secondary-hover"
-          >
-            <Ikon nama="unduh" />
-            Ekspor CSV
-          </a>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-col md:items-end xl:flex-row">
+            <TombolPerbarui />
+            <a
+              href={`/api/forecasting/csv${saringan.cabangId ? `?cabang=${saringan.cabangId}` : ""}`}
+              className="inline-flex h-10 w-fit items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 text-style-label-tombol hover:bg-secondary-hover"
+            >
+              <Ikon nama="unduh" />
+              Ekspor CSV
+            </a>
+          </div>
         }
       />
 
@@ -101,7 +131,7 @@ export function LayarForecasting({ data, saringan }: { data: DataSiap; saringan:
           <div className="flex-1">
             <p className="text-style-body-m-strong">Hasil prediksi belum diperbarui</p>
             <p className="text-style-body-s">
-              Job prediksi belum mengirim hasil baru sejak {tanggal(model.dilatihPada)}. Grafik dan rekomendasi di bawah
+              Prediksi terakhir diperbarui pada {tanggal(model.diperbarui)}. Grafik dan rekomendasi di bawah
               adalah hasil terakhir. Dashboard, kasir, dan stok tetap berjalan normal.
             </p>
           </div>
@@ -183,8 +213,9 @@ export function LayarForecasting({ data, saringan }: { data: DataSiap; saringan:
           <div className="flex flex-col gap-1 rounded-lg border border-border-default bg-surface p-5 shadow-kartu">
             <p className="text-style-angka-kpi">{model.wape !== null ? `${angka(model.wape, 1)}%` : "-"}</p>
             <p className="text-style-body-m-strong">Akurasi model (WAPE)</p>
-            <p className="text-style-body-s text-fg-muted">
+            <p className="text-style-body-s text-fg-muted wrap-anywhere">
               {[
+                `Versi ${model.versi}`,
                 model.mape !== null ? `MAPE ${angka(model.mape, 1)}%` : null,
                 `model dilatih ${tanggal(model.dilatihPada)}`,
                 model.lebihBaik !== null
@@ -415,16 +446,15 @@ function DrawerRekomendasi({ r, hariIni, onTutup }: { r: BarisRekomendasi; hariI
               Slot milik layanan AI tim (AE). Opsional di scope MVP. Tanpa API AI eksternal, jadi sumber teks perlu dicek dulu.
             </p>
           </section>
-
-          {pesan ? (
-            <p role="alert" className="rounded-md border border-error-line bg-error-bg p-3 text-style-body-s text-error-fg">
-              {pesan}
-            </p>
-          ) : null}
         </div>
 
         {/* Drawer hanya 460 px, jadi tombol utama selebar drawer dan dua tombol lain berbagi baris kedua. */}
         <div className="grid grid-cols-2 gap-2 border-t border-border-default px-5 py-3">
+          {pesan ? (
+            <p role="alert" className="col-span-2 rounded-md border border-error-line bg-error-bg p-3 text-style-body-s text-error-fg">
+              {pesan}
+            </p>
+          ) : null}
           <Button memuat={proses} disabled={r.status === "dipesan"} onClick={() => ubah("dipesan")} className="col-span-2 whitespace-nowrap">
             {proses ? null : <Ikon nama="centang" />}
             Tandai sudah dipesan
