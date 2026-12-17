@@ -168,6 +168,11 @@ dan mencatat `aksi_ditolak` di log kalau tidak boleh, lalu mengembalikan sesi ka
 const sesi = await wajibAksi((s) => bolehUbahStokCabang(s, cabangId), "Mengubah stok cabang lain");
 ```
 
+**Nama pengguna.** Tabel `pengguna` punya kolom `nama` (boleh kosong untuk akun lama). Untuk menampilkan
+orang di UI, pilih `nama` dan `username` lalu pakai `namaTampil(pengguna)` dari `src/features/auth/peran.ts`,
+yang jatuh ke username kalau nama kosong. Data audit dan detail log tetap menyimpan id dan username.
+Akun dikelola owner di `/pengguna`; semua peran mengganti sandinya sendiri di `/akun`.
+
 **Mengubah stok.** Semua perubahan stok (kasir, barang masuk, opname, transfer) lewat
 `src/features/stok/mutasi.ts` di dalam `jalankanMutasi` (`src/features/stok/jalankan.ts`):
 
@@ -277,6 +282,8 @@ detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
   `prediksi_mingguan`, serta kolom dasar hitung di `rekomendasi_restock` (`model_id`, `rata_mingguan`,
   `lead_time_hari`, `safety_stock`, `dibuat`, `diperbarui`). Semua kolom baru boleh kosong, jadi data
   lama tidak rusak. Struktur ini masih bisa berubah setelah DS dan AE memutuskan.
+- Migration `20261217125640_pengguna_nama` menambah kolom `pengguna.nama` VARCHAR(60) yang boleh kosong.
+  Seed mengisi nama fiktif untuk tiga akun uji tanpa menimpa nama yang sudah ada.
 - Seed hanya berisi data contoh buatan (dua cabang, produk fiktif, tiga akun uji, penjualan dan
   prediksi contoh).
 
@@ -298,7 +305,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
 5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` diusulkan lewat API, rinciannya di [KONTRAK-API-AI.md](KONTRAK-API-AI.md) (menunggu persetujuan AE dan DS).
 8. Dashboard owner (`/dashboard`, UC-09) belum punya pemilik. Desainnya ada di section Fitur Susanta, sedangkan forecasting dipisah ke `/forecasting`.
-9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
+9. Pengelolaan pengguna sudah ada di `/pengguna` (owner) dan `/akun` (ganti sandi sendiri). Sandi minimal 8 karakter untuk akun baru dan sandi baru; form masuk tidak membatasi panjang supaya akun lama tetap bisa masuk.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
 7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Nota susulan hanya untuk penjualan yang belum tercatat; stok dikurangi saat input dari sisa batch yang sudah masuk pada waktu penjualan asli. Harga batch/jasa saat input perlu dicocokkan dengan nota asli. Persetujuan transfer stok masih perlu disepakati.
