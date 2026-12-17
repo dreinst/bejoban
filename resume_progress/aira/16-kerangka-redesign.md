@@ -68,4 +68,7 @@ Komponen baru di folder `src/features/auth/hiasan-masuk/` (hanya SVG dan CSS, wa
 ## 5. Selanjutnya
 
 1. Tunggu review Andrew untuk PR #22; revisi di branch yang sama.
-2. Kalau arah "racing × bengkel" disetujui, gaya yang sama bisa dibawa ke bilah atas HP atau halaman kosong.
+2. Urutan merge (keputusan Aira): PR #21 Andrew (kelola pengguna) dulu, baru PR #22. Setelah #21 masuk, gabungkan
+   `main` ke branch ini; konflik di `pengaturan/page.tsx` diselesaikan dengan menjadikan kartu Pengguna tautan ke
+   `/pengguna` (badge "Segera hadir" dihapus). `sidebar.tsx` diperkirakan tergabung otomatis (bagian berbeda).
+3. Kalau arah "racing × bengkel" disetujui, gaya yang sama bisa dibawa ke bilah atas HP atau halaman kosong.
