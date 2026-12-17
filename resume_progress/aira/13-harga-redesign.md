@@ -6,7 +6,7 @@ yang ditinjau setelah #14, #16, dan #17 di-merge.
 Tanggal: 17 Desember 2026
 Acuan: `6-harga-tinjauan.md`, `12-peringatan-batas-redesign.md`
 
-**Status:** selesai di lokal, belum di-commit.
+**Status:** Draft PR #18 (https://github.com/kimhan25/capstone-asah/pull/18), menunggu #14, #16, #17 di-merge.
 
 ---
 

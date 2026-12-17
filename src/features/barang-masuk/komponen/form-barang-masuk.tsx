@@ -4,11 +4,13 @@ import { joiResolver } from "@hookform/resolvers/joi";
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   FormProvider,
   useFieldArray,
   useForm,
+  useFormContext,
+  useWatch,
   type FieldPath,
   type ResolverOptions,
   type ResolverResult,
@@ -19,13 +21,15 @@ import { toast } from "@/components/ui/toast";
 import { terapkanGalatServer } from "@/features/produk/komponen/galat-form";
 import { KepalaHalaman } from "@/features/produk/komponen/keadaan";
 import { opsiJoi, validasi } from "@/lib/api";
-import { useSimpanBarangMasuk } from "../hooks";
+import { angka } from "@/lib/format";
+import { formatRupiah } from "@/lib/rupiah";
+import { useBanyakProdukBaris, useSimpanBarangMasuk, type ProdukBaris } from "../hooks";
 import type { PeranHarga } from "../server/hitung";
 import { skemaBarangMasuk } from "../skema";
 import type { InputBarangMasuk } from "../tipe";
 import { BarisBarangMasuk } from "./baris-barang-masuk";
 import { KepalaDokumen, type PilihanCabang } from "./kepala-dokumen";
-import { BARIS_KOSONG, type BarisForm, type NilaiForm } from "./info-baris";
+import { BARIS_KOSONG, infoBaris, type BarisForm, type NilaiForm } from "./info-baris";
 import { RingkasanBarangMasuk } from "./ringkasan-barang-masuk";
 
 const BARIS_TERBANYAK = 50;
@@ -63,7 +67,11 @@ async function resolverBarangMasuk(
   opsi: ResolverOptions<NilaiForm>,
 ): Promise<ResolverResult<NilaiForm, InputBarangMasuk>> {
   const hasil = await resolverJoi(nilai, konteks, opsi);
-  if (Object.keys(hasil.errors).length > 0) return { values: {}, errors: hasil.errors };
+  const galat = { ...hasil.errors };
+  // Skema membolehkan cabang kosong (admin memakai cabang sesi), tetapi form selalu mengisinya untuk admin:
+  // kosong di sini berarti owner belum memilih, jadi beri tahu sebelum ringkasan, bukan setelah ditolak server.
+  if (nilai.cabangId === undefined) galat.cabangId = { type: "required", message: "Cabang wajib dipilih" };
+  if (Object.keys(galat).length > 0) return { values: {}, errors: galat };
   return { values: validasi(skemaBarangMasuk, nilai), errors: {} };
 }
 
@@ -96,8 +104,11 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
     setRingkasan(nilai);
   });
 
+  // isPending baru berubah setelah render ulang; klik kedua yang sangat cepat masih lolos tanpa penanda ini.
+  const sedangMenyimpan = useRef(false);
   const simpanSekarang = async () => {
-    if (!ringkasan) return;
+    if (!ringkasan || sedangMenyimpan.current) return;
+    sedangMenyimpan.current = true;
     try {
       const hasil = await simpan.mutateAsync(ringkasan);
       toast.add({ title: "Barang masuk tersimpan", description: hasil.nomor, type: "success" });
@@ -106,6 +117,7 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
       setRingkasan(null);
       const kolom = kolomGalat(fields.length);
       setGalatUmum(terapkanGalatServer(galat, kolom, (k, pesan) => form.setError(k, { message: pesan })));
+      sedangMenyimpan.current = false;
     }
   };
 
@@ -155,14 +167,7 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
           >
             <PlusIcon /> Tambah barang
           </Button>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Link href="/barang-masuk" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-              Batal
-            </Link>
-            <Button type="submit" className="h-11">
-              Periksa ringkasan
-            </Button>
-          </div>
+          <BilahTotal peran={peran} />
         </form>
       </FormProvider>
     </Kerangka>
@@ -171,12 +176,59 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
 
 function Kerangka({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
       <KepalaHalaman
         judul="Catat barang masuk"
         keterangan="Stok bertambah saat disimpan. Harga jual baru dari admin menunggu persetujuan owner."
       />
       {children}
     </main>
+  );
+}
+
+type Total = { barang: number; pcs: number; beli: number };
+
+function hitungTotal(baris: BarisForm[], produk: Map<number, ProdukBaris>, peran: PeranHarga): Total {
+  const total: Total = { barang: 0, pcs: 0, beli: 0 };
+  for (const b of baris) {
+    if (b.produkId === undefined) continue;
+    const info = infoBaris(b, produk.get(b.produkId), peran);
+    total.barang += 1;
+    total.pcs += info.jumlahPcs ?? 0;
+    total.beli += info.subtotalBeli ?? 0;
+  }
+  return total;
+}
+
+function idProdukTerisi(baris: BarisForm[]): number[] {
+  return baris.flatMap((b) => (b.produkId === undefined ? [] : [b.produkId]));
+}
+
+/** Total yang selalu terlihat saat menggulir baris yang panjang, bersama tombol lanjut. */
+function BilahTotal({ peran }: { peran: PeranHarga }) {
+  const { control } = useFormContext<NilaiForm>();
+  const baris = useWatch({ control, name: "baris" });
+  const produk = useBanyakProdukBaris(idProdukTerisi(baris));
+  const total = hitungTotal(baris, produk, peran);
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+      <div className="flex items-end justify-between gap-4 sm:justify-start sm:gap-8" aria-live="polite">
+        <span className="flex flex-col">
+          <span className="text-style-caption text-fg-muted">
+            {angka(total.barang)} barang · {angka(total.pcs)} pcs
+          </span>
+          <span className="text-style-body-m-strong">Total beli</span>
+        </span>
+        <span className="text-style-h3 tabular-nums">{formatRupiah(total.beli)}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        <Link href="/barang-masuk" className={buttonVariants({ variant: "outline", className: "h-11" })}>
+          Batal
+        </Link>
+        <Button type="submit" className="h-11">
+          Periksa ringkasan
+        </Button>
+      </div>
+    </div>
   );
 }

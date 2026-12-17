@@ -25,6 +25,20 @@ describe("hitungBaris", () => {
     assert.equal(hitungBaris({ jumlah: 1, isi: 12, hargaBeliSatuan: 100_000 }).hargaBeliPcs, 8_333);
   });
 
+  it("isi 7 @ Rp100.000 (tidak habis dibagi) → dibulatkan ke terdekat 14.286", () => {
+    assert.equal(hitungBaris({ jumlah: 1, isi: 7, hargaBeliSatuan: 100_000 }).hargaBeliPcs, 14_286);
+  });
+
+  it("jumlah 0, -1, dan 1.5 → RangeError", () => {
+    for (const jumlah of [0, -1, 1.5]) {
+      assert.throws(() => hitungBaris({ jumlah, isi: 1, hargaBeliSatuan: 1_000 }), RangeError);
+    }
+  });
+
+  it("isi 0 → RangeError, bukan harga Infinity", () => {
+    assert.throws(() => hitungBaris({ jumlah: 1, isi: 0, hargaBeliSatuan: 1_000 }), RangeError);
+  });
+
   it("tepat setengah dibulatkan ke atas: 15 / 2 → 8", () => {
     assert.equal(hitungBaris({ jumlah: 1, isi: 2, hargaBeliSatuan: 15 }).hargaBeliPcs, 8);
   });
@@ -149,6 +163,23 @@ describe("skemaBarangMasuk", () => {
   it("produk sama dua kali → galat ganda", () => {
     const { error } = skemaBarangMasuk.validate({ ...dokumen(), baris: [barisSah, barisSah] }, opsiJoi);
     assert.equal(error?.details[0]?.message, "Produk yang sama hanya boleh muncul sekali dalam satu dokumen");
+  });
+
+  it("pemasok kosong atau 101 karakter → galat pemasok", () => {
+    assert.deepEqual(galat(dokumen({ pemasok: "" })), ["pemasok"]);
+    assert.deepEqual(galat(dokumen({ pemasok: "a".repeat(101) })), ["pemasok"]);
+    assert.equal(galat(dokumen({ pemasok: "a".repeat(100) })), undefined);
+  });
+
+  it("jenis pemasok selain distributor dan rekanan → galat jenisPemasok", () => {
+    assert.deepEqual(galat(dokumen({ jenisPemasok: "pabrik" })), ["jenisPemasok"]);
+    assert.equal(galat(dokumen({ jenisPemasok: "rekanan" })), undefined);
+  });
+
+  it("51 baris → galat di baris; 50 baris lolos", () => {
+    const banyak = (n: number) => Array.from({ length: n }, (_, i) => ({ ...barisSah, produkId: i + 1 }));
+    assert.deepEqual(galat({ ...dokumen(), baris: banyak(51) }), ["baris"]);
+    assert.equal(galat({ ...dokumen(), baris: banyak(50) }), undefined);
   });
 
   it("tanpa baris → galat", () => {

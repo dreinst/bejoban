@@ -1,15 +1,38 @@
+"use client";
+
+import { ChevronRightIcon, HandshakeIcon, StoreIcon, TruckIcon, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { angka } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { formatWaktuWIB } from "@/lib/waktu";
-import type { BarangMasukRingkasDto } from "../tipe";
+import type { BarangMasukRingkasDto, JenisPemasok } from "../tipe";
 
-function JenisPemasok({ jenis }: { jenis: BarangMasukRingkasDto["jenisPemasok"] }) {
-  return <Badge variant="outline">{jenis === "distributor" ? "Distributor" : "Rekanan"}</Badge>;
+const GAYA_PEMASOK: Record<JenisPemasok, { label: string; Ikon: LucideIcon; kelas: string }> = {
+  distributor: { label: "Distributor", Ikon: TruckIcon, kelas: "border-accent-line bg-accent-subtle text-accent-fg" },
+  rekanan: { label: "Rekanan", Ikon: HandshakeIcon, kelas: "border-border-default bg-surface-subtle text-fg-muted" },
+};
+
+/** Jenis pemasok sebagai badge lembut: informasi pendukung, jadi tidak boleh lebih mencolok dari nomor dokumen. */
+export function BadgePemasok({ jenis }: { jenis: JenisPemasok }): React.JSX.Element {
+  const gaya = GAYA_PEMASOK[jenis];
+  return (
+    <Badge variant="outline" className={cn("gap-1", gaya.kelas)}>
+      <gaya.Ikon aria-hidden className="size-3.5" />
+      {gaya.label}
+    </Badge>
+  );
 }
 
-/** Tabel untuk layar lebar. */
-export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }) {
+function alamat(d: BarangMasukRingkasDto): string {
+  return `/barang-masuk/${d.id}`;
+}
+
+/** Tabel untuk layar lebar. Seluruh baris bisa diklik; tautan di nomor tetap ada untuk keyboard. */
+export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }): React.JSX.Element {
+  const router = useRouter();
   return (
     <div className="hidden md:block">
       <Table>
@@ -19,28 +42,28 @@ export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }) {
             <TableHead>Diterima</TableHead>
             <TableHead>Cabang</TableHead>
             <TableHead>Pemasok</TableHead>
-            <TableHead angka>Baris</TableHead>
+            <TableHead angka>Produk</TableHead>
             <TableHead angka>Total pcs</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.map((d) => (
-            <TableRow key={d.id}>
+            <TableRow key={d.id} className="cursor-pointer hover:bg-hover" onClick={() => router.push(alamat(d))}>
               <TableCell>
-                <Link href={`/barang-masuk/${d.id}`} className="text-style-body-m-strong hover:underline">
+                <Link href={alamat(d)} className="text-style-body-m-strong hover:underline">
                   {d.nomor}
                 </Link>
                 <span className="block text-style-caption text-fg-muted">oleh {d.pencatat}</span>
               </TableCell>
-              <TableCell>{formatWaktuWIB(d.tanggalTerima)}</TableCell>
+              <TableCell className="whitespace-nowrap">{formatWaktuWIB(d.tanggalTerima)}</TableCell>
               <TableCell>{d.cabang?.nama ?? "–"}</TableCell>
               <TableCell>
                 <span className="flex flex-wrap items-center gap-2">
-                  {d.pemasok} <JenisPemasok jenis={d.jenisPemasok} />
+                  {d.pemasok} <BadgePemasok jenis={d.jenisPemasok} />
                 </span>
               </TableCell>
-              <TableCell angka>{d.jumlahBaris}</TableCell>
-              <TableCell angka>{d.totalPcs}</TableCell>
+              <TableCell angka>{angka(d.jumlahBaris)}</TableCell>
+              <TableCell angka>{angka(d.totalPcs)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -49,27 +72,42 @@ export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }) {
   );
 }
 
+function KartuSatu({ d }: { d: BarangMasukRingkasDto }) {
+  return (
+    <Link
+      href={alamat(d)}
+      className="flex min-h-11 flex-col gap-2 rounded-lg border border-border-default bg-surface p-4 hover:bg-hover"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-style-body-m-strong">{d.nomor}</span>
+        <span className="flex shrink-0 items-center gap-1 text-style-body-s text-fg-muted">
+          <StoreIcon aria-hidden className="size-4" />
+          {d.cabang?.nama ?? "–"}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-2 text-style-body-m">
+        {d.pemasok} <BadgePemasok jenis={d.jenisPemasok} />
+      </span>
+      <span className="flex items-center justify-between gap-2 border-t border-border-default pt-2 text-style-body-s text-fg-muted">
+        <span className="flex flex-col">
+          <span>{formatWaktuWIB(d.tanggalTerima)}</span>
+          <span className="text-fg">
+            {angka(d.jumlahBaris)} produk · {angka(d.totalPcs)} pcs
+          </span>
+        </span>
+        <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
+      </span>
+    </Link>
+  );
+}
+
 /** Kartu untuk ponsel. */
-export function KartuBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }) {
+export function KartuBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }): React.JSX.Element {
   return (
     <ul className="flex flex-col gap-3 md:hidden">
       {data.map((d) => (
         <li key={d.id}>
-          <Link
-            href={`/barang-masuk/${d.id}`}
-            className="flex min-h-11 flex-col gap-2 rounded-lg border border-border-default bg-surface p-4 hover:bg-hover"
-          >
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-style-body-m-strong">{d.nomor}</span>
-              <span className="text-style-caption text-fg-muted">{d.cabang?.nama ?? "–"}</span>
-            </span>
-            <span className="flex flex-wrap items-center gap-2 text-style-body-s">
-              {d.pemasok} <JenisPemasok jenis={d.jenisPemasok} />
-            </span>
-            <span className="text-style-caption text-fg-muted">
-              {formatWaktuWIB(d.tanggalTerima)} · {d.jumlahBaris} baris · {d.totalPcs} pcs
-            </span>
-          </Link>
+          <KartuSatu d={d} />
         </li>
       ))}
     </ul>
