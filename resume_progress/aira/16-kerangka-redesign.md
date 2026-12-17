@@ -1,10 +1,10 @@
 # 16. Redesign Kerangka: Halaman Masuk dan Pengaturan (Aira)
 
-Branch: `fitur/kerangka-redesign` (dari `main` 41a9f0a; tidak bergantung pada PR #14–#20)
+Branch: `fitur/kerangka-redesign` (dari `main` 41a9f0a, lalu digabung dengan `main` 0855ac8 setelah PR #14–#16 masuk; tidak bergantung pada PR #17–#20)
 Tanggal: 17 Desember 2026
 Izin: Andrew mengizinkan perubahan tampilan di area `auth` dan kerangka; logika sesi dan auth tidak diubah.
 
-**Status:** selesai di lokal, belum di-commit dan belum ada PR.
+**Status:** selesai, PR #21 menunggu review Andrew.
 
 ---
 
@@ -56,14 +56,16 @@ Komponen baru di folder `src/features/auth/hiasan-masuk/` (hanya SVG dan CSS, wa
 ## 4. Hasil uji
 
 - `npm run lint`, `npm run typecheck`, `npm run build`: lulus.
-- `npm test` tanpa database: 223 lulus, 0 gagal (tes DB dilewati; tidak ada perubahan server).
+- `npm test` setelah digabung dengan `main` terbaru: 228 lulus, 0 gagal (tidak ada perubahan server).
 - Chrome headless 1280 dan 360 px: foto sebelum/sesudah `/masuk` dan `/pengaturan` (owner); tanpa luapan horizontal.
+  `/masuk` juga di 1024 dan 1440 px: judul satu baris muat tanpa luapan.
 - Form masuk dengan username yang tidak ada: percobaan 1–4 "Username atau kata sandi salah, sisa 4…1", percobaan 5
   "Terlalu banyak percobaan masuk, coba lagi dalam 04:58", tombol nonaktif berhitung mundur. `?sesi=berakhir`
-  menampilkan kotak info. Masuk sebagai owner dari 360 px → `/dashboard`.
+  menampilkan kotak info. Masuk sebagai owner dari 360 px → `/dashboard`. Diulang setelah merge `main` (`button.tsx`
+  berubah di `main`): hasil sama.
 - **Belum:** ponsel sungguhan, mode gelap, pengguna dengan `prefers-reduced-motion` (hanya kelas `motion-reduce`).
 
 ## 5. Selanjutnya
 
-1. Commit, push, dan buat PR #21 (base `main`, reviewer Andrew) setelah Aira meminta.
+1. Tunggu review Andrew untuk PR #21; revisi di branch yang sama.
 2. Kalau arah "racing × bengkel" disetujui, gaya yang sama bisa dibawa ke bilah atas HP atau halaman kosong.
