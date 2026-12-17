@@ -141,8 +141,8 @@ export function BarisSaringan({ kata, setKata, saringan, ubah }: Props) {
             type="search"
             value={kata}
             onChange={(e) => setKata(e.target.value)}
-            placeholder="Kode, nama, barcode"
-            aria-label="Cari produk"
+            placeholder="Cari kode, nama, merek"
+            aria-label="Cari produk berdasarkan kode, nama, merek, ukuran, atau barcode"
           />
         </InputGroup>
         <Button

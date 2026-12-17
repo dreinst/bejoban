@@ -2,13 +2,14 @@ import { Badge } from "@/components/ui/badge";
 import type { StokCabangDto } from "../tipe";
 
 /**
- * Label keadaan stok. Habis tampil untuk stok 0 walau batas minimumnya 0 (tanpa peringatan), karena
- * kasir tetap perlu tahu barangnya kosong. Menipis mengikuti hitungan server.
+ * Label keadaan stok, mengikuti hitungan server (`menipis`: batas minimum di atas 0 dan stok tidak melebihinya).
+ * Produk dengan batas minimum 0 tidak dipantau, jadi tanpa label walau stoknya 0; dengan begitu label sama dengan
+ * saklar "Hanya stok menipis" dan halaman peringatan.
  */
 export function LencanaStok({ stok }: { stok: StokCabangDto }) {
+  if (!stok.menipis) return null;
   if (stok.jumlah === 0) return <Badge variant="destructive">Habis</Badge>;
-  if (stok.menipis) return <Badge variant="peringatan">Menipis</Badge>;
-  return null;
+  return <Badge variant="peringatan">Menipis</Badge>;
 }
 
 /** Stok satu cabang: "27 pcs" dengan labelnya, lalu pecahan bila ada satuan besar. */
