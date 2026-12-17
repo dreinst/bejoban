@@ -4,7 +4,7 @@ Branch: `fitur/kerangka-redesign` (dari `main` 41a9f0a, lalu digabung dengan `ma
 Tanggal: 17 Desember 2026
 Izin: Andrew mengizinkan perubahan tampilan di area `auth` dan kerangka; logika sesi dan auth tidak diubah.
 
-**Status:** selesai, PR #21 menunggu review Andrew.
+**Status:** selesai, PR #22 menunggu review Andrew.
 
 ---
 
@@ -67,5 +67,5 @@ Komponen baru di folder `src/features/auth/hiasan-masuk/` (hanya SVG dan CSS, wa
 
 ## 5. Selanjutnya
 
-1. Tunggu review Andrew untuk PR #21; revisi di branch yang sama.
+1. Tunggu review Andrew untuk PR #22; revisi di branch yang sama.
 2. Kalau arah "racing × bengkel" disetujui, gaya yang sama bisa dibawa ke bilah atas HP atau halaman kosong.
