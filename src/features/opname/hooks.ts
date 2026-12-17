@@ -29,9 +29,10 @@ function keQueryString(filter: FilterOpname): string {
   return q.toString();
 }
 
-export function useDaftarOpname(filter: FilterOpname) {
+export function useDaftarOpname(filter: FilterOpname, aktif: boolean = true) {
   return useQuery({
     queryKey: kunci.daftar(filter),
+    enabled: aktif,
     queryFn: () => panggilApi<OpnameRingkasDto[]>(`/api/v1/opname?${keQueryString(filter)}`),
     placeholderData: keepPreviousData,
   });
@@ -39,10 +40,10 @@ export function useDaftarOpname(filter: FilterOpname) {
 
 /**
  * Opname terbuka (DRAFT atau SUBMITTED) cabang admin. Hanya boleh ada satu, dan opname terbuka selalu yang paling
- * baru dibuat, jadi cukup melihat satu baris teratas daftar tanpa saringan.
+ * baru dibuat, jadi cukup melihat satu baris teratas daftar tanpa saringan. Owner tidak memakainya (`aktif` false).
  */
-export function useOpnameTerbuka() {
-  const terbaru = useDaftarOpname({ per: 1 });
+export function useOpnameTerbuka(aktif: boolean = true) {
+  const terbaru = useDaftarOpname({ per: 1 }, aktif);
   const baris = terbaru.data?.data[0];
   const terbuka = baris && baris.status !== "FINALIZED" ? baris : null;
   return { ...terbaru, terbuka };

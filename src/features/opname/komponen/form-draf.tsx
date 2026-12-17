@@ -1,15 +1,19 @@
 "use client";
 
+import { SaveIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { KeadaanKosong } from "@/features/produk/komponen/keadaan";
 import { GalatKlien, pesanGalat } from "@/lib/api-klien";
+import { angka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useHapusItem, useKirimOpname, useSimpanItem } from "../hooks";
 import type { BarisOpnameDto, InputItemOpname, OpnameDetailDto } from "../tipe";
-import { BarisDraf, isianDariServer, KOLOM_DRAF, selisihIsian, type Isian } from "./baris-draf";
+import { AlatBaris, NavigasiBaris, useSaringBaris, type SaringanBaris } from "./alat-baris";
+import { BarisTabelDraf, belumBeralasan, isianDariServer, KartuDraf, selisihIsian, type Isian, type PropsBaris } from "./baris-draf";
 import { TambahProduk } from "./tambah-produk";
 
 function keInput(b: BarisOpnameDto, isian: Isian): InputItemOpname {
@@ -27,17 +31,104 @@ function daftarPesan(galat: unknown): string[] {
   return [pesanGalat(galat)];
 }
 
-function KepalaKolom() {
+type Kemajuan = { produk: number; berselisih: number; tanpaAlasan: number; belumDisimpan: number };
+
+function Statistik({ label, nilai, sorot }: { label: string; nilai: number; sorot?: boolean }) {
   return (
-    <div className={cn("hidden border-b border-border-default px-2 pb-2 text-style-label-kolom text-fg-muted", KOLOM_DRAF)}>
-      <span>Produk</span>
-      <span className="text-right">Sistem</span>
-      <span>Fisik</span>
-      <span className="text-right">Selisih</span>
-      <span>Alasan</span>
-      <span>Keterangan</span>
-      <span className="sr-only">Hapus</span>
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-style-caption text-fg-muted">{label}</dt>
+      <dd className={cn("text-style-h3 tabular-nums", sorot && "text-warning-fg")}>{angka(nilai)}</dd>
     </div>
+  );
+}
+
+function KartuKemajuan({ k }: { k: Kemajuan }) {
+  return (
+    <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border-default bg-surface p-4 sm:grid-cols-4 md:p-6">
+      <Statistik label="Produk dihitung" nilai={k.produk} />
+      <Statistik label="Berselisih" nilai={k.berselisih} />
+      <Statistik label="Belum beralasan" nilai={k.tanpaAlasan} sorot={k.tanpaAlasan > 0} />
+      <Statistik label="Belum disimpan" nilai={k.belumDisimpan} />
+    </dl>
+  );
+}
+
+function KotakGalatKirim({ pesan }: { pesan: string[] | null }) {
+  if (!pesan) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Opname belum bisa dikirim</AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc pl-5">
+          {pesan.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+type PropsBilah = { k: Kemajuan; sibuk: boolean; menyimpan: boolean; mengirim: boolean; simpan: () => void; kirim: () => void };
+
+/** Tombol simpan dan kirim menempel di bawah layar, karena baris opname bisa ratusan. */
+function BilahDraf({ k, sibuk, menyimpan, mengirim, simpan, kirim }: PropsBilah) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+      <span className="flex flex-col" aria-live="polite">
+        <span className="text-style-caption text-fg-muted">
+          {angka(k.produk)} produk · {angka(k.berselisih)} berselisih
+        </span>
+        <span className={cn("text-style-body-m-strong", k.tanpaAlasan > 0 && "text-warning-fg")}>
+          {k.tanpaAlasan > 0 ? `${angka(k.tanpaAlasan)} belum beralasan` : "Semua selisih beralasan"}
+          {k.belumDisimpan > 0 ? ` · ${angka(k.belumDisimpan)} belum disimpan` : ""}
+        </span>
+      </span>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        <Button variant="outline" className="h-11" disabled={sibuk} onClick={simpan}>
+          <SaveIcon aria-hidden />
+          {menyimpan ? "Menyimpan..." : "Simpan draf"}
+        </Button>
+        <Button className="h-11" disabled={sibuk || k.produk === 0} onClick={kirim}>
+          <SendIcon aria-hidden />
+          {mengirim ? "Mengirim..." : "Kirim ke owner"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function DaftarDraf({ tampil, props }: { tampil: BarisOpnameDto[]; props: (b: BarisOpnameDto) => PropsBaris }) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Produk</TableHead>
+              <TableHead angka>Sistem</TableHead>
+              <TableHead>Fisik</TableHead>
+              <TableHead angka>Selisih</TableHead>
+              <TableHead>Alasan</TableHead>
+              <TableHead>Keterangan</TableHead>
+              <TableHead>
+                <span className="sr-only">Hapus</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {tampil.map((b) => (
+              <BarisTabelDraf key={b.produkId} {...props(b)} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <ul className="flex flex-col gap-3 md:hidden">
+        {tampil.map((b) => (
+          <KartuDraf key={b.produkId} {...props(b)} />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -45,7 +136,7 @@ function KepalaKolom() {
  * Admin mengisi stok fisik. Isian disimpan di layar sampai "Simpan draf" atau "Kirim", jadi data yang dimuat ulang
  * dari server (realtime) tidak menimpa angka yang sedang diketik.
  */
-export function FormDraf({ opname }: { opname: OpnameDetailDto }) {
+export function FormDraf({ opname }: { opname: OpnameDetailDto }): React.JSX.Element {
   const [isian, setIsian] = useState<Map<number, Isian>>(new Map());
   const [galatKirim, setGalatKirim] = useState<string[] | null>(null);
   const simpan = useSimpanItem(opname.id);
@@ -53,8 +144,20 @@ export function FormDraf({ opname }: { opname: OpnameDetailDto }) {
   const hapus = useHapusItem(opname.id);
 
   const isianBaris = (b: BarisOpnameDto) => isian.get(b.produkId) ?? isianDariServer(b);
+  const cocokSaringan = (b: BarisOpnameDto, saringan: SaringanBaris | null) => {
+    if (saringan === null) return true;
+    if (saringan === "tanpa-alasan") return belumBeralasan(isianBaris(b), b.stokSistem);
+    const selisih = selisihIsian(isianBaris(b), b.stokSistem);
+    return selisih !== null && selisih !== 0;
+  };
+  const hasil = useSaringBaris(opname.baris, cocokSaringan, null);
   const barisDiubah = opname.baris.filter((b) => isian.has(b.produkId));
-  const sedangSibuk = simpan.isPending || kirim.isPending;
+  const kemajuan: Kemajuan = {
+    produk: opname.baris.length,
+    berselisih: opname.baris.filter((b) => cocokSaringan(b, "berselisih")).length,
+    tanpaAlasan: opname.baris.filter((b) => cocokSaringan(b, "tanpa-alasan")).length,
+    belumDisimpan: barisDiubah.length,
+  };
 
   const ubah = (produkId: number, perubahan: Partial<Isian>) => {
     const baris = opname.baris.find((b) => b.produkId === produkId);
@@ -107,6 +210,14 @@ export function FormDraf({ opname }: { opname: OpnameDetailDto }) {
     }
   };
 
+  const propsBaris = (b: BarisOpnameDto): PropsBaris => ({
+    baris: b,
+    isian: isianBaris(b),
+    ubah,
+    hapus: hapusBaris,
+    sedangMenghapus: hapus.isPending,
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <TambahProduk opnameId={opname.id} />
@@ -116,45 +227,28 @@ export function FormDraf({ opname }: { opname: OpnameDetailDto }) {
           keterangan="Tambahkan produk satu per satu, per kategori, atau muat semua produk cabang."
         />
       ) : (
-        <section className="flex flex-col gap-2" aria-label="Baris opname">
-          <KepalaKolom />
-          <ul className="flex flex-col gap-3 md:gap-0">
-            {opname.baris.map((b) => (
-              <BarisDraf
-                key={b.produkId}
-                baris={b}
-                isian={isianBaris(b)}
-                ubah={ubah}
-                hapus={hapusBaris}
-                sedangMenghapus={hapus.isPending}
-              />
-            ))}
-          </ul>
-        </section>
+        <>
+          <KartuKemajuan k={kemajuan} />
+          <section className="flex flex-col gap-3" aria-label="Baris opname">
+            <AlatBaris judul="Produk" jumlah={opname.baris.length} hasil={hasil} untukDraf />
+            {hasil.tampil.length === 0 ? (
+              <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata lain atau pilih Semua produk." />
+            ) : (
+              <DaftarDraf tampil={hasil.tampil} props={propsBaris} />
+            )}
+            <NavigasiBaris hasil={hasil} />
+          </section>
+        </>
       )}
-      {galatKirim ? (
-        <Alert variant="destructive">
-          <AlertTitle>Opname belum bisa dikirim</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-5">
-              {galatKirim.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {barisDiubah.length > 0 ? (
-          <span className="text-style-body-s text-fg-muted">{barisDiubah.length} baris belum disimpan</span>
-        ) : null}
-        <Button variant="outline" className="h-11" disabled={sedangSibuk} onClick={simpanSaja}>
-          {simpan.isPending ? "Menyimpan..." : "Simpan draf"}
-        </Button>
-        <Button className="h-11" disabled={sedangSibuk || opname.baris.length === 0} onClick={kirimKeOwner}>
-          {kirim.isPending ? "Mengirim..." : "Kirim ke owner"}
-        </Button>
-      </div>
+      <KotakGalatKirim pesan={galatKirim} />
+      <BilahDraf
+        k={kemajuan}
+        sibuk={simpan.isPending || kirim.isPending}
+        menyimpan={simpan.isPending}
+        mengirim={kirim.isPending}
+        simpan={simpanSaja}
+        kirim={kirimKeOwner}
+      />
     </div>
   );
 }
