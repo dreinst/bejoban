@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
  * - API lama (dipakai kode Andrew): `varian` utama|sekunder|ghost|bahaya, `ukuran` s|m|l, `memuat`.
  * Tinggi mengikuti Figma: S 36, M 40, L 48 (di HP minimal 44).
  */
-const buttonVariants = cva(
+const varianTombol = cva(
   "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent bg-clip-padding whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -42,24 +42,35 @@ const buttonVariants = cva(
   }
 )
 
+type OpsiVarianTombol = Parameters<typeof varianTombol>[0]
+
+/*
+ * Kelas tombol untuk elemen lain, misalnya <Link className={buttonVariants({ variant: "outline" })}>.
+ * Hasil cva digabung lewat cn supaya kelas yang bentrok terselesaikan. Tanpa ini `border-transparent`
+ * bawaan menang atas `border-border-strong`, dan tautan bervarian outline tampil tanpa bingkai.
+ */
+function buttonVariants(opsi?: OpsiVarianTombol): string {
+  return cn(varianTombol(opsi))
+}
+
 type Varian = "utama" | "sekunder" | "ghost" | "bahaya"
 type Ukuran = "s" | "m" | "l"
 
-const dariVarian: Record<Varian, NonNullable<VariantProps<typeof buttonVariants>["variant"]>> = {
+const dariVarian: Record<Varian, NonNullable<VariantProps<typeof varianTombol>["variant"]>> = {
   utama: "default",
   sekunder: "outline",
   ghost: "ghost",
   bahaya: "destructive",
 }
 
-const dariUkuran: Record<Ukuran, NonNullable<VariantProps<typeof buttonVariants>["size"]>> = {
+const dariUkuran: Record<Ukuran, NonNullable<VariantProps<typeof varianTombol>["size"]>> = {
   s: "sm",
   m: "default",
   l: "lg",
 }
 
 export type ButtonProps = ButtonPrimitive.Props &
-  VariantProps<typeof buttonVariants> & {
+  VariantProps<typeof varianTombol> & {
     /** Nama lama untuk `variant`. */
     varian?: Varian
     /** Nama lama untuk `size`. */

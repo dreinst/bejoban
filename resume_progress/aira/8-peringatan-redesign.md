@@ -4,7 +4,8 @@ Branch: `fitur/peringatan-redesign` (dari `main` `1245ebc`)
 Tanggal: 16 Desember 2026
 Acuan: `docs/prd/03-peringatan-stok.md`, lanjutan `5-peringatan-stok.md`
 
-**Status:** selesai, belum di-commit. Dicek visual di Chrome headless (desktop 1280 px dan HP 360 px, owner dan admin).
+**Status:** selesai, di-merge lewat PR #11 (16 Des 2026, diaudit Andrew). Catatan audit Andrew dikerjakan di
+`9-peringatan-perbaikan.md`. Dicek visual di Chrome headless (desktop 1280 px dan HP 360 px, owner dan admin).
 
 ---
 

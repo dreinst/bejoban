@@ -6,7 +6,7 @@ import { Controller, useFieldArray, useForm, useWatch, type UseFormReturn } from
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { opsiJoi } from "@/lib/api";
@@ -34,6 +34,29 @@ function nilaiDariProduk(produk: DetailProdukDto): FormSatuan {
   return { satuan: produk.satuan.map((s) => ({ satuanId: s.satuanId, isi: s.isi, aktif: s.aktif })) };
 }
 
+function PilihSatuan(props: {
+  pilihan: Map<number, PilihanSatuan>;
+  nilai: number;
+  ganti: (satuanId: number) => void;
+  saatBlur: () => void;
+}) {
+  const daftar = [...props.pilihan.values()].map((p) => ({ value: p.id, label: p.nama }));
+  return (
+    <Select items={daftar} value={props.nilai} onValueChange={(v) => (v === null ? undefined : props.ganti(v))}>
+      <SelectTrigger aria-label="Satuan" onBlur={props.saatBlur} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {daftar.map((p) => (
+          <SelectItem key={p.value} value={p.value}>
+            {p.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function BarisSatuan(props: {
   form: UseFormReturn<FormSatuan>;
   indeks: number;
@@ -46,13 +69,11 @@ function BarisSatuan(props: {
   const pcs = satuan?.nama === NAMA_SATUAN_DASAR;
   const galat = formState.errors.satuan?.[props.indeks];
 
-  const pilihSatuan = register(`satuan.${props.indeks}.satuanId`, {
-    valueAsNumber: true,
-    onChange: (e) => {
-      const baru = props.pilihan.get(Number(e.target.value));
-      if (baru?.isiTetap) setValue(`satuan.${props.indeks}.isi`, baru.isiTetap);
-    },
-  });
+  // Satuan berisi tetap (lusin 12) langsung mengisi kolom isi.
+  const saatGantiSatuan = (satuanId: number) => {
+    const baru = props.pilihan.get(satuanId);
+    if (baru?.isiTetap) setValue(`satuan.${props.indeks}.isi`, baru.isiTetap);
+  };
 
   return (
     <li className="grid grid-cols-[1fr_1fr] items-start gap-3 rounded-lg border border-border-default p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
@@ -60,13 +81,21 @@ function BarisSatuan(props: {
         // Pcs wajib dan tetap: tampil sebagai teks, nilainya tetap ada di state form.
         <span className="flex h-10 items-center px-1 text-style-body-m-strong">{NAMA_SATUAN_DASAR}</span>
       ) : (
-        <NativeSelect aria-label="Satuan" className="w-full" {...pilihSatuan}>
-          {[...props.pilihan.values()].map((p) => (
-            <NativeSelectOption key={p.id} value={String(p.id)}>
-              {p.nama}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <Controller
+          control={control}
+          name={`satuan.${props.indeks}.satuanId`}
+          render={({ field }) => (
+            <PilihSatuan
+              pilihan={props.pilihan}
+              nilai={field.value}
+              ganti={(satuanId) => {
+                field.onChange(satuanId);
+                saatGantiSatuan(satuanId);
+              }}
+              saatBlur={field.onBlur}
+            />
+          )}
+        />
       )}
       <Input
         aria-label="Isi (pcs)"
