@@ -4,7 +4,7 @@ Branch: `fitur/barang-masuk-redesign` (dibuat dari `fitur/harga-redesign`, PR #1
 Tanggal: 17 Desember 2026
 Acuan: `docs/prd/02-barang-masuk.md` (perilaku tidak berubah; hanya tampilan)
 
-**Status:** Draft PR #19, diuji dengan daftar uji P02 (69/69). Menunggu #14, #16, #17, #18 di-merge.
+**Status:** PR #19 siap ditinjau setelah #17 dan #18. `main` (berisi #14–#16) sudah digabung tanpa konflik; lint, typecheck, test, build, dan tes database (324 lulus, 0 gagal) dijalankan ulang 17 Des 2026.
 
 ---
 

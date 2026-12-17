@@ -5,7 +5,7 @@ Branch: `fitur/peringatan-batas-redesign` (dari `fitur/redesign-fondasi-produk` 
 Tanggal: 17 Desember 2026
 Acuan: `5-peringatan-stok.md`, `9-peringatan-perbaikan.md`, `11-redesign-fondasi-produk.md`
 
-**Status:** Draft PR #17, diuji dengan daftar uji P03. Menunggu #14 dan #16 di-merge.
+**Status:** PR #17 siap ditinjau. `main` (berisi #14–#16) sudah digabung tanpa konflik; lint, typecheck, test, build, dan tes database (303 lulus, 0 gagal) dijalankan ulang 17 Des 2026.
 
 ---
 
