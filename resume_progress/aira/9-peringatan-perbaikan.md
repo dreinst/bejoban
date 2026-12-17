@@ -22,11 +22,22 @@ Acuan: catatan audit Andrew setelah merge PR #11, lanjutan `8-peringatan-redesig
 | 8 | Fokus popover lonceng lompat ke "Lihat semua" | `initialFocus` Popup Base UI diarahkan ke kepala popover (`tabIndex={-1}`). Penyebabnya: saat dibuka daftar masih dimuat, jadi elemen pertama yang bisa difokus adalah link paling bawah. |
 | 9 | Catatan progres masih "belum di-commit" | `8-peringatan-redesign.md` diperbarui. |
 
+Tambahan dari Aira (17 Des, setelah PR dibuka):
+
+| # | Permintaan | Perubahan |
+|---|---|---|
+| 10 | Kotak cari bertombol "Cari", beda dari fitur lain | Tombol dihapus. Pencarian jalan sendiri 300 ms setelah berhenti mengetik, sama seperti produk dan barang masuk (`useNilaiTertunda`). Hapus filter cukup mengosongkan state `kata`, tanpa trik `key`. |
+| 11 | Tombol "Atur batas minimum" kurang menonjol | Oranye muda: `bg-accent-subtle`, `border-accent-line`, `text-accent-fg` (token yang sudah ada). Oranye penuh tetap untuk "Catat barang masuk". |
+
 ## 2. Keputusan
 
 1. Untuk bisa diuji, pembacaan daftar dan ringkasan dipindah ke `server/baca.ts` (tanpa `server-only`, menerima klien database, seperti `batas-tx.ts`). `server/query.ts` tetap menjadi pintu route handler dengan tanda tangan yang sama.
 2. Tes database ringkasan memakai cabang uji sendiri, karena tes lain yang berjalan paralel ikut membuka dan menutup peringatan di cabang seed sehingga selisih total tidak pasti.
 3. Dokumentasi: Base UI `Popover.Popup` `initialFocus` lewat Context7.
+4. Kelas tombol batas digabung dengan `cn(buttonVariants(...), ...)`. Branch ini belum memuat perbaikan `buttonVariants`
+   dari PR #16; tanpa `cn` kelas oranye muda kalah dari `bg-surface` varian `outline`.
+5. `useNilaiTertunda` disalin lokal seperti di produk dan barang masuk (kini 4 salinan). Layak dipindah ke `src/lib` di
+   PR terpisah.
 
 ## 3. File milik orang lain yang tersentuh
 
@@ -44,6 +55,13 @@ Tidak ada yang diubah. `src/features/stok/status.ts` (Andrew) hanya diimpor.
 - Uji manual oleh Aira (17 Des): angka statistik dan lonceng berubah tanpa reload saat stok berubah; riwayat
   AKI-0001 (stok 3, batas 10) tertutup setelah batas diturunkan lalu dikembalikan dan tidak lagi berbadge "Aman";
   `status=ditutup&tingkat=habis` tetap mengembalikan riwayat (tingkat diabaikan); hover tab dan fokus popover; HP 360 px.
+
+- Uji ulang setelah perubahan 10 dan 11: `lint`, `typecheck` lulus; `npm test` 228 lulus; tes peringatan ke MySQL lokal
+  (6 file) 42 lulus. Waktu respons di server dev (rata-rata 5 permintaan setelah yang pertama): daftar, cari, saring,
+  riwayat 16–26 ms; ringkasan 14–44 ms; daftar batas 45 ms (107 KB); halaman `/peringatan` dan `/peringatan/batas`
+  sekitar 80 ms. Permintaan pertama sampai 291 ms karena kompilasi Turbopack. Admin ke daftar batas tetap 403. Data
+  lokal kecil (5 peringatan, 1.018 baris `stok_cabang`), jadi belum mewakili data toko penuh. Visual dicek di Chrome
+  headless 1280 dan 360 px (owner). Belum diuji: mengetik di kotak cari langsung di browser.
 
 ## 5. Selanjutnya
 
