@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dijaga } from "@/features/auth/dijaga";
+import { namaTampil } from "@/features/auth/peran";
 import { wajibSesi } from "@/features/auth/sesi";
 import { detailTransaksi } from "@/features/kasir/server/query-transaksi";
 import { TombolVoid } from "@/features/kasir/komponen/tombol-void";
@@ -25,7 +26,7 @@ async function Isi({ params }: Props) {
       <KepalaHalaman judul={`Nota ${nota.nomor}`} keterangan={nota.status === "void" ? "Transaksi dibatalkan" : "Transaksi selesai"} aksi={<Link href="/kasir/transaksi" className={buttonVariants({ variant: "outline" })}>Riwayat transaksi</Link>} />
       <dl className="grid gap-4 rounded-lg border border-border-default bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div><dt className="text-style-body-s text-fg-muted">Cabang</dt><dd className="text-style-body-m text-fg">{nota.cabang.nama}</dd></div>
-        <div><dt className="text-style-body-s text-fg-muted">Kasir</dt><dd className="text-style-body-m text-fg">{nota.pengguna.username}</dd></div>
+        <div><dt className="text-style-body-s text-fg-muted">Kasir</dt><dd className="text-style-body-m text-fg">{namaTampil(nota.pengguna)}</dd></div>
         <div><dt className="text-style-body-s text-fg-muted">Waktu (WIB)</dt><dd className="text-style-body-m text-fg">{formatWaktuWIB(nota.waktuTransaksi)}</dd></div>
         <div><dt className="text-style-body-s text-fg-muted">Metode pembayaran</dt><dd className="text-style-body-m text-fg">{nota.metodeBayar === "qris" ? "QRIS" : nota.metodeBayar === "debit" ? "Debit" : "Tunai"}</dd></div>
       </dl>

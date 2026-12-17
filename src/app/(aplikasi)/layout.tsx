@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { Sidebar } from "@/components/kerangka/sidebar";
 import { PenyediaKlien } from "@/components/penyedia-klien";
 import { keluar } from "@/features/auth/aksi";
-import { menuPeran, namaTampil } from "@/features/auth/peran";
+import { labelPeran, menuPeran, namaTampil } from "@/features/auth/peran";
 import { wajibSesi } from "@/features/auth/sesi";
 import { PenyambungRealtime } from "@/features/stok/realtime";
 import { db } from "@/lib/db";
@@ -18,7 +18,6 @@ export default function TataLetakAplikasi({ children }: { children: ReactNode })
 
 async function Kerangka({ children }: { children: ReactNode }) {
   const sesi = await wajibSesi();
-  const { nama, keterangan } = namaTampil(sesi.peran, sesi.namaCabang);
   const jumlahPengajuan =
     sesi.peran === "owner" ? await db.pengajuanHarga.count({ where: { status: "menunggu" } }) : 0;
   return (
@@ -27,8 +26,8 @@ async function Kerangka({ children }: { children: ReactNode }) {
         <PenyambungRealtime />
         <Sidebar
           menu={menuPeran(sesi.peran)}
-          nama={nama}
-          keterangan={keterangan}
+          nama={namaTampil(sesi)}
+          keterangan={labelPeran(sesi.peran, sesi.namaCabang)}
           jumlahPengajuan={jumlahPengajuan}
           keluar={keluar}
         />

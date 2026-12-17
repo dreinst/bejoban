@@ -2,7 +2,6 @@ import { ChevronRight, Tag, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Ikon } from "@/components/ikon";
-import { Badge } from "@/components/ui/badge";
 import { Dijaga } from "@/features/auth/dijaga";
 import { BenderaFinis, GarisDiagonal } from "@/features/auth/hiasan-masuk/pola";
 import { cn } from "@/lib/utils";
@@ -14,8 +13,7 @@ type ItemPengaturan = {
   judul: string;
   keterangan: string;
   ikon: ReactNode;
-  /** Kosong bila halamannya belum ada. */
-  jalur?: string;
+  jalur: string;
 };
 
 type KelompokPengaturan = { kode: string; judul: string; item: ItemPengaturan[] };
@@ -53,8 +51,9 @@ const KELOMPOK: KelompokPengaturan[] = [
     item: [
       {
         judul: "Pengguna",
-        keterangan: "Buat akun admin cabang, ganti sandi, dan nonaktifkan akun. Sementara ini akun dibuat lewat seed.",
+        keterangan: "Buat akun admin cabang, ganti sandi, dan nonaktifkan akun.",
         ikon: <UsersRound aria-hidden className={KELAS_IKON} />,
+        jalur: "/pengguna",
       },
     ],
   },
@@ -98,18 +97,11 @@ function KepalaPengaturan() {
   );
 }
 
-function IsiKartu({ isi, bisaDibuka }: { isi: ItemBerkelompok; bisaDibuka: boolean }) {
+function IsiKartu({ isi }: { isi: ItemBerkelompok }) {
   return (
     <>
       <span className="flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            "grid size-11 place-items-center rounded-lg transition-colors",
-            bisaDibuka
-              ? "bg-accent-subtle text-accent-fg group-hover:bg-accent group-hover:text-on-accent"
-              : "bg-surface-subtle text-fg-muted",
-          )}
-        >
+        <span className="grid size-11 place-items-center rounded-lg bg-accent-subtle text-accent-fg transition-colors group-hover:bg-accent group-hover:text-on-accent">
           {isi.item.ikon}
         </span>
         <span className="text-[12px] font-bold uppercase leading-4 tracking-wide text-fg-muted">{isi.kelompok}</span>
@@ -118,16 +110,10 @@ function IsiKartu({ isi, bisaDibuka }: { isi: ItemBerkelompok; bisaDibuka: boole
         <span className="text-style-h3">{isi.item.judul}</span>
         <span className="text-style-body-s text-fg-muted">{isi.item.keterangan}</span>
       </span>
-      {bisaDibuka ? (
-        <span className="flex items-center gap-1 text-style-label-tombol text-accent-fg">
-          Buka
-          <ChevronRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
-        </span>
-      ) : (
-        <Badge variant="secondary" className="w-fit">
-          Segera hadir
-        </Badge>
-      )}
+      <span className="flex items-center gap-1 text-style-label-tombol text-accent-fg">
+        Buka
+        <ChevronRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+      </span>
     </>
   );
 }
@@ -135,13 +121,6 @@ function IsiKartu({ isi, bisaDibuka }: { isi: ItemBerkelompok; bisaDibuka: boole
 const KELAS_KARTU = "flex h-full flex-col gap-4 rounded-lg border border-border-default bg-surface p-5 shadow-kartu";
 
 function KartuPengaturan({ isi }: { isi: ItemBerkelompok }) {
-  if (!isi.item.jalur) {
-    return (
-      <div className={cn(KELAS_KARTU, "border-dashed bg-surface-subtle/60 shadow-none")}>
-        <IsiKartu isi={isi} bisaDibuka={false} />
-      </div>
-    );
-  }
   return (
     <Link
       href={isi.item.jalur}
@@ -151,7 +130,7 @@ function KartuPengaturan({ isi }: { isi: ItemBerkelompok }) {
         "group outline-none transition-shadow hover:border-gray-300 hover:shadow-melayang hover:ring-1 hover:ring-gray-300 focus-visible:border-border-focus focus-visible:ring-[3px] focus-visible:ring-focus-ring",
       )}
     >
-      <IsiKartu isi={isi} bisaDibuka />
+      <IsiKartu isi={isi} />
     </Link>
   );
 }

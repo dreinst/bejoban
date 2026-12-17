@@ -41,7 +41,7 @@ export async function detailTransaksi(tx: Tx, sesi: Sesi, id: number) {
     select: {
       id: true, nomor: true, waktuTransaksi: true, total: true, status: true, metodeBayar: true, alasanVoid: true,
       nomorManual: true, alasanSusulan: true, dicatatPada: true,
-      cabang: { select: { nama: true } }, pengguna: { select: { username: true } },
+      cabang: { select: { nama: true } }, pengguna: { select: { username: true, nama: true } },
       detail: {
         orderBy: { id: "asc" },
         select: {
