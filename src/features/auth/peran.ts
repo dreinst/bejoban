@@ -45,6 +45,9 @@ export const daftarHalaman: readonly Halaman[] = [
   { jalur: "/produk/baru", judul: "Tambah produk", peran: OWNER },
   { jalur: "/produk", judul: "Produk", peran: SEMUA },
   { jalur: "/akses-ditolak", judul: "Akses ditolak", peran: SEMUA },
+  // Semua peran mengganti sandinya sendiri di sini; kelola akun lain khusus owner.
+  { jalur: "/akun", judul: "Akun saya", peran: SEMUA },
+  { jalur: "/pengguna", judul: "Kelola pengguna", peran: OWNER },
   { jalur: "/dashboard", judul: "Dashboard", peran: OWNER },
   { jalur: "/forecasting", judul: "Forecasting dan restock", peran: OWNER },
   { jalur: "/pengaturan", judul: "Pengaturan", peran: OWNER },

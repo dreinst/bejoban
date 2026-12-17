@@ -24,6 +24,14 @@ export const daftarArea: Area[] = [
     ringkas: "Login per peran (owner, admin Toko Utama, admin Karanglo), sesi multi-perangkat, pemeriksaan hak akses di server.",
   },
   {
+    path: "/pengguna",
+    judul: "Kelola pengguna",
+    pemilik: "Andrew",
+    folder: "pengguna",
+    useCase: "UC-12 (pengguna)",
+    ringkas: "Tambah akun, ubah nama, peran, dan cabang, ganti sandi, serta nonaktifkan akun.",
+  },
+  {
     path: "/stok",
     judul: "Stok lintas cabang real-time",
     pemilik: "Andrew",
