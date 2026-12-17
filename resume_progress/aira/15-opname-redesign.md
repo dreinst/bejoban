@@ -4,7 +4,7 @@ Branch: `fitur/opname-redesign` (dibuat dari `fitur/barang-masuk-redesign`, PR #
 Tanggal: 17 Desember 2026
 Acuan: `docs/prd/05-stok-opname.md` (perilaku tidak berubah; hanya tampilan)
 
-**Status:** Draft PR #20, diuji dengan daftar uji P05: 67/67 (7-04 = PR #20). Menunggu #14, #16–#19 di-merge.
+**Status:** PR #20 siap ditinjau setelah #17–#19. `main` (berisi #14–#16) sudah digabung tanpa konflik; lint, typecheck, test, build, dan tes database (324 lulus, 0 gagal) dijalankan ulang 17 Des 2026.
 
 ---
 
