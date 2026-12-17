@@ -47,7 +47,7 @@ export function InfoSatuanProduk({ produk }: { produk: DetailProdukDto }) {
             <span className="text-style-body-m-strong">{s.nama}</span>
             <span className="flex items-center gap-2 text-style-body-m">
               isi {s.isi} pcs
-              {s.aktif ? null : <Badge variant="outline">Nonaktif</Badge>}
+              {s.aktif ? null : <Badge variant="destructive">Nonaktif</Badge>}
             </span>
           </li>
         ))}

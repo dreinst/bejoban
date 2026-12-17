@@ -133,15 +133,23 @@ export function detailDariJoi(galat: Joi.ValidationError): DetailGalat {
 // Halaman daftar
 // ---------------------------------------------------------------------------
 
-/** Baca ?halaman=&per= (default 1 dan 20, per maksimal 100). */
+export const HALAMAN_AWAL = 1;
+export const PER_HALAMAN_BAWAAN = 20;
+export const PER_HALAMAN_MAKSIMAL = 100;
+
+/** Bilangan bulat positif dari query string; selain itu nilai bawaan. */
+function bulatPositif(nilai: string | null, bawaan: number): number {
+  if (nilai === null) return bawaan;
+  const n = Number(nilai);
+  if (!Number.isInteger(n) || n <= 0) return bawaan;
+  return n;
+}
+
+/** Baca ?halaman=&per= (bawaan 1 dan 20, per maksimal 100). */
 export function ambilHalaman(url: string | URL): { halaman: number; per: number; lewati: number } {
   const q = new URL(url).searchParams;
-  const bulat = (v: string | null, awal: number) => {
-    const n = Number(v);
-    return v !== null && Number.isInteger(n) && n > 0 ? n : awal;
-  };
-  const halaman = bulat(q.get("halaman"), 1);
-  const per = Math.min(bulat(q.get("per"), 20), 100);
+  const halaman = bulatPositif(q.get("halaman"), HALAMAN_AWAL);
+  const per = Math.min(bulatPositif(q.get("per"), PER_HALAMAN_BAWAAN), PER_HALAMAN_MAKSIMAL);
   return { halaman, per, lewati: (halaman - 1) * per };
 }
 
@@ -156,8 +164,21 @@ export function bacaId(nilai: string): number {
 // Pembungkus route handler
 // ---------------------------------------------------------------------------
 
-function namaGalat(e: unknown): string | undefined {
-  return e instanceof Error ? e.name : undefined;
+/** Prisma: pelanggaran UNIQUE. Dicek lewat kode supaya file ini tidak mengimpor runtime Prisma. */
+function apakahGalatUnik(e: unknown): boolean {
+  return typeof e === "object" && e !== null && "code" in e && e.code === "P2002";
+}
+
+/** Galat dari modul Andrew, dicek lewat nama supaya file ini tidak mengimpor modul server. */
+function dariGalatModul(e: Error): GalatApi | null {
+  switch (e.name) {
+    case "GalatAkses":
+    case "GalatAksesCabang":
+      return new GalatApi(403, "DITOLAK", e.message);
+    case "GalatStok":
+      return new GalatApi(422, "VALIDASI", e.message);
+  }
+  return null;
 }
 
 /** Ubah galat apa pun menjadi GalatApi. Dipisah dari tanganiRute supaya bisa diuji. */
@@ -166,18 +187,9 @@ export function keGalatApi(e: unknown): GalatApi {
   if (Joi.isError(e)) {
     return new GalatApi(422, "VALIDASI", "Periksa kembali isian.", detailDariJoi(e));
   }
-  // Prisma: pelanggaran UNIQUE.
-  if (typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002") {
-    return new GalatApi(409, "KONFLIK", "Data yang sama sudah ada.");
-  }
-  // Galat dari modul Andrew (dicek lewat nama supaya file ini tidak mengimpor modul server).
-  switch (namaGalat(e)) {
-    case "GalatAkses":
-    case "GalatAksesCabang":
-      return new GalatApi(403, "DITOLAK", (e as Error).message);
-    case "GalatStok":
-      return new GalatApi(422, "VALIDASI", (e as Error).message);
-  }
+  if (apakahGalatUnik(e)) return new GalatApi(409, "KONFLIK", "Data yang sama sudah ada.");
+  const dariModul = e instanceof Error ? dariGalatModul(e) : null;
+  if (dariModul) return dariModul;
   return new GalatApi(500, "GALAT", "Terjadi kesalahan di server. Coba lagi.");
 }
 
