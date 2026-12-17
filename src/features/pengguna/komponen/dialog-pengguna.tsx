@@ -68,10 +68,14 @@ function FormPengguna(props: { pengguna: PenggunaDto | null; cabang: CabangPilih
     setPesan(null);
     try {
       if (pengguna) {
+        // Bandingkan dengan nilai awal, bukan dirtyFields: dirtyFields hanya terisi kalau dibaca saat render.
+        const awal = nilaiAwal(pengguna);
         const perubahan: InputPenggunaUbah = {};
-        if (formState.dirtyFields.nama) perubahan.nama = nilai.nama;
-        if (formState.dirtyFields.peran) perubahan.peran = nilai.peran;
-        if (formState.dirtyFields.cabangId || formState.dirtyFields.peran) perubahan.cabangId = nilai.cabangId ?? null;
+        if (nilai.nama !== awal.nama) perubahan.nama = nilai.nama;
+        if (nilai.peran !== awal.peran) perubahan.peran = nilai.peran;
+        if (nilai.peran !== awal.peran || (nilai.cabangId ?? null) !== awal.cabangId) {
+          perubahan.cabangId = nilai.cabangId ?? null;
+        }
         if (Object.keys(perubahan).length > 0) await ubah.mutateAsync({ id: pengguna.id, ...perubahan });
       } else {
         await buat.mutateAsync(nilai);
