@@ -1,5 +1,6 @@
 import "server-only";
 import { addDays } from "date-fns";
+import { namaTampil } from "@/features/auth/peran";
 import { statusHargaBanyakBatch } from "@/features/harga/server/harga-batch";
 import type { Prisma } from "@/generated/prisma/client";
 import { GalatApi } from "@/lib/api";
@@ -51,7 +52,7 @@ const pilihRingkas = {
   tanggalTerima: true,
   pemasok: true,
   jenisPemasok: true,
-  pengguna: { select: { username: true } },
+  pengguna: { select: { username: true, nama: true } },
   detail: { select: { jumlah: true, cabang: { select: { id: true, nama: true } } } },
 } satisfies Prisma.BarangMasukSelect;
 
@@ -65,7 +66,7 @@ function keRingkasDto(b: BarisRingkas): BarangMasukRingkasDto {
     cabang: b.detail[0]?.cabang ?? null,
     pemasok: b.pemasok,
     jenisPemasok: b.jenisPemasok,
-    pencatat: b.pengguna.username,
+    pencatat: namaTampil(b.pengguna),
     jumlahBaris: b.detail.length,
     totalPcs: b.detail.reduce((total, d) => total + d.jumlah, 0),
   };
@@ -165,7 +166,7 @@ export async function detailBarangMasuk(sesi: Sesi, id: number): Promise<DetailB
     cabang,
     pemasok: dokumen.pemasok,
     jenisPemasok: dokumen.jenisPemasok,
-    pencatat: dokumen.pengguna.username,
+    pencatat: namaTampil(dokumen.pengguna),
     baris: dokumen.detail.map((d) => keBarisDetailDto(d, status)),
   };
 }
