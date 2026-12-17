@@ -6,7 +6,7 @@ yang ditinjau setelah #14, #16, dan #17 di-merge.
 Tanggal: 17 Desember 2026
 Acuan: `6-harga-tinjauan.md`, `12-peringatan-batas-redesign.md`
 
-**Status:** selesai di lokal, belum di-commit.
+**Status:** PR #18 siap ditinjau setelah #17. `main` (berisi #14–#16) sudah digabung tanpa konflik; lint, typecheck, test, build, dan tes database (313 lulus, 0 gagal) dijalankan ulang 17 Des 2026.
 
 ---
 
