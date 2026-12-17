@@ -74,8 +74,11 @@ export function useSegarkanPeringatanRealtime(): void {
   const segarkanSemua = () => queryClient.invalidateQueries({ queryKey: kunci.peringatan });
   useEventRealtime("peringatan:baru", segarkanSemua);
   useEventRealtime("peringatan:ditutup", segarkanSemua);
+  // Ringkasan ikut disegarkan karena jumlah habis/menipis bergantung pada stok saat ini, bukan hanya pada
+  // peringatan yang dibuka atau ditutup.
   useEventRealtime("stok:berubah", () => {
     queryClient.invalidateQueries({ queryKey: kunci.semuaDaftar });
+    queryClient.invalidateQueries({ queryKey: kunci.ringkasan });
     queryClient.invalidateQueries({ queryKey: kunci.batas });
   });
   useSaatTersambungUlang(segarkanSemua);

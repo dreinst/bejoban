@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -37,6 +37,10 @@ import type { FilterPeringatan, RingkasanPeringatanDto, StatusPeringatan, Tingka
 import { KartuPeringatan } from "./kartu-peringatan";
 
 const PER_HALAMAN = 30;
+const JEDA_CARI_MS = 300;
+
+/** Oranye muda: aksi utama owner di halaman ini, tanpa bersaing dengan oranye penuh tombol simpan. */
+const KELAS_TOMBOL_BATAS = "h-11 border-accent-line bg-accent-subtle text-accent-fg hover:bg-accent-line/40";
 
 /** Di HP daftar tab selebar layar supaya kedua tab mudah ditekan. */
 const KELAS_DAFTAR_TAB = "w-full sm:w-fit";
@@ -104,36 +108,31 @@ function PilihTingkat(props: { nilai: PilihanTingkat; jumlah: JumlahTingkat; uba
   );
 }
 
-/** Pencarian baru dijalankan saat tombol Cari atau Enter ditekan; mengosongkan kotak langsung menampilkan semua lagi. */
-function KotakCari({ kataDicari, cari }: { kataDicari: string; cari: (kata: string) => void }) {
-  const [kata, setKata] = useState(kataDicari);
-  const kirim = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    cari(kata.trim());
-  };
-  const ubah = (nilai: string) => {
-    setKata(nilai);
-    if (nilai === "") cari("");
-  };
+/** Nilai yang baru berubah setelah pengguna berhenti mengetik, sama seperti pencarian produk. */
+function useNilaiTertunda(nilai: string): string {
+  const [tertunda, setTertunda] = useState(nilai);
+  useEffect(() => {
+    const t = setTimeout(() => setTertunda(nilai), JEDA_CARI_MS);
+    return () => clearTimeout(t);
+  }, [nilai]);
+  return tertunda;
+}
+
+function KotakCari({ kata, ubah }: { kata: string; ubah: (kata: string) => void }) {
   return (
-    <form role="search" onSubmit={kirim} className="flex w-full gap-2 md:w-80">
-      <InputGroup className="h-11 rounded-md border-border-input bg-surface">
-        <InputGroupAddon>
-          <SearchIcon aria-hidden />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          value={kata}
-          onChange={(e) => ubah(e.target.value)}
-          placeholder="Cari nama atau kode produk"
-          aria-label="Cari produk"
-          className="h-full"
-        />
-      </InputGroup>
-      <Button type="submit" variant="outline" className="h-11 shrink-0">
-        Cari
-      </Button>
-    </form>
+    <InputGroup role="search" className="h-11 w-full rounded-md border-border-input bg-surface md:w-80">
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        type="search"
+        value={kata}
+        onChange={(e) => ubah(e.target.value)}
+        placeholder="Cari nama atau kode produk"
+        aria-label="Cari produk"
+        className="h-full"
+      />
+    </InputGroup>
   );
 }
 
@@ -258,16 +257,14 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
   const [tab, setTab] = useState<StatusPeringatan>("aktif");
   const [cabangId, setCabangId] = useState("");
   const [tingkat, setTingkat] = useState<PilihanTingkat>("");
-  const [kataDicari, setKataDicari] = useState("");
-  // Mengganti key mengosongkan isi kotak cari saat saringan dihapus dari keadaan kosong.
-  const [versiKotakCari, setVersiKotakCari] = useState(0);
+  const [kata, setKata] = useState("");
+  const kataDicari = useNilaiTertunda(kata);
   const sudahOwner = peran === "owner";
 
   const jumlah = hitungJumlahTingkat(ringkasan.data, cabangId);
   const hapusSaringan = () => {
-    setKataDicari("");
+    setKata("");
     setTingkat("");
-    setVersiKotakCari((v) => v + 1);
   };
   const daftarUntuk = (status: StatusPeringatan) => {
     const filter = keFilter(status, kataDicari, cabangId, tingkat);
@@ -290,7 +287,7 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
         keterangan="Muncul saat stok sama dengan atau di bawah batas minimum, dan tertutup sendiri saat stok kembali naik."
         aksi={
           sudahOwner ? (
-            <Link href="/peringatan/batas" className={buttonVariants({ variant: "outline", className: "h-11" })}>
+            <Link href="/peringatan/batas" className={cn(buttonVariants({ variant: "outline" }), KELAS_TOMBOL_BATAS)}>
               <SettingsIcon aria-hidden />
               Atur batas minimum
             </Link>
@@ -313,7 +310,7 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           {tab === "aktif" ? <PilihTingkat nilai={tingkat} jumlah={jumlah} ubah={setTingkat} /> : <span />}
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <KotakCari key={versiKotakCari} kataDicari={kataDicari} cari={setKataDicari} />
+            <KotakCari kata={kata} ubah={setKata} />
             {sudahOwner ? <SaringanCabang cabangId={cabangId} ubah={setCabangId} /> : null}
           </div>
         </div>

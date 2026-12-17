@@ -24,7 +24,7 @@ function Tabs({
 
 /*
  * Tema BejoStock: latar bawaan shadcn (bg-muted) sama dengan latar halaman sehingga tab tidak terlihat.
- * Varian default diberi permukaan putih berbingkai, tab aktif abu-abu, dan teks selalu gelap di atas latar terang
+ * Varian default diberi permukaan putih berbingkai, hover abu-abu muda, tab aktif abu-abu lebih tua, dan teks gelap di atas latar terang
  * (termasuk saat hover) supaya tidak pernah ada teks gelap di atas latar gelap.
  */
 const tabsListVariants = cva(
@@ -62,9 +62,9 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-4xl border border-transparent px-4 py-1 text-sm font-medium whitespace-nowrap text-fg-muted transition-all hover:bg-hover data-active:font-semibold group-data-[variant=line]/tabs-list:rounded-xl group-data-[variant=line]/tabs-list:px-2 group-data-[variant=line]/tabs-list:hover:bg-transparent group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-2.5 group-data-vertical/tabs:py-1.5 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-4xl border border-transparent px-4 py-1 text-sm font-medium whitespace-nowrap text-fg-muted transition-all not-data-active:hover:bg-selected data-active:font-semibold group-data-[variant=line]/tabs-list:rounded-xl group-data-[variant=line]/tabs-list:px-2 group-data-[variant=line]/tabs-list:hover:bg-transparent group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-2.5 group-data-vertical/tabs:py-1.5 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        "data-active:bg-selected data-active:text-foreground dark:data-active:bg-selected dark:data-active:text-foreground",
+        "data-active:bg-border-default data-active:text-foreground dark:data-active:bg-border-default dark:data-active:text-foreground",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
         className
       )}

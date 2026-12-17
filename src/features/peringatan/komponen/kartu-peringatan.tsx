@@ -2,14 +2,15 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { id as lokalIndonesia } from "date-fns/locale";
-import { CircleCheckIcon, PackagePlusIcon, StoreIcon } from "lucide-react";
+import { PackagePlusIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatWaktuWIB } from "@/lib/waktu";
 import type { PeringatanDto } from "../tipe";
-import { AngkaStok, BarStok, IkonTingkat, labelTingkat, tingkatDari } from "./tingkat";
+import { statusCabang } from "@/features/stok/status";
+import { AngkaStok, BarStok, IkonStatus, labelStatus, varianBadgeStatus } from "./tingkat";
 
 /** "2 jam yang lalu · 6 Des 2026, 09.14" */
 function keteranganWaktu(awalan: string, iso: string): string {
@@ -49,7 +50,7 @@ function KepalaKartu({ p, tampilkanCabang }: { p: PeringatanDto; tampilkanCabang
 type PropsKartu = { p: PeringatanDto; disorot: boolean; tampilkanCabang: boolean };
 
 function KartuAktif({ p, disorot, tampilkanCabang }: PropsKartu) {
-  const tingkat = tingkatDari(p.jumlah);
+  const status = statusCabang(p.jumlah, p.batas);
   return (
     <article
       className={cn(
@@ -57,11 +58,11 @@ function KartuAktif({ p, disorot, tampilkanCabang }: PropsKartu) {
         disorot && "border-accent bg-accent-subtle",
       )}
     >
-      <IkonTingkat tingkat={tingkat} />
+      <IkonStatus status={status} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
           <KepalaKartu p={p} tampilkanCabang={tampilkanCabang} />
-          <Badge variant={tingkat === "habis" ? "destructive" : "peringatan"}>{labelTingkat(tingkat)}</Badge>
+          <Badge variant={varianBadgeStatus(status)}>{labelStatus(status)}</Badge>
         </div>
         <div className="flex flex-col gap-1.5">
           <AngkaStok jumlah={p.jumlah} batas={p.batas} />
@@ -83,16 +84,19 @@ function KartuAktif({ p, disorot, tampilkanCabang }: PropsKartu) {
   );
 }
 
+/**
+ * Peringatan tertutup saat stok naik di atas batas, tetapi stoknya bisa turun lagi setelahnya. Badge mengikuti
+ * stok sekarang, bukan selalu "Aman"; kata "Tertutup" di keterangan waktu sudah menjelaskan statusnya.
+ */
 function KartuDitutup({ p, tampilkanCabang }: Omit<PropsKartu, "disorot">) {
+  const status = statusCabang(p.jumlah, p.batas);
   return (
     <article className="flex h-full gap-3 rounded-lg border border-border-default bg-surface p-4">
-      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-success-bg text-success-fg">
-        <CircleCheckIcon className="size-5" />
-      </span>
+      <IkonStatus status={status} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <KepalaKartu p={p} tampilkanCabang={tampilkanCabang} />
-          <Badge variant="sukses">Aman</Badge>
+          <Badge variant={varianBadgeStatus(status)}>Stok {labelStatus(status).toLowerCase()}</Badge>
         </div>
         <p className="text-style-body-s text-fg-muted">
           Stok sekarang <span className="font-bold text-fg">{p.jumlah} pcs</span>, batas {p.batas}

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BellIcon, CircleCheckIcon, PackagePlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +14,8 @@ import { useEventRealtime, useSaatTersambungUlang } from "@/lib/realtime-klien";
 import { cn } from "@/lib/utils";
 import { kunci, useDaftarPeringatan, useRingkasanPeringatan } from "../hooks";
 import type { PeringatanDto, RingkasanPeringatanDto } from "../tipe";
-import { AngkaStok, BarStok, IkonTingkat, tingkatDari } from "./tingkat";
+import { statusCabang } from "@/features/stok/status";
+import { AngkaStok, BarStok, IkonStatus } from "./tingkat";
 
 /** Angka di atas ini ditampilkan "99+" supaya lencana tidak melebar. */
 const ANGKA_LENCANA_TERBESAR = 99;
@@ -40,7 +41,7 @@ function BarisPratinjau(props: { p: PeringatanDto; tampilkanCabang: boolean; tut
   const { p } = props;
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <IkonTingkat tingkat={tingkatDari(p.jumlah)} className="size-9" />
+      <IkonStatus status={statusCabang(p.jumlah, p.batas)} className="size-9" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="truncate text-style-body-m-strong">{p.produk.nama}</p>
         {props.tampilkanCabang ? <p className="text-style-caption text-fg-muted">{p.cabang.nama}</p> : null}
@@ -113,6 +114,9 @@ export function LoncengPeringatan({ className }: { className?: string }) {
   const tampilkanCabang = (ringkasan.data?.perCabang.length ?? 0) > 1;
   const label = jumlah > 0 ? `Peringatan stok, ${jumlah} aktif` : "Peringatan stok, tidak ada yang aktif";
   const tutup = () => setTerbuka(false);
+  // Saat dibuka daftar masih dimuat, sehingga elemen pertama yang bisa difokus adalah "Lihat semua" di paling
+  // bawah. Fokus diarahkan ke kepala popover supaya pembaca layar dan tombol Tab mulai dari atas.
+  const kepala = useRef<HTMLDivElement>(null);
 
   return (
     <Popover open={terbuka} onOpenChange={setTerbuka}>
@@ -133,8 +137,13 @@ export function LoncengPeringatan({ className }: { className?: string }) {
           </span>
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-[min(24rem,calc(100vw-2rem))] gap-0 p-0">
-        <div className="flex flex-col gap-0.5 border-b border-border-default px-4 py-3">
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        initialFocus={kepala}
+        className="w-[min(24rem,calc(100vw-2rem))] gap-0 p-0"
+      >
+        <div ref={kepala} tabIndex={-1} className="flex flex-col gap-0.5 border-b border-border-default px-4 py-3 outline-none">
           <PopoverTitle className="text-style-h3">Peringatan stok</PopoverTitle>
           <PopoverDescription className="text-style-body-s text-fg-muted">{teksRingkasan(ringkasan.data)}</PopoverDescription>
         </div>
@@ -176,6 +185,8 @@ export function PemberitahuanPeringatan(): null {
     segarkan();
   });
   useEventRealtime("peringatan:ditutup", segarkan);
+  // Stok yang berubah bisa memindahkan peringatan dari menipis ke habis tanpa event peringatan baru.
+  useEventRealtime("stok:berubah", segarkan);
   useSaatTersambungUlang(segarkan);
   return null;
 }
