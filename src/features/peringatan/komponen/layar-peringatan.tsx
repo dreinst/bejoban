@@ -6,7 +6,6 @@ import {
   HistoryIcon,
   LayersIcon,
   PackageXIcon,
-  SearchIcon,
   SettingsIcon,
   TriangleAlertIcon,
   type LucideIcon,
@@ -14,8 +13,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Peran } from "@/features/auth/peran";
 import {
@@ -25,6 +22,7 @@ import {
   KepalaHalaman,
   NavigasiHalaman,
 } from "@/features/produk/komponen/keadaan";
+import { KotakCari, PilihSaringan, type Pilihan } from "@/features/produk/komponen/saringan-produk";
 import { pesanGalat } from "@/lib/api-klien";
 import { cn } from "@/lib/utils";
 import {
@@ -34,13 +32,11 @@ import {
   useSorotanPeringatanBaru,
 } from "../hooks";
 import type { FilterPeringatan, RingkasanPeringatanDto, StatusPeringatan, TingkatPeringatan } from "../tipe";
+import { KELAS_TOMBOL_ORANYE_MUDA } from "./gaya";
 import { KartuPeringatan } from "./kartu-peringatan";
 
 const PER_HALAMAN = 30;
 const JEDA_CARI_MS = 300;
-
-/** Oranye muda: aksi utama owner di halaman ini, tanpa bersaing dengan oranye penuh tombol simpan. */
-const KELAS_TOMBOL_BATAS = "h-11 border-accent-line bg-accent-subtle text-accent-fg hover:bg-accent-line/40";
 
 /** Di HP daftar tab selebar layar supaya kedua tab mudah ditekan. */
 const KELAS_DAFTAR_TAB = "w-full sm:w-fit";
@@ -58,9 +54,9 @@ const PILIHAN_TINGKAT: { nilai: PilihanTingkat; label: string; Ikon: LucideIcon;
 ];
 
 /** Jumlah per tingkat untuk cabang yang sedang disaring, atau semua cabang bila tidak disaring. */
-function hitungJumlahTingkat(ringkasan: RingkasanPeringatanDto | undefined, cabangId: string): JumlahTingkat {
+function hitungJumlahTingkat(ringkasan: RingkasanPeringatanDto | undefined, cabangId: number | null): JumlahTingkat {
   if (!ringkasan) return { semua: 0, habis: 0, menipis: 0 };
-  const cabang = ringkasan.perCabang.find((c) => String(c.cabangId) === cabangId);
+  const cabang = ringkasan.perCabang.find((c) => c.cabangId === cabangId);
   const semua = cabang ? cabang.jumlah : ringkasan.totalAktif;
   const habis = cabang ? cabang.habis : ringkasan.totalHabis;
   return { semua, habis, menipis: semua - habis };
@@ -118,41 +114,22 @@ function useNilaiTertunda(nilai: string): string {
   return tertunda;
 }
 
-function KotakCari({ kata, ubah }: { kata: string; ubah: (kata: string) => void }) {
-  return (
-    <InputGroup role="search" className="h-11 w-full rounded-md border-border-input bg-surface md:w-80">
-      <InputGroupAddon>
-        <SearchIcon aria-hidden />
-      </InputGroupAddon>
-      <InputGroupInput
-        type="search"
-        value={kata}
-        onChange={(e) => ubah(e.target.value)}
-        placeholder="Cari nama atau kode produk"
-        aria-label="Cari produk"
-        className="h-full"
-      />
-    </InputGroup>
-  );
+/** Pilihan cabang beserta jumlah peringatan aktifnya; null berarti semua cabang. */
+function pilihanCabang(ringkasan: RingkasanPeringatanDto | undefined): Pilihan<number>[] {
+  const cabang = (ringkasan?.perCabang ?? []).map((c) => ({ value: c.cabangId, label: `${c.nama} (${c.jumlah} aktif)` }));
+  return [{ value: null, label: "Semua cabang" }, ...cabang];
 }
 
-function SaringanCabang({ cabangId, ubah }: { cabangId: string; ubah: (v: string) => void }) {
+function SaringanCabang({ cabangId, ubah }: { cabangId: number | null; ubah: (v: number | null) => void }) {
   const ringkasan = useRingkasanPeringatan();
   return (
-    <NativeSelect
-      size="lg"
-      aria-label="Cabang"
-      value={cabangId}
-      onChange={(e) => ubah(e.target.value)}
-      className="w-full md:w-48"
-    >
-      <NativeSelectOption value="">Semua cabang</NativeSelectOption>
-      {(ringkasan.data?.perCabang ?? []).map((c) => (
-        <NativeSelectOption key={c.cabangId} value={String(c.cabangId)}>
-          {c.nama} ({c.jumlah} aktif)
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+    <PilihSaringan
+      label="Cabang"
+      nilai={cabangId}
+      pilihan={pilihanCabang(ringkasan.data)}
+      ganti={ubah}
+      className="md:w-52"
+    />
   );
 }
 
@@ -240,11 +217,11 @@ function DaftarPeringatan(props: PropsDaftar) {
   );
 }
 
-function keFilter(status: StatusPeringatan, kata: string, cabangId: string, tingkat: PilihanTingkat): FilterPeringatan {
+function keFilter(status: StatusPeringatan, kata: string, cabangId: number | null, tingkat: PilihanTingkat): FilterPeringatan {
   return {
     status,
     q: kata.trim() || undefined,
-    cabangId: cabangId ? Number(cabangId) : undefined,
+    cabangId: cabangId ?? undefined,
     tingkat: status === "aktif" && tingkat ? tingkat : undefined,
   };
 }
@@ -255,7 +232,7 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
   const disorot = useSorotanPeringatanBaru();
   const ringkasan = useRingkasanPeringatan();
   const [tab, setTab] = useState<StatusPeringatan>("aktif");
-  const [cabangId, setCabangId] = useState("");
+  const [cabangId, setCabangId] = useState<number | null>(null);
   const [tingkat, setTingkat] = useState<PilihanTingkat>("");
   const [kata, setKata] = useState("");
   const kataDicari = useNilaiTertunda(kata);
@@ -287,7 +264,7 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
         keterangan="Muncul saat stok sama dengan atau di bawah batas minimum, dan tertutup sendiri saat stok kembali naik."
         aksi={
           sudahOwner ? (
-            <Link href="/peringatan/batas" className={cn(buttonVariants({ variant: "outline" }), KELAS_TOMBOL_BATAS)}>
+            <Link href="/peringatan/batas" className={buttonVariants({ variant: "outline", className: KELAS_TOMBOL_ORANYE_MUDA })}>
               <SettingsIcon aria-hidden />
               Atur batas minimum
             </Link>
@@ -310,7 +287,13 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           {tab === "aktif" ? <PilihTingkat nilai={tingkat} jumlah={jumlah} ubah={setTingkat} /> : <span />}
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <KotakCari kata={kata} ubah={setKata} />
+            <KotakCari
+              kata={kata}
+              ubah={setKata}
+              placeholder="Cari nama atau kode produk"
+              label="Cari produk"
+              className="md:w-80"
+            />
             {sudahOwner ? <SaringanCabang cabangId={cabangId} ubah={setCabangId} /> : null}
           </div>
         </div>

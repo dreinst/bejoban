@@ -1,24 +1,34 @@
 "use client";
 
+import { BellRingIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
-import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
+import {
+  KeadaanGalat,
+  KeadaanKosong,
+  KeadaanMemuat,
+  KepalaHalaman,
+  NavigasiHalaman,
+} from "@/features/produk/komponen/keadaan";
+import { KotakCari, PilihSaringan, type Pilihan } from "@/features/produk/komponen/saringan-produk";
 import { pesanGalat } from "@/lib/api-klien";
 import { useDaftarBatas, useSegarkanPeringatanRealtime, useSimpanBatas } from "../hooks";
 import { galatIsianBatas } from "../skema";
 import type { BarisBatasDto, InputBatas } from "../tipe";
-import { BarisBatas } from "./baris-batas";
+import { KartuBatas, TabelBatas, type Isian, type KolomCabang } from "./daftar-batas";
+import { KELAS_TOMBOL_ORANYE_MUDA } from "./gaya";
 
-type Isian = Record<number, string>;
+/** Satu halaman dibatasi supaya mengetik di satu isian tidak merender ulang ribuan baris sekaligus. */
+const PER_HALAMAN = 50;
 
-function cocokPencarian(baris: BarisBatasDto, q: string, kategoriId: string): boolean {
-  if (kategoriId !== "" && String(baris.kategori.id) !== kategoriId) return false;
-  const kata = q.trim().toLowerCase();
+type FilterBatas = { q: string; kategoriId: number | null };
+
+function cocokPencarian(baris: BarisBatasDto, filter: FilterBatas): boolean {
+  if (filter.kategoriId !== null && baris.kategori.id !== filter.kategoriId) return false;
+  const kata = filter.q.trim().toLowerCase();
   if (kata === "") return true;
   return baris.nama.toLowerCase().includes(kata) || baris.kode.toLowerCase().includes(kata);
 }
@@ -37,42 +47,40 @@ function adaIsianTidakSah(isian: Isian): boolean {
   return Object.values(isian).some((teks) => galatIsianBatas(teks) !== null);
 }
 
-function daftarKategori(data: BarisBatasDto[]): { id: number; nama: string }[] {
+function pilihanKategori(data: BarisBatasDto[]): Pilihan<number>[] {
   const peta = new Map(data.map((b) => [b.kategori.id, b.kategori.nama]));
-  return [...peta].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.nama.localeCompare(b.nama));
+  const kategori = [...peta]
+    .map(([id, nama]) => ({ value: id, label: nama }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return [{ value: null, label: "Semua kategori" }, ...kategori];
 }
 
-function Saringan(props: {
-  q: string;
-  setQ: (v: string) => void;
-  kategoriId: string;
-  setKategoriId: (v: string) => void;
-  kategori: { id: number; nama: string }[];
-}) {
+/** Kolom stok mengikuti cabang yang muncul di data, berurutan menurut id (Toko Utama lalu Karanglo). */
+function kolomCabang(data: BarisBatasDto[]): KolomCabang[] {
+  const peta = new Map<number, string>();
+  for (const baris of data) {
+    for (const s of baris.stok) peta.set(s.cabangId, s.nama);
+  }
+  return [...peta].map(([cabangId, nama]) => ({ cabangId, nama })).sort((a, b) => a.cabangId - b.cabangId);
+}
+
+function Saringan(props: { filter: FilterBatas; ubah: (f: Partial<FilterBatas>) => void; kategori: Pilihan<number>[] }) {
   return (
     <div className="flex flex-col gap-3 md:flex-row">
-      <Input
-        type="search"
-        value={props.q}
-        onChange={(e) => props.setQ(e.target.value)}
+      <KotakCari
+        kata={props.filter.q}
+        ubah={(q) => props.ubah({ q })}
         placeholder="Cari nama atau kode produk"
-        aria-label="Cari produk"
-        className="h-11 md:max-w-xs"
+        label="Cari produk"
+        className="md:w-80"
       />
-      <NativeSelect
-        size="lg"
-        aria-label="Kategori"
-        value={props.kategoriId}
-        onChange={(e) => props.setKategoriId(e.target.value)}
-        className="w-full md:w-48"
-      >
-        <NativeSelectOption value="">Semua kategori</NativeSelectOption>
-        {props.kategori.map((k) => (
-          <NativeSelectOption key={k.id} value={String(k.id)}>
-            {k.nama}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <PilihSaringan
+        label="Kategori"
+        nilai={props.filter.kategoriId}
+        pilihan={props.kategori}
+        ganti={(kategoriId) => props.ubah({ kategoriId })}
+        className="md:w-52"
+      />
     </div>
   );
 }
@@ -95,13 +103,50 @@ function BilahSimpan(props: { jumlah: number; tidakSah: boolean; menyimpan: bool
   );
 }
 
+function useFilterBatas(): [FilterBatas, number, (f: Partial<FilterBatas>) => void, (h: number) => void] {
+  const [filter, setFilter] = useState<FilterBatas>({ q: "", kategoriId: null });
+  const [halaman, setHalaman] = useState(1);
+  // Saringan baru selalu mulai dari halaman 1, supaya hasil yang sedikit tidak tersembunyi di halaman kosong.
+  const ubahFilter = (f: Partial<FilterBatas>) => {
+    setFilter((lama) => ({ ...lama, ...f }));
+    setHalaman(1);
+  };
+  return [filter, halaman, ubahFilter, setHalaman];
+}
+
+type PropsDaftarTerlihat = {
+  terlihat: BarisBatasDto[];
+  cabang: KolomCabang[];
+  isian: Isian;
+  ubah: (produkId: number, teks: string) => void;
+  halaman: number;
+  pindah: (halaman: number) => void;
+};
+
+function DaftarTerlihat(props: PropsDaftarTerlihat) {
+  const awal = (props.halaman - 1) * PER_HALAMAN;
+  const potongan = props.terlihat.slice(awal, awal + PER_HALAMAN);
+  if (potongan.length === 0) {
+    return <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci atau kategori lain." />;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-style-body-s text-fg-muted">
+        {awal + 1}–{awal + potongan.length} dari {props.terlihat.length} produk
+      </p>
+      <TabelBatas data={potongan} cabang={props.cabang} isian={props.isian} ubah={props.ubah} />
+      <KartuBatas data={potongan} cabang={props.cabang} isian={props.isian} ubah={props.ubah} />
+      <NavigasiHalaman halaman={props.halaman} total={props.terlihat.length} per={PER_HALAMAN} pindah={props.pindah} />
+    </div>
+  );
+}
+
 function IsiBatas({ data }: { data: BarisBatasDto[] }) {
-  const [q, setQ] = useState("");
-  const [kategoriId, setKategoriId] = useState("");
+  const [filter, halaman, ubahFilter, setHalaman] = useFilterBatas();
   const [isian, setIsian] = useState<Isian>({});
   const simpan = useSimpanBatas();
   const berubah = barisBerubah(data, isian);
-  const terlihat = data.filter((b) => cocokPencarian(b, q, kategoriId));
+  const terlihat = data.filter((b) => cocokPencarian(b, filter));
 
   const kirim = () => {
     simpan.mutate(berubah, {
@@ -114,27 +159,21 @@ function IsiBatas({ data }: { data: BarisBatasDto[] }) {
 
   return (
     <>
-      <Saringan q={q} setQ={setQ} kategoriId={kategoriId} setKategoriId={setKategoriId} kategori={daftarKategori(data)} />
+      <Saringan filter={filter} ubah={ubahFilter} kategori={pilihanKategori(data)} />
       {simpan.isError ? (
         <Alert variant="destructive">
           <AlertTitle>Batas gagal disimpan</AlertTitle>
           <AlertDescription>{pesanGalat(simpan.error)}</AlertDescription>
         </Alert>
       ) : null}
-      {terlihat.length === 0 ? (
-        <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci atau kategori lain." />
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {terlihat.map((b) => (
-            <BarisBatas
-              key={b.produkId}
-              baris={b}
-              isian={isian[b.produkId]}
-              ubah={(teks) => setIsian((lama) => ({ ...lama, [b.produkId]: teks }))}
-            />
-          ))}
-        </ul>
-      )}
+      <DaftarTerlihat
+        terlihat={terlihat}
+        cabang={kolomCabang(data)}
+        isian={isian}
+        ubah={(produkId, teks) => setIsian((lama) => ({ ...lama, [produkId]: teks }))}
+        halaman={halaman}
+        pindah={setHalaman}
+      />
       <BilahSimpan
         jumlah={berubah.length}
         tidakSah={adaIsianTidakSah(isian)}
@@ -157,7 +196,8 @@ export function LayarBatas() {
         judul="Batas minimum stok"
         keterangan="Satu batas per produk, berlaku di semua cabang. Isi 0 untuk mematikan peringatan produk itu."
         aksi={
-          <Link href="/peringatan" className={buttonVariants({ variant: "outline", className: "h-11" })}>
+          <Link href="/peringatan" className={buttonVariants({ variant: "outline", className: KELAS_TOMBOL_ORANYE_MUDA })}>
+            <BellRingIcon aria-hidden />
             Lihat peringatan
           </Link>
         }
