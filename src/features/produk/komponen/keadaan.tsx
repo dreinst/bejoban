@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -64,11 +65,12 @@ export function NavigasiHalaman({ halaman, total, per, pindah }: PropsNavigasi) 
   const jumlahHalaman = Math.max(1, Math.ceil(total / per));
   if (jumlahHalaman === 1) return null;
   return (
-    <nav className="flex items-center justify-between gap-3" aria-label="Halaman">
+    <nav className="grid grid-cols-2 items-center gap-3 md:flex md:justify-between" aria-label="Halaman">
       <Button variant="outline" className="h-11" disabled={halaman <= 1} onClick={() => pindah(halaman - 1)}>
+        <ChevronLeft aria-hidden />
         Sebelumnya
       </Button>
-      <span className="text-style-body-s text-fg-muted">
+      <span className="order-first col-span-2 text-center text-style-body-s text-fg-muted md:order-none">
         Halaman {halaman} dari {jumlahHalaman}
       </span>
       <Button
@@ -78,6 +80,7 @@ export function NavigasiHalaman({ halaman, total, per, pindah }: PropsNavigasi) 
         onClick={() => pindah(halaman + 1)}
       >
         Berikutnya
+        <ChevronRight aria-hidden />
       </Button>
     </nav>
   );

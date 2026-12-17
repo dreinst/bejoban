@@ -1,22 +1,19 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Plus, Tags } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { pesanGalat } from "@/lib/api-klien";
 import type { Peran } from "@/features/auth/peran";
-import { useDaftarKategori, useDaftarProduk, useSegarkanMasterRealtime } from "../hooks";
+import { useDaftarProduk, useSegarkanMasterRealtime } from "../hooks";
 import type { FilterProduk, ProdukDto } from "../tipe";
 import { KartuProduk, TabelProduk, type CabangKolom } from "./daftar-produk";
 import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "./keadaan";
+import { BarisSaringan, SARINGAN_AWAL, type Saringan } from "./saringan-produk";
 
 const JEDA_CARI_MS = 300;
 const PER_HALAMAN = 20;
-
-type Saringan = { kategoriId: string; aktif: string; menipis: boolean };
-const SARINGAN_AWAL: Saringan = { kategoriId: "", aktif: "", menipis: false };
 
 /** Nilai yang baru berubah setelah pengguna berhenti mengetik. */
 function useNilaiTertunda(nilai: string): string {
@@ -31,8 +28,8 @@ function useNilaiTertunda(nilai: string): string {
 function keFilter(q: string, s: Saringan, halaman: number): FilterProduk {
   return {
     q: q.trim() || undefined,
-    kategoriId: s.kategoriId ? Number(s.kategoriId) : undefined,
-    aktif: s.aktif === "true" || s.aktif === "false" ? s.aktif : undefined,
+    kategoriId: s.kategoriId ?? undefined,
+    aktif: s.aktif ?? undefined,
     menipis: s.menipis ? "true" : undefined,
     halaman,
     per: PER_HALAMAN,
@@ -46,69 +43,16 @@ function cabangDariData(data: ProdukDto[]): CabangKolom[] {
   return [...cabang].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.id - b.id);
 }
 
-function BarisSaringan(props: {
-  kata: string;
-  setKata: (v: string) => void;
-  saringan: Saringan;
-  ubah: (s: Partial<Saringan>) => void;
-}) {
-  const kategori = useDaftarKategori();
-  return (
-    <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
-      <Input
-        type="search"
-        value={props.kata}
-        onChange={(e) => props.setKata(e.target.value)}
-        placeholder="Cari kode, nama, merek, ukuran, barcode"
-        aria-label="Cari produk"
-        className="h-11 md:max-w-sm"
-      />
-      <NativeSelect
-        size="lg"
-        aria-label="Kategori"
-        value={props.saringan.kategoriId}
-        onChange={(e) => props.ubah({ kategoriId: e.target.value })}
-        className="w-full md:w-48"
-      >
-        <NativeSelectOption value="">Semua kategori</NativeSelectOption>
-        {(kategori.data ?? []).map((k) => (
-          <NativeSelectOption key={k.id} value={String(k.id)}>
-            {k.nama}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <NativeSelect
-        size="lg"
-        aria-label="Status"
-        value={props.saringan.aktif}
-        onChange={(e) => props.ubah({ aktif: e.target.value })}
-        className="w-full md:w-40"
-      >
-        <NativeSelectOption value="">Semua status</NativeSelectOption>
-        <NativeSelectOption value="true">Aktif</NativeSelectOption>
-        <NativeSelectOption value="false">Nonaktif</NativeSelectOption>
-      </NativeSelect>
-      <Button
-        variant={props.saringan.menipis ? "default" : "outline"}
-        aria-pressed={props.saringan.menipis}
-        onClick={() => props.ubah({ menipis: !props.saringan.menipis })}
-        className="h-11"
-      >
-        Stok menipis
-      </Button>
-    </div>
-  );
-}
-
 function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; pindah: (h: number) => void }) {
   const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
   if (jumlahHalaman === 1) return null;
   return (
-    <nav className="flex items-center justify-between gap-3" aria-label="Halaman">
+    <nav className="grid grid-cols-2 items-center gap-3 md:flex md:justify-between" aria-label="Halaman">
       <Button variant="outline" className="h-11" disabled={halaman <= 1} onClick={() => pindah(halaman - 1)}>
+        <ChevronLeft aria-hidden />
         Sebelumnya
       </Button>
-      <span className="text-style-body-s text-fg-muted">
+      <span className="order-first col-span-2 text-center text-style-body-s text-fg-muted md:order-none">
         Halaman {halaman} dari {jumlahHalaman} · {total} produk
       </span>
       <Button
@@ -118,6 +62,7 @@ function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; 
         onClick={() => pindah(halaman + 1)}
       >
         Berikutnya
+        <ChevronRight aria-hidden />
       </Button>
     </nav>
   );
@@ -127,10 +72,18 @@ function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; 
 function AksiOwner() {
   return (
     <div className="flex flex-wrap gap-2">
-      <Link href="/kategori" className={buttonVariants({ variant: "outline", className: "h-11" })}>
+      <Link
+        href="/kategori"
+        className={buttonVariants({
+          variant: "outline",
+          className: "h-11 border-orange-200 bg-accent-subtle text-accent-fg hover:bg-orange-200/50",
+        })}
+      >
+        <Tags aria-hidden />
         Kelola kategori
       </Link>
       <Link href="/produk/baru" className={buttonVariants({ className: "h-11" })}>
+        <Plus aria-hidden />
         Tambah produk
       </Link>
     </div>
@@ -144,7 +97,7 @@ export function LayarProduk({ peran }: { peran: Peran }) {
   const [halaman, setHalaman] = useState(1);
   const q = useNilaiTertunda(kata);
   const daftar = useDaftarProduk(keFilter(q, saringan, halaman));
-  const adaSaringan = q.trim() !== "" || saringan.kategoriId !== "" || saringan.aktif !== "" || saringan.menipis;
+  const adaSaringan = q.trim() !== "" || saringan.kategoriId !== null || saringan.aktif !== null || saringan.menipis;
 
   const ubahSaringan = (s: Partial<Saringan>) => {
     setSaringan((lama) => ({ ...lama, ...s }));

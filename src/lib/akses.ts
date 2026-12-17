@@ -40,10 +40,15 @@ export function pastikanCabang(sesi: Pick<Sesi, "peran" | "cabangId">, cabangId:
 
 /**
  * Cabang yang dipakai sebuah aksi. Admin selalu cabang dari sesi (nilai dari body diabaikan);
- * owner wajib menyebut cabangnya.
+ * owner wajib menyebut cabangnya. Admin tanpa cabang (data akun rusak) ditolak, bukan diteruskan sebagai null.
  */
 export function cabangAksi(sesi: Pick<Sesi, "peran" | "cabangId">, cabangIdDiminta?: number | null): number {
-  if (sesi.peran === "admin") return sesi.cabangId!;
+  if (sesi.peran === "admin") return cabangAdmin(sesi.cabangId);
   if (!cabangIdDiminta) throw new GalatApi(422, "VALIDASI", "Periksa kembali isian.", { cabangId: "Cabang wajib dipilih" });
   return cabangIdDiminta;
+}
+
+function cabangAdmin(cabangId: number | null): number {
+  if (cabangId === null) throw new GalatApi(403, "DITOLAK", "Akun admin ini belum terhubung ke cabang.");
+  return cabangId;
 }

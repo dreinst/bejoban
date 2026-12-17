@@ -69,6 +69,8 @@ describe("format API", () => {
     assert.deepEqual(ambilHalaman("http://x/api?halaman=3&per=50"), { halaman: 3, per: 50, lewati: 100 });
     assert.deepEqual(ambilHalaman("http://x/api?halaman=-1&per=500"), { halaman: 1, per: 100, lewati: 0 });
     assert.deepEqual(ambilHalaman("http://x/api?halaman=abc&per=0"), { halaman: 1, per: 20, lewati: 0 });
+    assert.deepEqual(ambilHalaman("http://x/api?halaman=2.5&per=10.5"), { halaman: 1, per: 20, lewati: 0 });
+    assert.deepEqual(ambilHalaman("http://x/api?halaman=2&per="), { halaman: 2, per: 20, lewati: 20 });
   });
 
   it("validasi Joi: pesan Bahasa Indonesia per field", () => {
@@ -91,6 +93,11 @@ describe("format API", () => {
     const stok = new Error("Stok kurang");
     stok.name = "GalatStok";
     assert.equal(keGalatApi(stok).status, 422);
+    assert.equal(keGalatApi(stok).message, "Stok kurang");
+    assert.equal(keGalatApi(akses).message, "Kamu tidak punya hak");
+    assert.equal(keGalatApi({ code: "P2025" }).status, 500);
+    assert.equal(keGalatApi(null).status, 500);
+    assert.equal(keGalatApi("teks").status, 500);
     const lain = keGalatApi(new Error("rahasia internal"));
     assert.equal(lain.status, 500);
     assert.ok(!lain.message.includes("rahasia"));

@@ -1,21 +1,26 @@
 "use client";
 
 import { joiResolver } from "@hookform/resolvers/joi";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { opsiJoi } from "@/lib/api";
 import { useBuatKategori, useUbahKategori } from "../hooks";
 import { skemaKategoriBaru } from "../skema";
-import type { InputKategoriBaru, InputKategoriUbah, KategoriDto } from "../tipe";
+import type { InputKategoriBaru, InputKategoriUbah, KategoriDto, TipeKategori } from "../tipe";
 import { terapkanGalatServer } from "./galat-form";
 
 const KOLOM_FORM = ["nama", "tipe"] as const;
+
+const PILIHAN_TIPE: { value: TipeKategori; label: string }[] = [
+  { value: "barang", label: "Barang (memakai stok)" },
+  { value: "jasa", label: "Jasa (tanpa stok)" },
+];
 
 type Props = { buka: boolean; tutup: () => void; kategori: KategoriDto | null };
 
@@ -43,11 +48,14 @@ function FormKategori({ kategori, selesai }: { kategori: KategoriDto | null; sel
   const buat = useBuatKategori();
   const ubah = useUbahKategori();
   const [pesan, setPesan] = useState<string | null>(null);
-  const { register, handleSubmit, setError, formState } = useForm<InputKategoriBaru>({
+  const { register, handleSubmit, setError, control, formState } = useForm<InputKategoriBaru>({
     resolver: joiResolver(skemaKategoriBaru, opsiJoi),
     defaultValues: nilaiAwal(kategori),
   });
   const tipeTerkunci = kategori !== null && kategori.jumlahProduk > 0;
+  // Popup pilihan tipe dipasang di dalam form: Dialog modal menolak klik pada elemen di luar dirinya,
+  // sehingga popup yang dipasang di <body> bisa dibuka tetapi pilihannya tidak bisa diklik.
+  const wadahPilihan = useRef<HTMLFormElement>(null);
 
   const simpan = handleSubmit(async (nilai) => {
     setPesan(null);
@@ -68,7 +76,7 @@ function FormKategori({ kategori, selesai }: { kategori: KategoriDto | null; sel
   });
 
   return (
-    <form onSubmit={simpan} noValidate className="flex flex-col gap-4">
+    <form ref={wadahPilihan} onSubmit={simpan} noValidate className="flex flex-col gap-4">
       {pesan ? (
         <Alert variant="destructive">
           <AlertDescription>{pesan}</AlertDescription>
@@ -84,10 +92,29 @@ function FormKategori({ kategori, selesai }: { kategori: KategoriDto | null; sel
           <label htmlFor="kolom-tipe" className="text-style-label-kolom text-fg-label">
             Tipe
           </label>
-          <NativeSelect id="kolom-tipe" className="w-full" {...register("tipe")}>
-            <NativeSelectOption value="barang">Barang (memakai stok)</NativeSelectOption>
-            <NativeSelectOption value="jasa">Jasa (tanpa stok)</NativeSelectOption>
-          </NativeSelect>
+          <Controller
+            control={control}
+            name="tipe"
+            render={({ field }) => (
+              <Select
+                items={PILIHAN_TIPE}
+                value={field.value}
+                onValueChange={(v) => (v === null ? undefined : field.onChange(v))}
+                inputRef={field.ref}
+              >
+                <SelectTrigger id="kolom-tipe" onBlur={field.onBlur} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent container={wadahPilihan}>
+                  {PILIHAN_TIPE.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
         </div>
       )}
       <DialogFooter>

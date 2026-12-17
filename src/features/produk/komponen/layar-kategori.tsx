@@ -1,77 +1,30 @@
 "use client";
 
+import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { toast } from "@/components/ui/toast";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { pesanGalat } from "@/lib/api-klien";
-import { useDaftarKategori, useSegarkanMasterRealtime, useUbahKategori } from "../hooks";
+import { useDaftarKategori, useSegarkanMasterRealtime } from "../hooks";
 import type { KategoriDto } from "../tipe";
 import { DialogKategori } from "./dialog-kategori";
+import { KartuKategori, TabelKategori } from "./daftar-kategori";
 import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "./keadaan";
 
 type Dialog = { buka: boolean; kategori: KategoriDto | null };
 
-function SaklarAktif({ kategori }: { kategori: KategoriDto }) {
-  const ubah = useUbahKategori();
-  const ganti = async (aktif: boolean) => {
-    try {
-      await ubah.mutateAsync({ id: kategori.id, aktif });
-    } catch (galat) {
-      toast.add({ title: "Status gagal diubah", description: pesanGalat(galat), type: "error" });
-    }
-  };
-  return (
-    <label className="flex min-h-11 items-center gap-2">
-      <Switch checked={kategori.aktif} disabled={ubah.isPending} onCheckedChange={(v) => ganti(v)} />
-      <span className="text-style-body-s">{kategori.aktif ? "Aktif" : "Nonaktif"}</span>
-    </label>
-  );
-}
-
-function TabelKategori({ data, ubah }: { data: KategoriDto[]; ubah: (k: KategoriDto) => void }) {
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Nama</TableHead>
-          <TableHead>Tipe</TableHead>
-          <TableHead angka>Produk</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>
-            <span className="sr-only">Aksi</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {data.map((k) => (
-          <TableRow key={k.id}>
-            <TableCell className="text-style-body-m-strong">{k.nama}</TableCell>
-            <TableCell>
-              <Badge variant={k.tipe === "barang" ? "secondary" : "outline"}>{k.tipe}</Badge>
-            </TableCell>
-            <TableCell angka>{k.jumlahProduk}</TableCell>
-            <TableCell>
-              <SaklarAktif kategori={k} />
-            </TableCell>
-            <TableCell>
-              <Button variant="ghost" className="h-11" onClick={() => ubah(k)}>
-                Ubah
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
+/** Kategori sedikit dan semuanya sudah dimuat, jadi pencarian cukup di klien. */
+function saringKategori(data: KategoriDto[], kata: string): KategoriDto[] {
+  const dicari = kata.trim().toLocaleLowerCase("id-ID");
+  if (dicari === "") return data;
+  return data.filter((k) => k.nama.toLocaleLowerCase("id-ID").includes(dicari));
 }
 
 export function LayarKategori() {
   useSegarkanMasterRealtime();
   const daftar = useDaftarKategori();
+  const [kata, setKata] = useState("");
   const [dialog, setDialog] = useState<Dialog>({ buka: false, kategori: null });
   const bukaBaru = () => setDialog({ buka: true, kategori: null });
 
@@ -89,7 +42,24 @@ export function LayarKategori() {
           </Button>
         }
       />
-      <IsiKategori daftar={daftar} ubah={(k) => setDialog({ buka: true, kategori: k })} tambah={bukaBaru} />
+      <InputGroup className="h-11 md:max-w-sm">
+        <InputGroupAddon>
+          <SearchIcon aria-hidden />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          value={kata}
+          onChange={(e) => setKata(e.target.value)}
+          placeholder="Cari nama kategori"
+          aria-label="Cari kategori"
+        />
+      </InputGroup>
+      <IsiKategori
+        daftar={daftar}
+        kata={kata}
+        ubah={(k) => setDialog({ buka: true, kategori: k })}
+        tambah={bukaBaru}
+      />
       <DialogKategori
         buka={dialog.buka}
         kategori={dialog.kategori}
@@ -101,6 +71,7 @@ export function LayarKategori() {
 
 function IsiKategori(props: {
   daftar: ReturnType<typeof useDaftarKategori>;
+  kata: string;
   ubah: (k: KategoriDto) => void;
   tambah: () => void;
 }) {
@@ -120,5 +91,14 @@ function IsiKategori(props: {
       />
     );
   }
-  return <TabelKategori data={daftar.data} ubah={props.ubah} />;
+  const tampil = saringKategori(daftar.data, props.kata);
+  if (tampil.length === 0) {
+    return <KeadaanKosong judul="Kategori tidak ditemukan" keterangan="Coba kata kunci lain." />;
+  }
+  return (
+    <>
+      <TabelKategori data={tampil} ubah={props.ubah} />
+      <KartuKategori data={tampil} ubah={props.ubah} />
+    </>
+  );
 }
