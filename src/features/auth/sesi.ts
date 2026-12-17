@@ -4,14 +4,17 @@ import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { catatAktivitas } from "./log";
-import { bolehBukaHalaman, type Sesi } from "./peran";
+import { bolehBukaHalaman, sesiMasihSesuai, type Sesi } from "./peran";
 import { bacaToken, buatToken, NAMA_COOKIE, opsiCookie } from "./token";
 
-export type SesiLengkap = Sesi & { namaCabang: string | null };
+/** `nama` boleh kosong untuk akun lama; tampilkan lewat `namaTampil` (peran.ts). */
+export type SesiLengkap = Sesi & { nama: string | null; namaCabang: string | null };
 
 /**
  * Sesi yang sah untuk permintaan ini, atau null. Token dicek lalu akun dibaca ulang dari database, jadi akun yang
  * dinonaktifkan, dihapus, atau diubah peran dan cabangnya langsung kehilangan akses walau tokennya masih berlaku.
+ * Peran atau cabang yang berubah membuat sesi berakhir (lihat `sesiMasihSesuai`), sehingga pengguna masuk ulang
+ * dan proxy mendapat token baru.
  * Dibungkus `cache` supaya layout, halaman, dan komponen di satu permintaan hanya membaca database sekali.
  */
 export const ambilSesi = cache(async (): Promise<SesiLengkap | null> => {
@@ -19,14 +22,24 @@ export const ambilSesi = cache(async (): Promise<SesiLengkap | null> => {
   if (hasil.status !== "sah") return null;
   const akun = await db.pengguna.findUnique({
     where: { id: hasil.isi.uid },
-    select: { id: true, username: true, peran: true, cabangId: true, aktif: true, cabang: { select: { nama: true } } },
+    select: {
+      id: true,
+      username: true,
+      nama: true,
+      peran: true,
+      cabangId: true,
+      aktif: true,
+      cabang: { select: { nama: true } },
+    },
   });
   if (!akun || !akun.aktif) return null;
   // Admin tanpa cabang adalah data rusak: tolak daripada memberi akses lintas cabang.
   if (akun.peran === "admin" && akun.cabangId === null) return null;
+  if (!sesiMasihSesuai(hasil.isi, akun)) return null;
   return {
     uid: akun.id,
     username: akun.username,
+    nama: akun.nama,
     peran: akun.peran,
     cabangId: akun.peran === "owner" ? null : akun.cabangId,
     namaCabang: akun.cabang?.nama ?? null,
