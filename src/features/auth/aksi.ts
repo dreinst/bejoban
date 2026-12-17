@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { pembatasMasuk } from "./batas-percobaan";
 import { catatAktivitas } from "./log";
-import { tujuanSesudahMasuk } from "./peran";
+import { alasanTolakAkun, tujuanSesudahMasuk } from "./peran";
 import { ambilSesi, hapusSesi, simpanSesi } from "./sesi";
 
 export type HasilMasuk =
@@ -38,8 +38,9 @@ export async function masuk(_sebelum: HasilMasuk, form: FormData): Promise<Hasil
     return { jenis: "salah", sisa: hasil.sisa, username };
   }
   // Status nonaktif hanya dibuka kepada yang tahu sandinya.
-  if (!akun.aktif) return { jenis: "nonaktif", username };
-  if (akun.peran === "admin" && akun.cabangId === null) {
+  const tolak = alasanTolakAkun(akun);
+  if (tolak === "nonaktif") return { jenis: "nonaktif", username };
+  if (tolak === "tanpa-cabang") {
     return { jenis: "isian", pesan: "Akun admin ini belum terhubung ke cabang. Hubungi owner.", username };
   }
 

@@ -85,6 +85,21 @@ export function tujuanSesudahMasuk(sesi: Pick<Sesi, "peran">, ke: string | null 
 }
 
 /**
+ * Alasan akun tidak boleh masuk atau memakai sesinya, atau null kalau boleh. Dipakai form masuk dan `ambilSesi`,
+ * jadi akun yang dinonaktifkan owner ditolak saat masuk dan sesi yang sedang berjalan ikut berakhir.
+ */
+export function alasanTolakAkun(akun: {
+  aktif: boolean;
+  peran: Peran;
+  cabangId: number | null;
+}): "nonaktif" | "tanpa-cabang" | null {
+  if (!akun.aktif) return "nonaktif";
+  // Admin tanpa cabang adalah data rusak: tolak daripada memberi akses lintas cabang.
+  if (akun.peran === "admin" && akun.cabangId === null) return "tanpa-cabang";
+  return null;
+}
+
+/**
  * Token membawa peran dan cabang saat masuk, dan proxy memakai isi token itu untuk lapis pertama. Kalau owner
  * mengubah peran atau cabang akun, token lama tidak lagi cocok dengan database, jadi sesinya dianggap berakhir
  * dan pengguna masuk ulang. Tanpa ini, admin yang dinaikkan jadi owner tetap ditolak proxy sampai keluar sendiri.

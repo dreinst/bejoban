@@ -4,7 +4,7 @@ import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { catatAktivitas } from "./log";
-import { bolehBukaHalaman, sesiMasihSesuai, type Sesi } from "./peran";
+import { alasanTolakAkun, bolehBukaHalaman, sesiMasihSesuai, type Sesi } from "./peran";
 import { bacaToken, buatToken, NAMA_COOKIE, opsiCookie } from "./token";
 
 /** `nama` boleh kosong untuk akun lama; tampilkan lewat `namaTampil` (peran.ts). */
@@ -32,10 +32,7 @@ export const ambilSesi = cache(async (): Promise<SesiLengkap | null> => {
       cabang: { select: { nama: true } },
     },
   });
-  if (!akun || !akun.aktif) return null;
-  // Admin tanpa cabang adalah data rusak: tolak daripada memberi akses lintas cabang.
-  if (akun.peran === "admin" && akun.cabangId === null) return null;
-  if (!sesiMasihSesuai(hasil.isi, akun)) return null;
+  if (!akun || alasanTolakAkun(akun) || !sesiMasihSesuai(hasil.isi, akun)) return null;
   return {
     uid: akun.id,
     username: akun.username,
