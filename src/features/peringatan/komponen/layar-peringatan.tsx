@@ -38,8 +38,11 @@ import { KartuPeringatan } from "./kartu-peringatan";
 const PER_HALAMAN = 30;
 const JEDA_CARI_MS = 300;
 
-/** Di HP daftar tab selebar layar supaya kedua tab mudah ditekan. */
-const KELAS_DAFTAR_TAB = "w-full sm:w-fit";
+/**
+ * Di HP daftar tab selebar layar dan lebih tinggi, supaya tiap tab setinggi 44 px (bingkai dan padding daftar
+ * memakan 9 px). Tinggi bawaan diatur lewat varian group-data, jadi penggantinya memakai varian yang sama.
+ */
+const KELAS_DAFTAR_TAB = "w-full max-sm:group-data-horizontal/tabs:h-[3.375rem] sm:w-fit";
 const KELAS_TAB = "flex-1 sm:flex-none";
 const KELAS_ANGKA_TAB =
   "grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-style-caption-strong leading-none tracking-normal text-on-accent";
@@ -174,7 +177,6 @@ function KosongPeringatan(props: PropsKosong) {
 type PropsDaftar = {
   filter: FilterPeringatan;
   disorot: ReadonlySet<number>;
-  tampilkanCabang: boolean;
   adaSaringan: boolean;
   hapusSaringan: () => void;
 };
@@ -208,7 +210,7 @@ function DaftarPeringatan(props: PropsDaftar) {
       >
         {data.map((p) => (
           <li key={p.id}>
-            <KartuPeringatan p={p} disorot={props.disorot.has(p.id)} tampilkanCabang={props.tampilkanCabang} />
+            <KartuPeringatan p={p} disorot={props.disorot.has(p.id)} />
           </li>
         ))}
       </ul>
@@ -250,7 +252,6 @@ export function LayarPeringatan({ peran }: { peran: Peran }) {
       <DaftarPeringatan
         filter={filter}
         disorot={disorot}
-        tampilkanCabang={sudahOwner}
         adaSaringan={adaSaringan}
         hapusSaringan={hapusSaringan}
       />

@@ -13,7 +13,8 @@ import {
   KepalaHalaman,
   NavigasiHalaman,
 } from "@/features/produk/komponen/keadaan";
-import { KotakCari, PilihSaringan, type Pilihan } from "@/features/produk/komponen/saringan-produk";
+import { KotakCari, PilihSaringan, pilihanKategori } from "@/features/produk/komponen/saringan-produk";
+import { useDaftarKategori } from "@/features/produk/hooks";
 import { pesanGalat } from "@/lib/api-klien";
 import { useDaftarBatas, useSegarkanPeringatanRealtime, useSimpanBatas } from "../hooks";
 import { galatIsianBatas } from "../skema";
@@ -47,14 +48,6 @@ function adaIsianTidakSah(isian: Isian): boolean {
   return Object.values(isian).some((teks) => galatIsianBatas(teks) !== null);
 }
 
-function pilihanKategori(data: BarisBatasDto[]): Pilihan<number>[] {
-  const peta = new Map(data.map((b) => [b.kategori.id, b.kategori.nama]));
-  const kategori = [...peta]
-    .map(([id, nama]) => ({ value: id, label: nama }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  return [{ value: null, label: "Semua kategori" }, ...kategori];
-}
-
 /** Kolom stok mengikuti cabang yang muncul di data, berurutan menurut id (Toko Utama lalu Karanglo). */
 function kolomCabang(data: BarisBatasDto[]): KolomCabang[] {
   const peta = new Map<number, string>();
@@ -64,7 +57,10 @@ function kolomCabang(data: BarisBatasDto[]): KolomCabang[] {
   return [...peta].map(([cabangId, nama]) => ({ cabangId, nama })).sort((a, b) => a.cabangId - b.cabangId);
 }
 
-function Saringan(props: { filter: FilterBatas; ubah: (f: Partial<FilterBatas>) => void; kategori: Pilihan<number>[] }) {
+/** Halaman batas hanya berisi produk barang, jadi kategori jasa tidak ditawarkan. */
+function Saringan(props: { filter: FilterBatas; ubah: (f: Partial<FilterBatas>) => void }) {
+  const kategori = useDaftarKategori();
+  const kategoriBarang = (kategori.data ?? []).filter((k) => k.tipe === "barang");
   return (
     <div className="flex flex-col gap-3 md:flex-row">
       <KotakCari
@@ -77,7 +73,7 @@ function Saringan(props: { filter: FilterBatas; ubah: (f: Partial<FilterBatas>) 
       <PilihSaringan
         label="Kategori"
         nilai={props.filter.kategoriId}
-        pilihan={props.kategori}
+        pilihan={pilihanKategori(kategoriBarang)}
         ganti={(kategoriId) => props.ubah({ kategoriId })}
         className="md:w-52"
       />
@@ -159,7 +155,7 @@ function IsiBatas({ data }: { data: BarisBatasDto[] }) {
 
   return (
     <>
-      <Saringan filter={filter} ubah={ubahFilter} kategori={pilihanKategori(data)} />
+      <Saringan filter={filter} ubah={ubahFilter} />
       {simpan.isError ? (
         <Alert variant="destructive">
           <AlertTitle>Batas gagal disimpan</AlertTitle>

@@ -101,9 +101,9 @@ function SaklarMenipis({ aktif, ganti }: { aktif: boolean; ganti: (aktif: boolea
 
 /**
  * Kategori nonaktif tetap bisa dipilih karena produk lamanya masih tampil di daftar, tetapi ditaruh
- * di bawah dan diberi badge supaya tidak dikira masih aktif.
+ * di bawah dan diberi badge supaya tidak dikira masih aktif. Dipakai juga halaman batas minimum.
  */
-function pilihanKategori(kategori: KategoriDto[]): Pilihan<number>[] {
+export function pilihanKategori(kategori: KategoriDto[]): Pilihan<number>[] {
   const aktif = kategori.filter((k) => k.aktif).map((k) => ({ value: k.id, label: k.nama }));
   const nonaktif = kategori
     .filter((k) => !k.aktif)

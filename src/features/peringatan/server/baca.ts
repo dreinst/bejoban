@@ -78,13 +78,13 @@ type BarisPeringatan = Prisma.PeringatanStokGetPayload<{ select: typeof pilihPer
 async function stokPerProduk(klien: KlienBaca, produkId: number[]): Promise<Map<number, StokCabangLainDto[]>> {
   const baris = await klien.stokCabang.findMany({
     where: { produkId: { in: produkId } },
-    select: { produkId: true, cabangId: true, jumlah: true, cabang: { select: { nama: true } } },
+    select: { produkId: true, cabangId: true, jumlah: true, batasMinimum: true, cabang: { select: { nama: true } } },
     orderBy: { cabangId: "asc" },
   });
   const peta = new Map<number, StokCabangLainDto[]>();
   for (const b of baris) {
     const daftar = peta.get(b.produkId) ?? [];
-    daftar.push({ cabangId: b.cabangId, nama: b.cabang.nama, jumlah: b.jumlah });
+    daftar.push({ cabangId: b.cabangId, nama: b.cabang.nama, jumlah: b.jumlah, batas: b.batasMinimum });
     peta.set(b.produkId, daftar);
   }
   return peta;

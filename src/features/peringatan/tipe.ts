@@ -17,7 +17,8 @@ export type FilterPeringatan = {
   per?: number;
 };
 
-export type StokCabangLainDto = { cabangId: number; nama: string; jumlah: number };
+/** `batas` ikut dikirim supaya status cabang lain (aman/menipis/habis) dihitung dengan batasnya sendiri. */
+export type StokCabangLainDto = { cabangId: number; nama: string; jumlah: number; batas: number };
 
 /** `jumlah` adalah stok saat ini di stok_cabang, bukan jumlah saat peringatan dibuat. */
 export type PeringatanDto = {
