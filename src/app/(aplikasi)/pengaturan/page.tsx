@@ -5,7 +5,7 @@ import { daftarArea } from "@/lib/area";
 
 // Menu "Pengaturan" owner di Figma: pengguna, kategori, batas stok minimum, impor data historis.
 // Isi tiap area dikerjakan pemiliknya; halaman ini hanya pintu masuknya.
-const BAGIAN = ["/produk", "/kategori", "/peringatan", "/laporan", "/log"];
+const BAGIAN = ["/pengguna", "/produk", "/kategori", "/peringatan", "/laporan", "/log"];
 
 function Isi() {
   const area = BAGIAN.map((p) => daftarArea.find((a) => a.path === p)).filter((a) => a !== undefined);
@@ -17,18 +17,6 @@ function Isi() {
         <p className="text-style-body-m text-fg-muted">Hanya untuk owner.</p>
       </div>
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <Badge nada="garis" className="w-fit">
-              Belum dikerjakan
-            </Badge>
-            <CardTitle>Pengguna</CardTitle>
-            <CardDescription>UC-12 (pengguna)</CardDescription>
-          </CardHeader>
-          <p className="text-style-body-s text-fg-muted">
-            Buat akun admin cabang, ganti sandi, dan nonaktifkan akun. Sementara ini akun dibuat lewat seed.
-          </p>
-        </Card>
         {area.map((a) => (
           <Link key={a.path} href={a.path} className="rounded-lg">
             <Card className="h-full transition-colors hover:bg-hover">

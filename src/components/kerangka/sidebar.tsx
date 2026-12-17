@@ -74,15 +74,25 @@ function MenuPengguna({ nama, keterangan, keluar }: Pick<Props, "nama" | "ketera
   return (
     <div className="relative border-t border-white/10 px-4 py-3">
       {buka ? (
-        <form action={keluar} className="absolute inset-x-3 bottom-full mb-2">
-          <button
-            type="submit"
-            className="flex h-10 w-full items-center gap-2 rounded-lg bg-gray-850 px-3 text-[14px] text-paper shadow-melayang hover:bg-gray-800"
+        <div className="absolute inset-x-3 bottom-full mb-2 flex flex-col gap-1 rounded-lg bg-gray-850 p-1 shadow-melayang">
+          <Link
+            href="/akun"
+            onClick={() => setBuka(false)}
+            className="flex h-10 w-full items-center gap-2 rounded-md px-3 text-[14px] text-paper hover:bg-gray-800"
           >
-            <Ikon nama="keluar" />
-            Keluar
-          </button>
-        </form>
+            <Ikon nama="pengaturan" />
+            Akun saya dan ganti sandi
+          </Link>
+          <form action={keluar}>
+            <button
+              type="submit"
+              className="flex h-10 w-full items-center gap-2 rounded-md px-3 text-[14px] text-paper hover:bg-gray-800"
+            >
+              <Ikon nama="keluar" />
+              Keluar
+            </button>
+          </form>
+        </div>
       ) : null}
       <button
         type="button"
