@@ -43,27 +43,49 @@ async function main() {
   const pcs = await prisma.satuan.findUniqueOrThrow({ where: { nama: "pcs" } });
   const karton = await prisma.satuan.findUniqueOrThrow({ where: { nama: "karton" } });
 
-  // Akun uji
+  // Akun uji. Nama orangnya fiktif.
+  const NAMA_CONTOH = {
+    "owner.contoh": "Bejo Santoso",
+    "admin.batu.contoh": "Rina Wulandari",
+    "admin.karanglo.contoh": "Dimas Pratama",
+  };
   const owner = await prisma.pengguna.upsert({
     where: { username: "owner.contoh" },
     update: { passwordHash: hash },
-    create: { username: "owner.contoh", passwordHash: hash, peran: "owner", cabangId: null },
+    create: {
+      username: "owner.contoh",
+      nama: NAMA_CONTOH["owner.contoh"],
+      passwordHash: hash,
+      peran: "owner",
+      cabangId: null,
+    },
   });
   await prisma.pengguna.upsert({
     where: { username: "admin.batu.contoh" },
     update: { passwordHash: hash },
-    create: { username: "admin.batu.contoh", passwordHash: hash, peran: "admin", cabangId: batu.id },
+    create: {
+      username: "admin.batu.contoh",
+      nama: NAMA_CONTOH["admin.batu.contoh"],
+      passwordHash: hash,
+      peran: "admin",
+      cabangId: batu.id,
+    },
   });
   await prisma.pengguna.upsert({
     where: { username: "admin.karanglo.contoh" },
     update: { passwordHash: hash },
     create: {
       username: "admin.karanglo.contoh",
+      nama: NAMA_CONTOH["admin.karanglo.contoh"],
       passwordHash: hash,
       peran: "admin",
       cabangId: karanglo.id,
     },
   });
+  // Database lama yang dibuat sebelum kolom nama ada: isi nama hanya kalau masih kosong, jangan timpa nama yang sudah diubah.
+  for (const [username, nama] of Object.entries(NAMA_CONTOH)) {
+    await prisma.pengguna.updateMany({ where: { username, nama: null }, data: { nama } });
+  }
 
   // Kategori
   const daftarKategori = [
