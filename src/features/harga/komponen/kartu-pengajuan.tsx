@@ -2,51 +2,59 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { id as lokalIndonesia } from "date-fns/locale";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon, StoreIcon } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { formatRupiah } from "@/lib/rupiah";
-import { cn } from "@/lib/utils";
-import { formatWaktuWIB } from "@/lib/waktu";
 import type { PengajuanRingkasDto } from "../tipe";
-import { LABEL_STATUS, LABEL_TIPE, VARIAN_STATUS } from "./label";
+import { ChipSelisih } from "./chip-selisih";
+import { LABEL_TIPE } from "./label";
 
-function keteranganWaktu(iso: string): string {
-  return `${formatDistanceToNow(iso, { addSuffix: true, locale: lokalIndonesia })} · ${formatWaktuWIB(iso)}`;
+function relatif(iso: string): string {
+  return formatDistanceToNow(iso, { addSuffix: true, locale: lokalIndonesia });
 }
 
-function PerbandinganHarga({ p }: { p: PengajuanRingkasDto }) {
-  const sudahNaik = Number(p.hargaBaru) > Number(p.hargaLama);
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-style-body-m">
-      <span className="text-fg-muted line-through decoration-1">{formatRupiah(p.hargaLama)}</span>
-      <ArrowRightIcon aria-label="menjadi" className="size-4 text-fg-muted" />
-      <span className={cn("text-style-h3", sudahNaik ? "text-fg" : "text-warning-fg")}>{formatRupiah(p.hargaBaru)}</span>
-    </p>
-  );
+/** Yang menunggu menyebut kapan diajukan; yang sudah diputuskan menyebut kapan diputuskan. */
+function teksWaktu(p: PengajuanRingkasDto): string {
+  if (p.diputuskan) return `Diputuskan ${relatif(p.diputuskan)} · diajukan ${p.pengaju.username}`;
+  return `Diajukan ${p.pengaju.username} · ${relatif(p.dibuat)}`;
 }
 
-/** Satu kartu di /harga. Seluruh kartu bisa diklik ke detail. */
+/**
+ * Satu kartu di /harga; seluruh kartu menuju detail, tempat owner melihat margin sebelum memutuskan.
+ * Status tidak ditulis di kartu karena tab sudah memisahkannya.
+ */
 export function KartuPengajuan({ p }: { p: PengajuanRingkasDto }) {
   return (
     <Link
       href={`/harga/${p.id}`}
-      className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-4 outline-none transition-colors hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-focus-ring"
+      className="group flex h-full flex-col gap-3 rounded-lg border border-border-default bg-surface p-4 outline-none transition-colors hover:border-border-input hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-focus-ring"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="text-style-body-m-strong">{p.produk.nama}</h2>
-          <span className="text-style-caption text-fg-muted">{p.produk.kode}</span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-style-body-m-strong break-words">{p.produk.nama}</h2>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-style-caption text-fg-muted">
+            {p.produk.kode}
+            <span aria-hidden>·</span>
+            <StoreIcon aria-hidden className="size-4" />
+            {p.cabang.nama}
+          </p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge variant="gelap">{p.cabang.nama}</Badge>
-          <Badge variant={VARIAN_STATUS[p.status]}>{LABEL_STATUS[p.status]}</Badge>
-        </div>
+        <ChipSelisih hargaLama={p.hargaLama} hargaBaru={p.hargaBaru} />
       </div>
-      <PerbandinganHarga p={p} />
-      <p className="text-style-caption text-fg-muted">
-        {LABEL_TIPE[p.tipe]} · oleh {p.pengaju.username} · {keteranganWaktu(p.dibuat)}
+      <p className="flex flex-wrap items-center gap-x-2">
+        <span className="text-style-body-m text-fg-muted line-through decoration-1">{formatRupiah(p.hargaLama)}</span>
+        <ArrowRightIcon aria-label="menjadi" className="size-4 text-fg-muted" />
+        <span className="text-style-angka-total">{formatRupiah(p.hargaBaru)}</span>
       </p>
+      <div className="mt-auto flex items-center gap-2 border-t border-border-default pt-3 text-style-caption text-fg-muted">
+        <span className="min-w-0 flex-1">
+          {LABEL_TIPE[p.tipe]} · {teksWaktu(p)}
+        </span>
+        <span className="flex shrink-0 items-center text-fg group-hover:underline">
+          Detail
+          <ChevronRightIcon aria-hidden className="size-4" />
+        </span>
+      </div>
     </Link>
   );
 }

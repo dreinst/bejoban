@@ -14,7 +14,7 @@ import {
 } from "../src/lib/api";
 import { formatNomor } from "../src/lib/nomor";
 import { bolehTerima, dengarEvent, kirimEvent, ruangSesi } from "../src/lib/realtime";
-import { bulatkanRupiah, formatRupiah } from "../src/lib/rupiah";
+import { bacaAngkaRupiah, bulatkanRupiah, formatRupiah, pisahRibuan } from "../src/lib/rupiah";
 import { awalHariWIB, tanggalNomorWIB, tanggalWIB } from "../src/lib/waktu";
 
 // Intl memakai spasi biasa di "Rp 850.000" (kita yang menulis "Rp "), titik sebagai pemisah ribuan.
@@ -37,6 +37,30 @@ describe("rupiah", () => {
     assert.equal(bulatkanRupiah(perPcs).toString(), "8333");
     assert.equal(bulatkanRupiah(new Prisma.Decimal("8333.5")).toString(), "8334");
     assert.equal(bulatkanRupiah(new Prisma.Decimal("8333.9"), "bawah").toString(), "8333");
+  });
+});
+
+describe("isian rupiah", () => {
+  it("pisahRibuan memberi titik ribuan tanpa awalan Rp", () => {
+    assert.equal(pisahRibuan(100000), "100.000");
+    assert.equal(pisahRibuan(1500000), "1.500.000");
+    assert.equal(pisahRibuan(0), "0");
+    assert.equal(pisahRibuan(undefined), "");
+    assert.equal(pisahRibuan(Number.NaN), "");
+  });
+
+  it("bacaAngkaRupiah membuang selain digit dan membatasi 12 digit", () => {
+    assert.equal(bacaAngkaRupiah("100000"), 100000);
+    assert.equal(bacaAngkaRupiah("1.500.000"), 1500000);
+    assert.equal(bacaAngkaRupiah("Rp 1,500,000"), 1500000);
+    assert.equal(bacaAngkaRupiah("0050"), 50);
+    assert.equal(bacaAngkaRupiah(""), undefined);
+    assert.equal(bacaAngkaRupiah("Rp ."), undefined);
+    assert.equal(bacaAngkaRupiah("1234567890123"), 123456789012);
+  });
+
+  it("format lalu baca kembali menghasilkan angka yang sama", () => {
+    for (const n of [1, 999, 1000, 950000, 999999999999]) assert.equal(bacaAngkaRupiah(pisahRibuan(n)), n);
   });
 });
 

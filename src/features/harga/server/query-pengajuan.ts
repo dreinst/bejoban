@@ -21,9 +21,11 @@ type Halaman = { per: number; lewati: number };
 const TIPE_HARGA_BATCH: TipePengajuan[] = ["restock", "ubah_batch"];
 
 /** Admin selalu cabangnya sendiri; owner boleh menyaring cabang mana pun. */
+/** Admin selalu cabangnya sendiri; meminta cabang lain secara tegas ditolak 403, bukan dialihkan diam-diam. */
 function cabangYangDilihat(sesi: Pick<Sesi, "peran" | "cabangId">, cabangIdFilter?: number): number | undefined {
-  if (sesi.peran === "admin") return sesi.cabangId ?? undefined;
-  return cabangIdFilter;
+  if (sesi.peran !== "admin") return cabangIdFilter;
+  if (cabangIdFilter !== undefined) pastikanCabang(sesi, cabangIdFilter);
+  return sesi.cabangId ?? undefined;
 }
 
 const pilihRingkas = {
@@ -66,6 +68,8 @@ function syaratDaftar(sesi: Sesi, filter: FilterPengajuan): Prisma.PengajuanHarg
   if (filter.status) syarat.status = filter.status;
   const cabangId = cabangYangDilihat(sesi, filter.cabangId);
   if (cabangId !== undefined) syarat.batch = { cabangId };
+  const q = filter.q?.trim();
+  if (q) syarat.produk = { OR: [{ nama: { contains: q } }, { kode: { contains: q } }] };
   return syarat;
 }
 

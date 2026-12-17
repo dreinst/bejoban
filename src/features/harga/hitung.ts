@@ -6,9 +6,16 @@
 const SATU_DESIMAL = 10;
 const PERSEN = 100;
 
-/** Bulatkan ke satu angka di belakang koma: 14.2857 → 14.3. */
+/**
+ * Bulatkan ke satu angka di belakang koma, setengah menjauhi nol: 14,25 → 14,3 dan −14,25 → −14,3.
+ * `Math.round` saja membulatkan setengah ke arah plus, sehingga margin negatif (cuci gudang) −14,25 menjadi −14,2.
+ */
 export function bulatSatuDesimal(nilai: number): number {
-  return Math.round(nilai * SATU_DESIMAL) / SATU_DESIMAL;
+  const satuan = Math.round(Math.abs(nilai) * SATU_DESIMAL);
+  // Tanpa ini −0,04 menjadi −0 dan tampil "−0%".
+  if (satuan === 0) return 0;
+  const tanda = nilai < 0 ? -1 : 1;
+  return (tanda * satuan) / SATU_DESIMAL;
 }
 
 export type Selisih = { selisih: number; selisihPersen: number };

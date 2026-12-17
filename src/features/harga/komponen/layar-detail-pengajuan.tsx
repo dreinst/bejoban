@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftIcon, ArrowRightIcon, InfoIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -11,15 +12,35 @@ import { pesanGalat } from "@/lib/api-klien";
 import { formatRupiah } from "@/lib/rupiah";
 import { formatWaktuWIB } from "@/lib/waktu";
 import { useDetailPengajuan, useSegarkanPengajuanRealtime } from "../hooks";
-import type { PengajuanDetailDto } from "../tipe";
+import type { PengajuanDetailDto, StatusPengajuan } from "../tipe";
+import { ChipSelisih } from "./chip-selisih";
 import { DialogKeputusan } from "./dialog-keputusan";
-import { LABEL_STATUS, LABEL_TIPE, teksSelisih, VARIAN_STATUS } from "./label";
+import { LABEL_STATUS, LABEL_TIPE, VARIAN_STATUS } from "./label";
 
+const KELAS_KARTU = "flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 md:p-5";
+
+/** Label di kiri dan nilai di kanan, juga di HP, supaya daftar tidak memanjang ke bawah. */
 function Baris({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
+    <div className="flex items-baseline justify-between gap-4 py-2">
       <dt className="text-style-body-s text-fg-muted">{label}</dt>
-      <dd className="text-style-body-m sm:text-right">{children}</dd>
+      <dd className="text-right text-style-body-m-strong">{children}</dd>
+    </div>
+  );
+}
+
+function JudulBagian({ children }: { children: ReactNode }) {
+  return <h2 className="text-style-h3">{children}</h2>;
+}
+
+/** Teks bebas (alasan, catatan owner) dibedakan dari data dengan garis di kiri. */
+function Kutipan({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-style-body-s text-fg-muted">{label}</span>
+      <blockquote className="whitespace-pre-line rounded-md border-l-4 border-accent bg-surface-subtle px-3 py-2 text-style-body-m">
+        {children}
+      </blockquote>
     </div>
   );
 }
@@ -29,67 +50,115 @@ function teksMargin(persen: number | null | undefined): string {
   return `${persen.toLocaleString("id-ID")}%`;
 }
 
+/** Setelah disetujui harga baru sudah berlaku, jadi "sekarang" tidak lagi tepat untuk harga lama. */
+const LABEL_HARGA: Record<StatusPengajuan, { lama: string; baru: string }> = {
+  menunggu: { lama: "Harga sekarang", baru: "Harga diajukan" },
+  disetujui: { lama: "Harga lama", baru: "Harga baru" },
+  ditolak: { lama: "Harga tetap", baru: "Harga ditolak" },
+};
+
+/** Panah hanya di layar lebar; di HP kedua kotak berdampingan tanpa panah supaya angkanya tidak terpotong. */
+function HargaBerdampingan({ p }: { p: PengajuanDetailDto }) {
+  const label = LABEL_HARGA[p.status];
+  return (
+    <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
+      <div className="flex flex-col gap-1 rounded-md bg-surface-subtle p-3">
+        <span className="text-style-body-s text-fg-muted">{label.lama}</span>
+        <span className="text-style-h3 whitespace-nowrap text-fg-muted">{formatRupiah(p.hargaLama)}</span>
+      </div>
+      <ArrowRightIcon aria-label="menjadi" className="size-5 text-fg-muted max-sm:hidden" />
+      <div className="flex flex-col gap-1 rounded-md border border-accent-line bg-accent-subtle p-3">
+        <span className="text-style-body-s text-fg-muted">{label.baru}</span>
+        <span className="text-style-h3 whitespace-nowrap sm:text-lg sm:leading-[26px]">{formatRupiah(p.hargaBaru)}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Margin hanya dikirim server untuk owner (aturan bisnis 4), jadi admin tidak pernah melihat barisnya. */
 function KartuHarga({ p, sudahOwner }: { p: PengajuanDetailDto; sudahOwner: boolean }) {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4">
-      <p className="flex flex-wrap items-baseline gap-2">
-        <span className="text-style-body-m text-fg-muted line-through">{formatRupiah(p.hargaLama)}</span>
-        <span className="text-style-h2">{formatRupiah(p.hargaBaru)}</span>
-      </p>
-      <dl className="flex flex-col gap-2">
-        <Baris label="Selisih">{teksSelisih(Number(p.selisih), p.selisihPersen)}</Baris>
-        <Baris label="Harga beli batch">{formatRupiah(p.batch.hargaBeli)}</Baris>
-        <Baris label="Harga jual batch sekarang">{formatRupiah(p.batch.hargaJualSekarang)}</Baris>
+    <section className={KELAS_KARTU}>
+      <JudulBagian>Perubahan harga</JudulBagian>
+      <HargaBerdampingan p={p} />
+      <div className="flex flex-wrap items-center gap-2">
+        <ChipSelisih hargaLama={p.hargaLama} hargaBaru={p.hargaBaru} denganRupiah />
         {sudahOwner ? (
-          <Baris label="Margin lama → baru">
-            {teksMargin(p.marginLamaPersen)} → {teksMargin(p.marginBaruPersen)}
-          </Baris>
+          <span className="inline-flex items-center gap-1 rounded-md bg-surface-subtle px-2 py-0.5 text-style-body-m">
+            Margin {teksMargin(p.marginLamaPersen)} → <span className="font-bold">{teksMargin(p.marginBaruPersen)}</span>
+          </span>
         ) : null}
-        <Baris label="Sisa stok batch">{p.batch.sisa} pcs</Baris>
+      </div>
+      <dl className="divide-y divide-border-default border-t border-border-default">
+        <Baris label="Cabang">{p.cabang.nama}</Baris>
         <Baris label="Tanggal masuk batch">{tanggal(p.batch.tanggalMasuk)}</Baris>
+        <Baris label="Sisa stok batch">{p.batch.sisa} pcs</Baris>
+        <Baris label="Harga beli batch">{formatRupiah(p.batch.hargaBeli)}</Baris>
+        {p.batch.hargaJualSekarang === p.hargaLama ? null : (
+          <Baris label="Harga jual batch saat ini">{formatRupiah(p.batch.hargaJualSekarang)}</Baris>
+        )}
       </dl>
     </section>
   );
 }
 
-function KartuKeterangan({ p }: { p: PengajuanDetailDto }) {
+function KartuPengajuan({ p }: { p: PengajuanDetailDto }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-4">
-      <dl className="flex flex-col gap-2">
+    <section className={KELAS_KARTU}>
+      <JudulBagian>Pengajuan</JudulBagian>
+      <dl className="divide-y divide-border-default">
         <Baris label="Tipe">{LABEL_TIPE[p.tipe]}</Baris>
-        <Baris label="Cabang">{p.cabang.nama}</Baris>
-        <Baris label="Diajukan">
-          {p.pengaju.username} · {formatWaktuWIB(p.dibuat)}
-        </Baris>
-        {p.diputuskan ? (
-          <Baris label="Diputuskan">
-            {p.penyetuju?.username ?? "-"} · {formatWaktuWIB(p.diputuskan)}
-          </Baris>
-        ) : null}
+        <Baris label="Diajukan oleh">{p.pengaju.username}</Baris>
+        <Baris label="Waktu">{formatWaktuWIB(p.dibuat)}</Baris>
       </dl>
-      <div className="flex flex-col gap-1">
-        <span className="text-style-body-s text-fg-muted">Alasan</span>
-        <p className="whitespace-pre-line text-style-body-m">{p.alasan}</p>
-      </div>
-      {p.catatanKeputusan ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-style-body-s text-fg-muted">Catatan owner</span>
-          <p className="whitespace-pre-line text-style-body-m">{p.catatanKeputusan}</p>
+      <Kutipan label="Alasan">{p.alasan}</Kutipan>
+      {p.diputuskan ? (
+        <div className="flex flex-col gap-3 border-t border-border-default pt-4">
+          <JudulBagian>Keputusan owner</JudulBagian>
+          <dl className="divide-y divide-border-default">
+            <Baris label="Diputuskan oleh">{p.penyetuju?.username ?? "-"}</Baris>
+            <Baris label="Waktu">{formatWaktuWIB(p.diputuskan)}</Baris>
+          </dl>
+          {p.catatanKeputusan ? <Kutipan label="Catatan owner">{p.catatanKeputusan}</Kutipan> : null}
         </div>
       ) : null}
     </section>
   );
 }
 
+function Info({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 rounded-md bg-surface-subtle px-3 py-2 text-style-body-s text-fg-muted">
+      <InfoIcon aria-hidden className="size-4 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
 function Aksi({ p, sudahOwner }: { p: PengajuanDetailDto; sudahOwner: boolean }) {
-  if (p.status !== "menunggu") {
-    return <p className="text-style-body-s text-fg-muted">Pengajuan ini sudah diputuskan dan hanya bisa dibaca.</p>;
-  }
-  if (!sudahOwner) return <p className="text-style-body-s text-fg-muted">Menunggu keputusan owner.</p>;
+  if (p.status !== "menunggu") return <Info>Pengajuan ini sudah diputuskan dan hanya bisa dibaca.</Info>;
+  if (!sudahOwner) return <Info>Menunggu keputusan owner. Selama menunggu, harga lama tetap dipakai.</Info>;
   return <DialogKeputusan p={p} />;
 }
 
-/** Owner memutuskan di sini; admin melihat status pengajuan cabangnya. Margin hanya dikirim server untuk owner. */
+/** Tautan kembali berupa teks berpanah di atas judul, supaya tidak dikira tombol aksi. */
+function TautanKembali({ sudahOwner }: { sudahOwner: boolean }) {
+  return (
+    <Link
+      href="/harga"
+      className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-3 h-11 self-start text-fg-muted md:h-9" })}
+    >
+      <ArrowLeftIcon aria-hidden />
+      {sudahOwner ? "Persetujuan harga" : "Pengajuan harga"}
+    </Link>
+  );
+}
+
+function Bingkai({ children }: { children: ReactNode }) {
+  return <main className="flex flex-col gap-4 p-4 md:p-8">{children}</main>;
+}
+
+/** Owner memutuskan di sini setelah melihat margin; admin melihat status pengajuan cabangnya. */
 export function LayarDetailPengajuan({ id, peran }: { id: number; peran: Peran }) {
   useSegarkanPengajuanRealtime();
   const detail = useDetailPengajuan(id);
@@ -97,39 +166,34 @@ export function LayarDetailPengajuan({ id, peran }: { id: number; peran: Peran }
 
   if (detail.isPending) {
     return (
-      <main className="p-4 md:p-8">
+      <Bingkai>
         <KeadaanMemuat teks="Memuat pengajuan..." />
-      </main>
+      </Bingkai>
     );
   }
   if (detail.isError) {
     return (
-      <main className="p-4 md:p-8">
+      <Bingkai>
+        <TautanKembali sudahOwner={sudahOwner} />
         <KeadaanGalat pesan={pesanGalat(detail.error)} ulangi={() => detail.refetch()} />
-      </main>
+      </Bingkai>
     );
   }
 
   const p = detail.data;
   return (
-    <main className="flex flex-col gap-6 p-4 md:p-8">
+    <Bingkai>
+      <TautanKembali sudahOwner={sudahOwner} />
       <KepalaHalaman
         judul={p.produk.nama}
-        keterangan={`${p.produk.kode} · pengajuan #${p.id}`}
-        aksi={
-          <Link href="/harga" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-            Kembali
-          </Link>
-        }
+        keterangan={`${p.produk.kode} · Pengajuan #${p.id}`}
+        aksi={<Badge variant={VARIAN_STATUS[p.status]}>{LABEL_STATUS[p.status]}</Badge>}
       />
-      <Badge variant={VARIAN_STATUS[p.status]} className="self-start">
-        {LABEL_STATUS[p.status]}
-      </Badge>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <KartuHarga p={p} sudahOwner={sudahOwner} />
-        <KartuKeterangan p={p} />
+        <KartuPengajuan p={p} />
       </div>
       <Aksi p={p} sudahOwner={sudahOwner} />
-    </main>
+    </Bingkai>
   );
 }

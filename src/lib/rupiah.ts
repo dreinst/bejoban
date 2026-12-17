@@ -28,3 +28,22 @@ const ROUND_FLOOR = 3;
 export function bulatkanRupiah(d: Decimal, mode: "terdekat" | "bawah" = "terdekat"): Decimal {
   return d.toDecimalPlaces(0, mode === "terdekat" ? ROUND_HALF_UP : ROUND_FLOOR);
 }
+
+/** DECIMAL(12,0): paling banyak 12 digit rupiah. */
+export const DIGIT_RUPIAH_MAKS = 12;
+
+/** 1500000 → "1.500.000", tanpa awalan "Rp", untuk isi kolom input. Nilai kosong atau tak sah → "". */
+export function pisahRibuan(nilai: number | undefined): string {
+  if (nilai === undefined || !Number.isFinite(nilai)) return "";
+  return formatAngka.format(Math.trunc(nilai));
+}
+
+/**
+ * Teks ketikan pengguna menjadi rupiah bulat: "1.500.000", "Rp 1500000", atau "1,500,000" → 1500000.
+ * Semua selain digit dibuang dan digit dibatasi DIGIT_RUPIAH_MAKS. Tanpa digit → undefined (kolom kosong).
+ */
+export function bacaAngkaRupiah(teks: string): number | undefined {
+  const digit = teks.replace(/\D/g, "").slice(0, DIGIT_RUPIAH_MAKS);
+  if (digit === "") return undefined;
+  return Number(digit);
+}

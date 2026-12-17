@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -58,12 +59,15 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button className="h-11" onClick={() => buka("setujui")}>
-          Setujui
-        </Button>
-        <Button variant="outline" className="h-11" onClick={() => buka("tolak")}>
+      {/* Di HP menempel di bawah layar supaya keputusan tetap terjangkau setelah menggulir detail. */}
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border-default bg-surface p-4 md:static md:mx-0 md:justify-end md:border-0 md:bg-transparent md:p-0">
+        <Button variant="outline" className="h-11 flex-1 md:flex-none" onClick={() => buka("tolak")}>
+          <XIcon aria-hidden />
           Tolak
+        </Button>
+        <Button className="h-11 flex-1 md:flex-none" onClick={() => buka("setujui")}>
+          <CheckIcon aria-hidden />
+          Setujui
         </Button>
       </div>
       <AlertDialog open={keputusan !== null} onOpenChange={(terbuka) => (terbuka ? null : setKeputusan(null))}>
@@ -90,8 +94,9 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
               </Alert>
             ) : null}
             <AlertDialogFooter>
-              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogCancel className="h-11">Batal</AlertDialogCancel>
               <AlertDialogAction
+                className="h-11"
                 variant={keputusan === "tolak" ? "destructive" : "default"}
                 disabled={putuskan.isPending}
                 onClick={kirim}
