@@ -4,8 +4,7 @@ Branch: `fitur/opname-redesign` (dibuat dari `fitur/barang-masuk-redesign`, PR #
 Tanggal: 17 Desember 2026
 Acuan: `docs/prd/05-stok-opname.md` (perilaku tidak berubah; hanya tampilan)
 
-**Status:** tampilan selesai, diuji dengan daftar uji P05: 66 dari 67 lulus, 0 gagal; 7-04 (siapkan PR) menunggu
-commit. Belum di-commit.
+**Status:** Draft PR #20, diuji dengan daftar uji P05: 67/67 (7-04 = PR #20). Menunggu #14, #16–#19 di-merge.
 
 ---
 
@@ -119,10 +118,10 @@ Data lokal untuk foto: `OP-BTU-261217-0031` (final, stok 3 produk Aki Toko Utama
 ## 5. Selanjutnya
 
 1. Jalankan daftar uji P05 setelah lembarnya dikirim.
-2. Commit dan Draft PR setelah disetujui Aira; bergantung pada #14, #16–#19.
-3. Kabari Andrew soal kolom `nama` di `pengguna` (lihat keputusan 5).
+2. Draft PR #20 sudah dibuat; setelah #14, #16–#19 di-merge, gabungkan `main` lalu ubah jadi siap ditinjau.
+3. Usulan kolom `nama` di `pengguna` sudah ditulis di bagian "Perlu perhatian" PR #20 (lihat keputusan 5).
 
-## 6. Pesan untuk Andrew (belum dikirim)
+## 6. Pesan untuk Andrew (dikirim lewat deskripsi PR #20)
 
 Usulan kolom `nama` di `pengguna` (keputusan 5). Teks yang akan dikirim Aira:
 
