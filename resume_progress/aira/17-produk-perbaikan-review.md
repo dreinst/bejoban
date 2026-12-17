@@ -4,7 +4,7 @@ Branch: `fitur/produk-perbaikan-review` (dari `main` `0855ac8`, setelah #14–#1
 Tanggal: 17 Desember 2026
 Acuan: `11-redesign-fondasi-produk.md`, review Andrew di PR #16, temuan Andrew di PR #21 (`dirtyFields`)
 
-**Status:** selesai, PR ke `main` (reviewer `dreinst`). Tidak bergantung pada PR #17–#22.
+**Status:** selesai, PR #23 (https://github.com/kimhan25/capstone-asah/pull/23) menunggu review Andrew. Tidak bergantung pada PR #17–#22.
 
 ---
 
