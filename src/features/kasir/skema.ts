@@ -20,11 +20,13 @@ export const skemaNotaSusulan = Joi.object<NotaSusulan>({
   alasan: Joi.string().trim().min(3).max(100).required(),
 });
 
-export const skemaCariKasir = Joi.object<{ cabangId?: number; q?: string; pada?: string }>({
+export type FilterCariKasir = { cabangId?: number; q?: string; pada?: string; produkId?: number[] };
+export const skemaCariKasir = Joi.object<FilterCariKasir>({
   cabangId: Joi.number().integer().positive(),
   q: Joi.string().trim().max(80).allow(""),
   pada: waktuSusulan,
-});
+  produkId: Joi.array().items(Joi.number().integer().min(1).max(2147483647)).min(1).max(20).unique(),
+}).oxor("q", "produkId");
 
 export type FilterTransaksi = { cabangId?: number; q?: string; halaman: number };
 export const skemaDaftarTransaksi = Joi.object<FilterTransaksi>({

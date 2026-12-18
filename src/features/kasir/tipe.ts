@@ -1,4 +1,5 @@
 export type BatchHargaKasir = { sisa: number; harga: string };
+export type StokCabangLain = { cabangId: number; namaCabang: string; jumlah: number };
 
 export type ProdukKasir = {
   id: number;
@@ -8,6 +9,7 @@ export type ProdukKasir = {
   ukuran: string | null;
   tipe: "barang" | "jasa";
   stok: number | null;
+  stokCabangLain: StokCabangLain[];
   hargaJasa: string | null;
   batch: BatchHargaKasir[];
 };
