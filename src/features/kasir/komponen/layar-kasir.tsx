@@ -11,7 +11,9 @@ import { useSiaranStok, useSinkronUlang } from "@/features/stok/realtime";
 import { GalatKlien, panggilApi, pesanGalat } from "@/lib/api-klien";
 import { formatRupiah } from "@/lib/rupiah";
 import { hitungItemKasir } from "../hitung";
-import { hitungDiskonNota } from "../diskon";
+import { hitungDiskonNota, PESAN_DISKON_TIDAK_VALID } from "../diskon";
+import { buatKunciTransaksi } from "../kunci-transaksi";
+import { BATAS_UMUR_NOTA_HARI, batasInputWaktuSusulan, waktuSusulanValid } from "../waktu-susulan";
 import type { DiskonNota, HasilTransaksi, InputTransaksi, ProdukKasir } from "../tipe";
 
 type Cabang = { id: number; nama: string };
@@ -28,6 +30,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   const [nilaiDiskon, setNilaiDiskon] = useState("");
   const [alasanDiskon, setAlasanDiskon] = useState("");
   const [notaSusulan, setNotaSusulan] = useState(false);
+  const [sekarang, setSekarang] = useState(() => Date.now());
   const [nomorManual, setNomorManual] = useState("");
   const [waktuNota, setWaktuNota] = useState("");
   const [alasanSusulan, setAlasanSusulan] = useState("");
@@ -40,8 +43,17 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     return () => clearTimeout(timer);
   }, [kata]);
 
+  useEffect(() => {
+    if (!notaSusulan) return;
+    const timer = setInterval(() => setSekarang(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [notaSusulan]);
+
   const waktuAsli = new Date(`${waktuNota}:00+07:00`);
-  const pada = notaSusulan && waktuNota && Number.isFinite(+waktuAsli) ? waktuAsli.toISOString() : undefined;
+  const batasWaktu = batasInputWaktuSusulan(sekarang);
+  const waktuSah = waktuSusulanValid(waktuAsli, sekarang);
+  const galatWaktu = notaSusulan && waktuNota && !waktuSah ? `Waktu nota harus dalam ${BATAS_UMUR_NOTA_HARI} hari terakhir dan tidak boleh di masa depan.` : undefined;
+  const pada = notaSusulan && waktuNota && waktuSah ? waktuAsli.toISOString() : undefined;
   const pencarianAktif = cabangId > 0 && (!notaSusulan || Boolean(pada));
   const produk = useQuery({
     queryKey: ["kasir", "produk", cabangId, cari, notaSusulan ? pada ?? "belum-diisi" : null],
@@ -114,7 +126,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
   function simpan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!siap) return;
-    kunciKirim.current ??= crypto.randomUUID();
+    kunciKirim.current ??= buatKunciTransaksi();
     transaksi.mutate({
       cabangId,
       metodeBayar,
@@ -182,14 +194,14 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
         <form onSubmit={simpan} className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 shadow-sm xl:sticky xl:top-6" aria-label="Keranjang transaksi">
           <h2 className="text-style-h3 text-fg">Keranjang</h2>
           <label className="flex items-center gap-2 text-style-body-m text-fg">
-            <input type="checkbox" checked={notaSusulan} disabled={transaksi.isPending} onChange={(e) => { setNotaSusulan(e.target.checked); ubahKeranjang(() => []); }} className="size-4 accent-orange-500" />
+            <input type="checkbox" checked={notaSusulan} disabled={transaksi.isPending} onChange={(e) => { setSekarang(Date.now()); setNotaSusulan(e.target.checked); ubahKeranjang(() => []); }} className="size-4 accent-orange-500" />
             Catat nota manual / susulan
           </label>
           {notaSusulan ? <fieldset className="flex flex-col gap-3 rounded-lg border border-border-default p-3">
             <legend className="px-1 text-style-body-m font-semibold text-fg">Data nota asli</legend>
             <p className="text-style-body-s text-fg-muted">Untuk penjualan yang belum tercatat. Stok dikurangi saat disimpan, dari sisa batch yang sudah masuk pada waktu nota. Mengubah waktu mengosongkan keranjang.</p>
             <Input label="Nomor nota manual" value={nomorManual} maxLength={40} required disabled={transaksi.isPending} bantuan="Nomor unik per cabang; gunakan nomor pada nota asli." onChange={(e) => { setNomorManual(e.target.value); resetPermintaan(); }} />
-            <Input type="datetime-local" label="Waktu penjualan asli (WIB)" value={waktuNota} required disabled={transaksi.isPending} onChange={(e) => { setWaktuNota(e.target.value); ubahKeranjang(() => []); }} />
+            <Input type="datetime-local" label="Waktu penjualan asli (WIB)" value={waktuNota} min={batasWaktu.min} max={batasWaktu.max} bantuan={`Maksimal ${BATAS_UMUR_NOTA_HARI} hari ke belakang dari waktu pencatatan.`} galat={galatWaktu} required disabled={transaksi.isPending} onChange={(e) => { setWaktuNota(e.target.value); ubahKeranjang(() => []); }} />
             <Input label="Alasan pencatatan susulan" value={alasanSusulan} minLength={3} maxLength={100} required disabled={transaksi.isPending} onChange={(e) => { setAlasanSusulan(e.target.value); resetPermintaan(); }} />
             <p className="text-style-body-s text-fg-muted">Harga memakai nilai batch/jasa saat pencatatan. Cocokkan dengan nota asli; jika berbeda, rekonsiliasikan dengan owner sebelum menyimpan.</p>
           </fieldset> : null}
@@ -227,8 +239,8 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
           {jenisDiskon !== "tanpa" ? <>
             <Input label={jenisDiskon === "persen" ? "Persentase diskon (%)" : "Nominal diskon (Rp)"} inputMode={jenisDiskon === "persen" ? "decimal" : "numeric"}
               value={nilaiDiskon} maxLength={jenisDiskon === "persen" ? 6 : 12} disabled={transaksi.isPending} required
-              bantuan={jenisDiskon === "persen" ? "0–100%, maksimal dua angka desimal." : "Masukkan rupiah tanpa titik atau koma."}
-              galat={nilaiDiskon !== "" && ringkasan === null ? "Diskon tidak valid atau melebihi subtotal." : undefined}
+              bantuan={jenisDiskon === "persen" ? "Di bawah 100%, maksimal dua angka desimal." : "Masukkan rupiah tanpa titik atau koma."}
+              galat={nilaiDiskon !== "" && total !== null && ringkasan === null ? PESAN_DISKON_TIDAK_VALID : undefined}
               onChange={(e) => { setNilaiDiskon(e.target.value.replace(",", ".")); resetPermintaan(); }} />
             <Input label="Alasan diskon" value={alasanDiskon} maxLength={100} required={perluAlasan} disabled={transaksi.isPending}
               onChange={(e) => { setAlasanDiskon(e.target.value); resetPermintaan(); }} />

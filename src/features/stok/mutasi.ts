@@ -11,7 +11,7 @@
  * Berkas ini sengaja tanpa "server-only" supaya bisa dipakai seed dan skrip. Untuk aksi server, pakai
  * `jalankanMutasi` di ./jalankan.ts yang sekaligus memicu siaran.
  */
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { bolehUbahStokCabang, type Sesi } from "@/features/auth/peran";
 import { cekInvarian, GalatStok, pecahFifo, type Potongan } from "./fifo";
 
@@ -38,13 +38,18 @@ async function kunciStokCabang(tx: Tx, produkId: number, cabangId: number) {
   return baris[0] ? { id: Number(baris[0].id), jumlah: Number(baris[0].jumlah) } : null;
 }
 
-async function kunciBatch(tx: Tx, produkId: number, cabangId: number, termasukHabis = false) {
+async function kunciBatch(tx: Tx, produkId: number, cabangId: number, batchAsal: number[] = []) {
+  // Invarian membutuhkan semua sisa aktif. Saat void, ikutkan batch asal meskipun sudah habis;
+  // ratusan batch historis kosong yang tidak terkait nota tidak perlu ikut dikunci/dimuat.
+  const syaratBatch = batchAsal.length
+    ? Prisma.sql`(sisa > 0 OR id IN (${Prisma.join(batchAsal)}))`
+    : Prisma.sql`sisa > 0`;
   const baris = await tx.$queryRaw<
     { id: number; sisa: number; hargaJual: unknown; tanggalMasuk: Date; jumlahAwal: number }[]
   >`
     SELECT id, sisa, harga_jual AS hargaJual, tanggal_masuk AS tanggalMasuk, jumlah_awal AS jumlahAwal
     FROM batch_stok
-    WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} AND (sisa > 0 OR ${termasukHabis})
+    WHERE produk_id = ${produkId} AND cabang_id = ${cabangId} AND ${syaratBatch}
     ORDER BY tanggal_masuk, id
     FOR UPDATE`;
   return baris.map((b) => ({
@@ -102,7 +107,7 @@ export async function kurangiStokFifo(tx: Tx, pelaku: Pelaku, m: KurangiStok): P
   return potongan;
 }
 
-/** Dipanggil setelah nota dikunci dan dipastikan belum void. Batch kosong tetap ikut dikunci. */
+/** Dipanggil setelah nota dikunci dan dipastikan belum void. Batch asal yang kosong tetap ikut dikunci. */
 export async function kembalikanStokBatchAsal(tx: Tx, pelaku: Pelaku, m: {
   produkId: number; cabangId: number; potongan: { batchId: number; jumlah: number }[]; refId: string;
 }): Promise<{ stokId: number }> {
@@ -114,7 +119,7 @@ export async function kembalikanStokBatchAsal(tx: Tx, pelaku: Pelaku, m: {
   }
   const stok = await kunciStokCabang(tx, m.produkId, m.cabangId);
   if (!stok) throw new GalatStok("Stok asal transaksi tidak ditemukan");
-  const batch = await kunciBatch(tx, m.produkId, m.cabangId, true);
+  const batch = await kunciBatch(tx, m.produkId, m.cabangId, [...jumlahPerBatch.keys()]);
   const masalah = cekInvarian(`produk ${m.produkId} cabang ${m.cabangId}`, stok.jumlah, batch);
   if (masalah.length) throw new GalatStok(`Stok tidak konsisten, hubungi owner: ${masalah.join("; ")}`);
   if ([...jumlahPerBatch.keys()].some((id) => !batch.some((b) => b.id === id))) throw new GalatStok("Batch asal transaksi tidak ditemukan di cabang ini");

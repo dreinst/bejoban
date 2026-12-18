@@ -1,6 +1,7 @@
 import Joi from "joi";
 import type { InputTransaksi, NotaSusulan } from "./tipe";
 import { skemaTanggalKalender as tanggalKalender } from "@/lib/skema-tanggal";
+import { BATAS_UMUR_NOTA_HARI, waktuSusulanValid } from "./waktu-susulan";
 
 export type FilterEksporKasir = { dari: string; sampai: string; cabangId?: number; status: "selesai" | "void" | "semua" };
 export const skemaEksporKasir = Joi.object<FilterEksporKasir>({
@@ -12,8 +13,8 @@ export const skemaEksporKasir = Joi.object<FilterEksporKasir>({
 const waktuSusulan = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/).custom((nilai: string, h) => {
   const date = nilai.slice(0, 10);
   const d = new Date(nilai);
-  return !Number.isFinite(+d) || +d > Date.now() || date < "1970-01-01" || tanggalKalender.validate(date).error ? h.error("any.invalid") : d.toISOString();
-}).messages({ "any.invalid": "Waktu nota harus valid dan tidak boleh di masa depan", "string.pattern.base": "Waktu nota wajib menyertakan tanggal, jam, dan zona waktu" });
+  return !waktuSusulanValid(d) || tanggalKalender.validate(date).error ? h.error("any.invalid") : d.toISOString();
+}).messages({ "any.invalid": `Waktu nota harus valid, maksimal ${BATAS_UMUR_NOTA_HARI} hari ke belakang, dan tidak boleh di masa depan`, "string.pattern.base": "Waktu nota wajib menyertakan tanggal, jam, dan zona waktu" });
 export const skemaNotaSusulan = Joi.object<NotaSusulan>({
   nomorManual: Joi.string().trim().uppercase().min(1).max(40).required(),
   waktuTransaksi: waktuSusulan.required(),
