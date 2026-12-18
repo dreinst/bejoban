@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { RingkasanPeringatanDto } from "@/features/peringatan/tipe";
 import { KepalaHalaman, KeadaanKosong } from "@/features/produk/komponen/keadaan";
 import { tanggal, tanggalPendek } from "@/lib/format";
 import type { Dashboard } from "../server/query";
@@ -10,6 +12,52 @@ const formatAngka = new Intl.NumberFormat("id-ID");
 const jumlah = (nilai: string | number) => formatAngka.format(BigInt(nilai));
 const rupiah = (nilai: string) => `Rp ${jumlah(nilai)}`;
 const tanggalKalender = (iso: string) => `${iso}T00:00:00+07:00`;
+
+function StokPerCabang({ peringatan }: { peringatan: RingkasanPeringatanDto["perCabang"] }) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-style-h3 text-fg">Stok menipis dan habis</h2>
+        <Link href="/peringatan" className={buttonVariants({ variant: "outline", size: "sm" })}>Lihat peringatan</Link>
+      </div>
+      {peringatan.length > 0 ? (
+        <Table className="min-w-0" aria-label="Peringatan stok aktif per cabang">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="px-3">Cabang</TableHead>
+              <TableHead angka className="px-3">Menipis</TableHead>
+              <TableHead angka className="px-3">Habis</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {peringatan.map((c) => (
+              <TableRow key={c.cabangId}>
+                <th scope="row" className="whitespace-normal px-3 py-2 text-left font-medium text-fg">{c.nama}</th>
+                <TableCell angka className="px-3">{jumlah(c.jumlah - c.habis)}</TableCell>
+                <TableCell angka className="px-3">{jumlah(c.habis)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : <p className="text-style-body-s text-fg-muted">Belum ada cabang.</p>}
+    </Card>
+  );
+}
+
+function PengajuanMenunggu({ total }: { total: number }) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-style-h3 text-fg">Pengajuan harga</h2>
+        <Link href="/harga" className={buttonVariants({ variant: "outline", size: "sm" })}>Lihat pengajuan</Link>
+      </div>
+      <dl className="rounded-md bg-surface-subtle p-3">
+        <dt className="text-style-body-s text-fg-muted">Menunggu keputusan</dt>
+        <dd className="mt-1 text-style-h2 tabular-nums text-fg">{jumlah(total)}</dd>
+      </dl>
+    </Card>
+  );
+}
 
 function RingkasanCabang({ data }: { data: Dashboard }) {
   if (!data.cabang.length) {
@@ -101,10 +149,16 @@ function RingkasanRestock({ restock }: { restock: Dashboard["restock"] }) {
   );
 }
 
-export function LayarDashboard({ data }: { data: Dashboard }) {
+type PropsDashboard = { data: Dashboard; peringatan: RingkasanPeringatanDto["perCabang"]; pengajuanMenunggu: number };
+
+export function LayarDashboard({ data, peringatan, pengajuanMenunggu }: PropsDashboard) {
   return (
     <main className="flex min-w-0 flex-col gap-6 p-4 md:p-8">
       <KepalaHalaman judul="Dashboard owner" keterangan={`${tanggal(tanggalKalender(data.hariIni))} · WIB`} />
+      <section aria-label="Peringatan dan pengajuan" className="grid gap-4 lg:grid-cols-2">
+        <StokPerCabang peringatan={peringatan} />
+        <PengajuanMenunggu total={pengajuanMenunggu} />
+      </section>
       <RingkasanCabang data={data} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <TrenPenjualan tren={data.tren} />
