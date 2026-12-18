@@ -139,7 +139,7 @@ FigJam dan section "Fitur Aira" di Figma, untuk disepakati tim.
 | Masuk dan hak akses | `/masuk` | `features/auth` | UC-01, UC-12 (pengguna) | Andrew |
 | Stok lintas cabang real-time | `/stok` | `features/stok` | UC-02 | Andrew |
 | Forecasting dan restock | `/forecasting` | `features/forecasting` | UC-11 | Andrew |
-| Dashboard owner | `/dashboard` | belum ada | UC-09 | perlu diputuskan (desain di section Fitur Susanta) |
+| Dashboard owner | `/dashboard` | `features/dashboard` | UC-09 | Susanta (FS), Hanidura (DS) |
 | Produk dan satuan | `/produk` | `features/produk` | UC-12 (master produk) | Aira (usulan) |
 | Kategori | `/kategori` | `features/produk` | UC-12 (kategori) | Aira (usulan) |
 | Barang masuk dan batch | `/barang-masuk` | `features/barang-masuk` | UC-05 | Aira (usulan) |
@@ -304,7 +304,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
 5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` diusulkan lewat API, rinciannya di [KONTRAK-API-AI.md](KONTRAK-API-AI.md) (menunggu persetujuan AE dan DS).
-8. Dashboard owner (`/dashboard`, UC-09) belum punya pemilik. Desainnya ada di section Fitur Susanta, sedangkan forecasting dipisah ke `/forecasting`.
+8. Dashboard owner (`/dashboard`, UC-09) menggunakan rekap laporan untuk penjualan dan mutasi per cabang. Rincian prediksi dan tindakan restock tersedia di `/forecasting`.
 9. Pengelolaan pengguna sudah ada di `/pengguna` (owner) dan `/akun` (ganti sandi sendiri). Sandi minimal 8 karakter untuk akun baru dan sandi baru; form masuk tidak membatasi panjang supaya akun lama tetap bisa masuk.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
