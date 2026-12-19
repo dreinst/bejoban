@@ -1,22 +1,12 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useNilaiTertunda } from "@/lib/tunda";
 import { cn } from "@/lib/utils";
 import { useCariProdukBarang } from "../hooks";
-
-const JEDA_CARI_MS = 300;
-
-function useNilaiTertunda(nilai: string): string {
-  const [tertunda, setTertunda] = useState(nilai);
-  useEffect(() => {
-    const t = setTimeout(() => setTertunda(nilai), JEDA_CARI_MS);
-    return () => clearTimeout(t);
-  }, [nilai]);
-  return tertunda;
-}
 
 type Props = {
   /** Label yang tampil di tombol, misalnya "OLI-0020 · Shell HX5 Galon". */
@@ -24,10 +14,12 @@ type Props = {
   pilih: (produkId: number) => void;
   galat?: string;
   id?: string;
+  /** Teks tombol saat belum ada produk terpilih. */
+  labelKosong?: string;
 };
 
 /** Combobox produk barang aktif. Pencarian dilakukan di server karena produk bisa ratusan. */
-export function PilihProduk({ labelTerpilih, pilih, galat, id }: Props) {
+export function PilihProduk({ labelTerpilih, pilih, galat, id, labelKosong = "Pilih produk" }: Props) {
   const [terbuka, setTerbuka] = useState(false);
   const [kata, setKata] = useState("");
   const q = useNilaiTertunda(kata);
@@ -45,17 +37,19 @@ export function PilihProduk({ labelTerpilih, pilih, galat, id }: Props) {
         id={id}
         aria-invalid={galat ? true : undefined}
         className={cn(
-          "flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border-input bg-surface px-3 text-left text-style-body-m outline-none focus-visible:border-border-focus focus-visible:ring-[3px] focus-visible:ring-focus-ring aria-invalid:border-error-solid",
+          "flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border-input bg-surface px-3 text-left text-style-body-m outline-none focus-visible:border-border-focus focus-visible:ring-[3px] focus-visible:ring-focus-ring aria-invalid:border-error-solid",
           labelTerpilih ? "text-fg" : "text-fg-muted",
         )}
       >
-        <span className="truncate">{labelTerpilih ?? "Pilih produk"}</span>
+        <span className="truncate">{labelTerpilih ?? labelKosong}</span>
         <ChevronDownIcon className="size-4 shrink-0 text-fg-muted" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--anchor-width) min-w-72 p-0">
         <Command shouldFilter={false} label="Cari produk">
           <CommandInput value={kata} onValueChange={setKata} placeholder="Cari kode, nama, merek, barcode" />
-          <CommandList>
+          {/* Saat papan ketik terbuka ruang di bawah tombol sempit: daftar dipendekkan supaya tidak terpotong layar.
+              4rem = tinggi kotak cari di atas daftar. */}
+          <CommandList className="max-h-[min(18rem,calc(var(--available-height)-4rem))]">
             <DaftarHasil hasil={hasil} pilih={pilihProduk} />
           </CommandList>
         </Command>

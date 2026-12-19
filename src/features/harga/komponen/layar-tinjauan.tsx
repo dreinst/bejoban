@@ -19,7 +19,7 @@ import { useDaftarTinjauan, useRingkasanTinjauan, useSegarkanTinjauanRealtime, t
 import type { JenisTinjauan, StatusTinjauan } from "../tipe";
 import { BarisTinjauan } from "./baris-tinjauan";
 import { LABEL_JENIS, LABEL_STATUS_TINJAUAN } from "./label";
-import { PilihRentangTanggal } from "./pilih-rentang-tanggal";
+import { PilihRentangTanggal } from "@/components/ui/pilih-tanggal";
 
 const PER_HALAMAN = 30;
 const SEMUA_JENIS: JenisTinjauan[] = ["diskon", "void", "susulan", "transfer"];

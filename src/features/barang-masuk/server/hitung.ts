@@ -12,12 +12,21 @@ export type HasilBaris = { jumlahPcs: number; hargaBeliPcs: number };
 
 export type KeputusanHargaBatch = { hargaBatch: number; buatPengajuan: boolean; ubahAcuan: boolean };
 
+function bulatPositif(nilai: number): boolean {
+  return Number.isInteger(nilai) && nilai > 0;
+}
+
 /**
  * Ubah jumlah dan harga beli dari satuan input (lusin, karton) ke pcs.
  * Harga per pcs dibulatkan ke rupiah terdekat (0,5 ke atas), sama dengan `bulatkanRupiah(…, "terdekat")`.
  * Semua masukan bilangan bulat positif, jadi `Math.round` memberi hasil yang sama tanpa runtime Prisma.
  */
 export function hitungBaris(input: { jumlah: number; isi: number; hargaBeliSatuan: number }): HasilBaris {
+  // Joi sudah menolak nilai ini di jalur normal; penjaga ini mencegah stok pecahan atau harga Infinity bila
+  // fungsi dipanggil dari tempat lain tanpa validasi.
+  if (!bulatPositif(input.jumlah)) throw new RangeError("Jumlah harus bilangan bulat lebih dari 0");
+  if (!bulatPositif(input.isi)) throw new RangeError("Isi satuan harus bilangan bulat lebih dari 0");
+  if (!bulatPositif(input.hargaBeliSatuan)) throw new RangeError("Harga beli harus bilangan bulat lebih dari 0");
   return {
     jumlahPcs: input.jumlah * input.isi,
     hargaBeliPcs: Math.round(input.hargaBeliSatuan / input.isi),

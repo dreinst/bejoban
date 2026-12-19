@@ -13,6 +13,7 @@ import {
   type PelakuBarangMasuk,
 } from "../src/features/barang-masuk/server/simpan-tx";
 import { GalatApi } from "../src/lib/api";
+import { tanggalNomorWIB } from "../src/lib/waktu";
 
 const urlUji = process.env.DATABASE_URL_UJI ?? "";
 const ACUAN = 850_000;
@@ -28,6 +29,11 @@ describe("simpan barang masuk di MySQL", { skip: urlUji === "" && "DATABASE_URL_
   let pcsId = 0;
   let kartonId = 0;
   let cabangId = 0;
+  let cabangLain = 0;
+  let kodeCabangLain = "";
+  let produkBaru = 0;
+  let produkNonaktif = 0;
+  let adminLain: PelakuBarangMasuk;
   let admin: PelakuBarangMasuk;
   let owner: PelakuBarangMasuk;
 
@@ -59,6 +65,20 @@ describe("simpan barang masuk di MySQL", { skip: urlUji === "" && "DATABASE_URL_
       await db.produkSatuan.create({ data: { produkId: id, satuanId: pcsId, isi: 1 } });
     }
     await db.produkSatuan.create({ data: { produkId, satuanId: kartonId, isi: ISI_KARTON } });
+    const akunLain = await db.pengguna.findFirstOrThrow({
+      where: { peran: "admin", cabangId: { not: null, notIn: [cabangId] } },
+      include: { cabang: { select: { kode: true } } },
+    });
+    cabangLain = akunLain.cabangId ?? 0;
+    kodeCabangLain = akunLain.cabang?.kode ?? "";
+    adminLain = { uid: akunLain.id, peran: "admin", cabangId: cabangLain, username: akunLain.username };
+    produkBaru = await buatProdukUji("C", { kategoriId: barang.id, hargaAcuan: ACUAN });
+    produkNonaktif = await buatProdukUji("N", { kategoriId: barang.id, hargaAcuan: ACUAN });
+    await db.produk.update({ where: { id: produkNonaktif }, data: { aktif: false } });
+    for (const id of [produkBaru, produkNonaktif]) {
+      await db.produkSatuan.create({ data: { produkId: id, satuanId: pcsId, isi: 1 } });
+    }
+    await db.produkSatuan.create({ data: { produkId: produkBaru, satuanId: kartonId, isi: ISI_KARTON, aktif: false } });
     // Stok 0 dengan batas 5 → peringatan aktif sejak awal, supaya penutupannya bisa diuji.
     const stok = await db.stokCabang.create({ data: { produkId, cabangId, jumlah: 0, batasMinimum: 5 } });
     await db.$transaction((tx) => evaluasiPeringatan(tx, stok.id));
@@ -213,5 +233,70 @@ describe("simpan barang masuk di MySQL", { skip: urlUji === "" && "DATABASE_URL_
     const sesudah = await stokDanSisa(produkId);
     assert.equal(sesudah.jumlah, sebelum.jumlah + 2);
     assert.equal(sesudah.totalSisa, sesudah.jumlah);
+  });
+
+  const tolakDiBaris = (kolom: string) => (galat: unknown) =>
+    galat instanceof GalatApi && galat.status === 422 && galat.detail?.[kolom] !== undefined;
+
+  async function nomorTerakhir(cabang: number): Promise<number> {
+    const baris = await db.$queryRaw<{ terakhir: number }[]>`
+      SELECT terakhir FROM nomor_urut WHERE jenis = 'BM' AND cabang_id = ${cabang} ORDER BY tanggal DESC LIMIT 1`;
+    return baris[0]?.terakhir ?? 0;
+  }
+
+  it("P02-2-01/02/08: 20 pcs di cabang lain → nomor cabang itu, batch barang_masuk, buku +20, stok baru ikut batas cabang lain", async () => {
+    const tanggalTerima = new Date(Date.now() - 60_000);
+    const data = { ...dokumen([{ produkId, satuanId: pcsId, jumlah: 20, hargaBeliSatuan: 700_000, hargaJual: ACUAN }]) };
+    // Tanggal di nomor mengikuti waktu pencatatan (ambilNomorBerikut memakai sekarang), bukan tanggal terima.
+    // Keduanya dicek supaya tes tidak gagal bila tengah malam WIB lewat saat simpan berjalan.
+    const sebelum = new Date();
+    const { hasil } = await simpan(adminLain, { ...data, cabangId: cabangLain, tanggalTerima });
+    const awalan = [sebelum, new Date()].map((w) => `BM-${kodeCabangLain}-${tanggalNomorWIB(w)}-`);
+    assert.ok(awalan.some((a) => hasil.nomor.startsWith(a)), hasil.nomor);
+
+    const stok = await db.stokCabang.findUniqueOrThrow({ where: { produkId_cabangId: { produkId, cabangId: cabangLain } } });
+    // Baris stok belum ada di cabang ini: batas minimum diambil dari cabang lain (5), bukan 0.
+    assert.deepEqual([stok.jumlah, stok.batasMinimum], [20, 5]);
+    const batch = await db.batchStok.findMany({ where: { produkId, cabangId: cabangLain } });
+    assert.equal(batch.length, 1);
+    assert.deepEqual([batch[0]?.sumber, batch[0]?.jumlahAwal, batch[0]?.sisa], ["barang_masuk", 20, 20]);
+    assert.equal(batch[0]?.tanggalMasuk.getTime(), tanggalTerima.getTime());
+    const buku = await db.bukuStok.findMany({ where: { refId: hasil.nomor } });
+    assert.deepEqual(buku.map((b) => [b.tipe, b.perubahan]), [["masuk", 20]]);
+    const log = await db.logAktivitas.count({ where: { aksi: "barang_masuk_dibuat", detail: { path: "$.id", equals: hasil.id } } });
+    assert.equal(log, 1);
+  });
+
+  it("P02-2-08: produk tanpa stok di cabang mana pun → baris stok dibuat dengan batas minimum 0", async () => {
+    await simpan(admin, dokumen([{ produkId: produkBaru, satuanId: pcsId, jumlah: 3, hargaBeliSatuan: 1, hargaJual: ACUAN }]));
+    const stok = await db.stokCabang.findUniqueOrThrow({ where: { produkId_cabangId: { produkId: produkBaru, cabangId } } });
+    assert.deepEqual([stok.jumlah, stok.batasMinimum], [3, 0]);
+  });
+
+  it("P02-2-10: satuan nonaktif → 422 pada kolom satuan baris itu", async () => {
+    const baris = { produkId: produkBaru, satuanId: kartonId, jumlah: 1, hargaBeliSatuan: 1, hargaJual: ACUAN };
+    await assert.rejects(simpan(admin, dokumen([baris])), tolakDiBaris("baris.0.satuanId"));
+  });
+
+  it("P02-2-11: produk nonaktif → 422 dan tidak ada yang tersimpan", async () => {
+    const baris = { produkId: produkNonaktif, satuanId: pcsId, jumlah: 1, hargaBeliSatuan: 1, hargaJual: ACUAN };
+    await assert.rejects(simpan(admin, dokumen([baris])), tolakDiBaris("baris.0.produkId"));
+    assert.equal(await db.batchStok.count({ where: { produkId: produkNonaktif } }), 0);
+    assert.equal(await db.stokCabang.count({ where: { produkId: produkNonaktif } }), 0);
+  });
+
+  it("P02-2-12: 3 baris, baris ke-3 gagal → seluruh dokumen batal termasuk nomornya", async () => {
+    const nomorSebelum = await nomorTerakhir(cabangId);
+    const batchSebelum = await db.batchStok.count({ where: { produkId: { in: produkUji } } });
+    const stokSebelum = await stokDanSisa(produkId);
+    const baris = [
+      { produkId, satuanId: pcsId, jumlah: 1, hargaBeliSatuan: 1, hargaJual: ACUAN },
+      { produkId: produkBaru, satuanId: pcsId, jumlah: 1, hargaBeliSatuan: 1, hargaJual: ACUAN },
+      { produkId: produkJasa, satuanId: pcsId, jumlah: 1, hargaBeliSatuan: 1, hargaJual: 1 },
+    ];
+    await assert.rejects(simpan(admin, dokumen(baris)), tolakDiBaris("baris.2.produkId"));
+    assert.equal(await nomorTerakhir(cabangId), nomorSebelum);
+    assert.equal(await db.batchStok.count({ where: { produkId: { in: produkUji } } }), batchSebelum);
+    assert.deepEqual(await stokDanSisa(produkId), stokSebelum);
   });
 });
