@@ -18,12 +18,13 @@ type Props = {
   keluar: () => Promise<void>;
 };
 
-function Logo() {
+/** `ringkas` untuk bilah atas HP yang hanya setinggi 56 px: teks kecil di bawah logo disembunyikan. */
+function Logo({ ringkas = false }: { ringkas?: boolean }) {
   return (
     <Link href="/" className="flex flex-col gap-1.5 rounded-md" aria-label="BejoStock">
       <span className="font-display text-[22px] font-extrabold leading-7 text-paper">BejoStock</span>
       <span aria-hidden className="h-[3px] w-8 rounded-full bg-accent" />
-      <span className="text-[10px] font-bold uppercase leading-3 tracking-wide text-gray-400">
+      <span className={cn("text-[10px] font-bold uppercase leading-3 tracking-wide text-gray-400", ringkas && "hidden")}>
         Bejo Ban · Kasir dan stok
       </span>
     </Link>
@@ -159,7 +160,7 @@ export function Sidebar(props: Props) {
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-sidebar px-4 lg:hidden">
-        <Logo />
+        <Logo ringkas />
         <div className="flex items-center gap-1">
           <LoncengPeringatan />
           <button
