@@ -20,7 +20,9 @@ type Cabang = { id: number; nama: string };
 type Item = { produk: ProdukKasir; jumlah: number };
 const batasJumlah = (p: ProdukKasir) => p.tipe === "jasa" ? 1000 : Math.min(1000, p.stok ?? 0);
 
-function InfoStokCabangLain({ stok }: { stok: ProdukKasir["stokCabangLain"] }) {
+function InfoStokCabangLain({ stok, memuat, gagal }: { stok: ProdukKasir["stokCabangLain"]; memuat?: boolean; gagal?: boolean }) {
+  if (memuat) return <p className="text-style-body-s text-fg-muted">Memeriksa stok cabang lain…</p>;
+  if (gagal) return <p className="text-style-body-s text-fg-muted">Stok cabang lain belum bisa diperiksa.</p>;
   if (stok.length === 0) return <p className="text-style-body-s text-fg-muted">Tidak ada stok tersedia di cabang lain.</p>;
   return (
     <div className="text-style-body-s text-fg-muted">
@@ -78,13 +80,15 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
     },
   });
   const produkIdKeranjang = keranjang.map((i) => i.produk.id);
+  const jumlahKeranjang = keranjang.map(({ jumlah }) => Number.isInteger(jumlah) && jumlah >= 1 && jumlah <= 1000 ? jumlah : 1);
   const produkKeranjang = useQuery({
-    queryKey: ["kasir", "produk", cabangId, "keranjang", produkIdKeranjang, pada],
+    queryKey: ["kasir", "produk", cabangId, "keranjang", produkIdKeranjang, jumlahKeranjang, pada],
     enabled: pencarianAktif && produkIdKeranjang.length > 0,
     queryFn: async () => {
       const param = new URLSearchParams({ cabangId: String(cabangId) });
       if (pada) param.set("pada", pada);
       for (const id of produkIdKeranjang) param.append("produkId", String(id));
+      for (const jumlah of jumlahKeranjang) param.append("jumlah", String(jumlah));
       return (await panggilApi<ProdukKasir[]>(`/api/v1/kasir/produk?${param}`)).data;
     },
   });
@@ -229,7 +233,6 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
               {produk.data.map((p) => {
                 const dipilih = keranjang.find((item) => item.produk.id === p.id);
                 const jumlah = dipilih?.jumlah ?? 0;
-                const stokTerpakai = p.stok !== null && jumlah >= p.stok;
                 return (
                   <article key={p.id} className="flex flex-col justify-between gap-4 rounded-lg border border-border-default bg-surface p-4 shadow-sm">
                     <div className="min-w-0">
@@ -237,7 +240,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
                       <h3 className="text-style-body-m font-semibold text-fg">{p.nama}</h3>
                       <p className="text-style-body-s text-fg-muted">{[p.merek, p.ukuran].filter(Boolean).join(" · ")}</p>
                       {p.stok !== 0 ? <p className="mt-2 text-style-body-m text-fg">{p.tipe === "jasa" ? (p.hargaJasa ? formatRupiah(p.hargaJasa) : "Harga belum tersedia") : (p.batch[0] ? `Mulai ${formatRupiah(p.batch[0].harga)}` : "Harga belum tersedia")}</p> : null}
-                      {stokTerpakai ? <div className="mt-2"><InfoStokCabangLain stok={p.stokCabangLain} /></div> : null}
+                      {p.stok === 0 ? <div className="mt-2"><InfoStokCabangLain stok={p.stokCabangLain} /></div> : null}
                     </div>
                     <Button type="button" variant="outline" disabled={jumlah >= batasJumlah(p) || hitungItemKasir(p, 1) === null || sedangDiproses || (keranjang.length >= 20 && !dipilih)} onClick={() => tambah(p)}>
                       Tambah ke keranjang
@@ -284,7 +287,7 @@ export function LayarKasir({ cabang, peran }: { cabang: Cabang[]; peran: "admin"
                   </div>
                   <span className="text-style-body-m font-semibold text-fg">{item.subtotal === null ? "—" : formatRupiah(item.subtotal)}</span>
                 </div>
-                {item.kurang ? <InfoStokCabangLain stok={item.stokCabangLain} /> : null}
+                {item.kurang ? <InfoStokCabangLain stok={item.stokCabangLain} memuat={produkKeranjang.isPending} gagal={produkKeranjang.isError && !produkKeranjang.data} /> : null}
               </div>
             );
           })}

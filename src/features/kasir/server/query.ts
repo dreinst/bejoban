@@ -6,6 +6,7 @@ import type { ProdukKasir } from "../tipe";
 export async function cariProdukKasir(db: Pick<Prisma.TransactionClient, "produk">, cabangId: number, filter: FilterCariKasir): Promise<ProdukKasir[]> {
   const kata = filter.q?.trim();
   const pada = filter.pada ? new Date(filter.pada) : undefined;
+  const kebutuhan = new Map(filter.produkId?.map((id, i) => [id, filter.jumlah?.[i] ?? 1]));
   const produk = await db.produk.findMany({
     where: {
       aktif: true,
@@ -52,18 +53,23 @@ export async function cariProdukKasir(db: Pick<Prisma.TransactionClient, "produk
     orderBy: { kode: "asc" },
     take: 40,
   });
-  return produk.map((p) => ({
-    id: p.id,
-    kode: p.kode,
-    nama: p.nama,
-    merek: p.merek,
-    ukuran: p.ukuran,
-    tipe: p.kategori.tipe,
-    stok: p.kategori.tipe === "jasa" ? null : pada ? p.batchStok.reduce((n, b) => n + b.sisa, 0) : p.stokCabang.find((s) => s.cabangId === cabangId)?.jumlah ?? 0,
-    stokCabangLain: p.kategori.tipe === "jasa" ? [] : p.stokCabang
-      .filter((s) => s.cabangId !== cabangId)
-      .map((s) => ({ cabangId: s.cabangId, namaCabang: s.cabang.nama, jumlah: s.jumlah })),
-    hargaJasa: p.kategori.tipe === "jasa" ? p.hargaAcuan?.toString() ?? null : null,
-    batch: p.kategori.tipe === "jasa" ? [] : p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
-  }));
+  return produk.map((p) => {
+    const jasa = p.kategori.tipe === "jasa";
+    const stokLokal = pada ? p.batchStok.reduce((n, b) => n + b.sisa, 0) : p.stokCabang.find((s) => s.cabangId === cabangId)?.jumlah ?? 0;
+    const perluAlternatif = !jasa && stokLokal < (kebutuhan.get(p.id) ?? 1);
+    return {
+      id: p.id,
+      kode: p.kode,
+      nama: p.nama,
+      merek: p.merek,
+      ukuran: p.ukuran,
+      tipe: p.kategori.tipe,
+      stok: jasa ? null : stokLokal,
+      stokCabangLain: perluAlternatif ? p.stokCabang
+        .filter((s) => s.cabangId !== cabangId)
+        .map((s) => ({ cabangId: s.cabangId, namaCabang: s.cabang.nama, jumlah: s.jumlah })) : [],
+      hargaJasa: jasa ? p.hargaAcuan?.toString() ?? null : null,
+      batch: jasa ? [] : p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
+    };
+  });
 }

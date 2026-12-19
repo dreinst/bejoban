@@ -14,6 +14,12 @@ it("membatasi pembaruan stok keranjang ke maksimal 20 ID produk yang berbeda", (
   assert.ok(skemaCariKasir.validate({ produkId: Array.from({ length: 21 }, (_, i) => i + 1) }).error);
   assert.ok(skemaCariKasir.validate({ produkId: [0] }).error);
   assert.ok(skemaCariKasir.validate({ produkId: [12], q: "ban" }).error);
+  const denganJumlah = skemaCariKasir.validate({ produkId: ["12", "15"], jumlah: ["3", "1"] });
+  assert.ifError(denganJumlah.error);
+  assert.deepEqual(denganJumlah.value.jumlah, [3, 1]);
+  assert.ok(skemaCariKasir.validate({ jumlah: [3] }).error);
+  assert.ok(skemaCariKasir.validate({ produkId: [12, 15], jumlah: [3] }).error);
+  assert.ok(skemaCariKasir.validate({ produkId: [12], jumlah: [0] }).error);
 });
 
 const url = process.env.DATABASE_URL_UJI;
@@ -56,7 +62,8 @@ describe("stok cabang lain di kasir", { skip: !url && "DATABASE_URL_UJI tidak di
       const lokal = ditemukan.find((p) => p.id === ban.id);
       assert.equal(lokal?.stok, 2);
       assert.deepEqual(lokal?.batch, [{ sisa: 2, harga: "100000" }]);
-      assert.deepEqual(lokal?.stokCabangLain, [{ cabangId: b.id, namaCabang: b.nama, jumlah: 7 }]);
+      assert.deepEqual(lokal?.stokCabangLain, []);
+      const alternatifBan = [{ cabangId: b.id, namaCabang: b.nama, jumlah: 7 }];
       assert.equal(ditemukan.find((p) => p.id === habis.id)?.stok, 0);
       assert.deepEqual(ditemukan.find((p) => p.id === habis.id)?.stokCabangLain, [{ cabangId: b.id, namaCabang: b.nama, jumlah: 3 }]);
       assert.deepEqual(ditemukan.find((p) => p.id === kosong.id)?.stokCabangLain, []);
@@ -64,17 +71,23 @@ describe("stok cabang lain di kasir", { skip: !url && "DATABASE_URL_UJI tidak di
       assert.deepEqual(ditemukan.find((p) => p.id === jasa.id)?.stokCabangLain, []);
       assert.ok(!(await cariProdukKasir(tx, a.id, {})).some((p) => p.id === habis.id));
 
+      const [cukup] = await cariProdukKasir(tx, a.id, { produkId: [ban.id], jumlah: [2] });
+      assert.deepEqual(cukup.stokCabangLain, []);
+      const kurang = await cariProdukKasir(tx, a.id, { produkId: [jasa.id, ban.id], jumlah: [1, 3] });
+      assert.deepEqual(kurang.find((p) => p.id === ban.id)?.stokCabangLain, alternatifBan);
+      assert.deepEqual(kurang.find((p) => p.id === jasa.id)?.stokCabangLain, []);
+
       const [susulan] = await cariProdukKasir(tx, a.id, { produkId: [ban.id], pada: "2026-12-04T00:00:00Z" });
       assert.equal(susulan.stok, 0);
       assert.deepEqual(susulan.batch, []);
-      assert.deepEqual(susulan.stokCabangLain, lokal?.stokCabangLain);
+      assert.deepEqual(susulan.stokCabangLain, alternatifBan);
 
       await tx.stokCabang.update({ where: { produkId_cabangId: { produkId: ban.id, cabangId: a.id } }, data: { jumlah: 0 } });
       await tx.batchStok.update({ where: { id: batch.id }, data: { sisa: 0 } });
       const [diperbarui] = await cariProdukKasir(tx, a.id, { produkId: [ban.id] });
       assert.equal(diperbarui.stok, 0);
       assert.deepEqual(diperbarui.batch, []);
-      assert.deepEqual(diperbarui.stokCabangLain, lokal?.stokCabangLain);
+      assert.deepEqual(diperbarui.stokCabangLain, alternatifBan);
       throw batal;
     }, { timeout: 15000 }), (e) => e === batal);
   });
