@@ -8,7 +8,7 @@ import { wajibSesi } from "./sesi";
 export async function AksesDitolak({ jalur }: { jalur?: string }) {
   const sesi = await wajibSesi();
   const halaman = jalur ? cariHalaman(jalur) : undefined;
-  const { nama } = namaTampil(sesi.peran, sesi.namaCabang);
+  const nama = namaTampil(sesi);
   const peranTeks = sesi.peran === "owner" ? "owner" : `admin cabang ${sesi.namaCabang ?? ""}`.trim();
   const hanyaOwner = halaman?.peran.length === 1 && halaman.peran[0] === "owner";
 

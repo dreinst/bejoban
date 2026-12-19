@@ -6,7 +6,7 @@ import { GalatApi, validasi } from "@/lib/api";
 import { ambilNomorBerikut } from "@/lib/nomor";
 import type { EventRealtime } from "@/lib/realtime-tipe";
 import type { HasilTransaksi, InputTransaksi } from "../tipe";
-import { bagiDiskon, hitungDiskonNota } from "../diskon";
+import { bagiDiskon, hitungDiskonNota, PESAN_DISKON_TIDAK_VALID } from "../diskon";
 import { sidikPermintaan } from "./permintaan";
 import { skemaNotaSusulan } from "../skema";
 
@@ -20,6 +20,7 @@ export async function simpanTransaksiTx(
   input: InputTransaksi,
 ): Promise<{ hasil: HasilTransaksi; event: EventRealtime[] }> {
   const susulan = input.susulan ? validasi(skemaNotaSusulan, input.susulan) : undefined;
+  const waktuNota = susulan ? new Date(susulan.waktuTransaksi) : undefined;
   const cabang = await tx.cabang.findUnique({ where: { id: cabangId }, select: { id: true } });
   if (!cabang) throw new GalatApi(422, "VALIDASI", "Cabang tidak ditemukan.");
 
@@ -35,7 +36,7 @@ export async function simpanTransaksiTx(
     throw new GalatApi(422, "VALIDASI", "Ada produk yang sudah tidak tersedia untuk dijual.");
   }
 
-  const nomor = await ambilNomorBerikut(tx, "TRX", cabangId);
+  const nomor = await ambilNomorBerikut(tx, "TRX", cabangId, waktuNota);
   const transaksi = await tx.transaksi.create({
     data: {
       nomor,
@@ -45,7 +46,7 @@ export async function simpanTransaksiTx(
       metodeBayar: input.metodeBayar,
       idempotencyKey: input.idempotencyKey,
       total: 0,
-      ...(susulan ? { nomorManual: susulan.nomorManual, alasanSusulan: susulan.alasan, waktuTransaksi: new Date(susulan.waktuTransaksi), dicatatPada: new Date() } : {}),
+      ...(susulan ? { nomorManual: susulan.nomorManual, alasanSusulan: susulan.alasan, waktuTransaksi: waktuNota, dicatatPada: new Date() } : {}),
     },
     select: { id: true },
   });
@@ -78,7 +79,7 @@ export async function simpanTransaksiTx(
       jumlah: baris.jumlah,
       tipe: "jual",
       refId: nomor,
-      pada: susulan ? new Date(susulan.waktuTransaksi) : undefined,
+      pada: waktuNota,
     });
     for (const p of potongan) {
       if (p.harga <= 0) throw new GalatApi(422, "VALIDASI", "Ada batch tanpa harga jual. Hubungi owner.");
@@ -108,7 +109,7 @@ export async function simpanTransaksiTx(
   }
 
   const potongan = hitungDiskonNota(total.toString(), input.diskon);
-  if (!potongan) throw new GalatApi(422, "VALIDASI", "Periksa diskon: nominal tidak boleh melebihi subtotal dan persentase harus 0–100.");
+  if (!potongan) throw new GalatApi(422, "VALIDASI", PESAN_DISKON_TIDAK_VALID);
   if (BigInt(potongan.diskon) > BigInt(0) && !input.diskon?.alasan.trim()) throw new GalatApi(422, "VALIDASI", "Alasan diskon wajib diisi.");
   if (potongan.total !== input.perkiraanTotal) {
     throw new GalatApi(409, "KONFLIK", "Harga atau stok berubah. Muat ulang halaman kasir dan susun kembali keranjang.");
