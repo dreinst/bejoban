@@ -13,14 +13,21 @@ describe("diskon per nota", () => {
     assert.deepEqual(hitungDiskonNota("320000", { jenis: "persen", nilai: "10" }), { diskon: "32000", total: "288000" });
     assert.deepEqual(hitungDiskonNota("320000", { jenis: "nominal", nilai: "50000" }), { diskon: "50000", total: "270000" });
     assert.deepEqual(hitungDiskonNota("320000", { jenis: "persen", nilai: "12.50" }), { diskon: "40000", total: "280000" });
-    assert.deepEqual(hitungDiskonNota("1", { jenis: "persen", nilai: "50" }), { diskon: "1", total: "0" });
     assert.deepEqual(hitungDiskonNota("320000"), { diskon: "0", total: "320000" });
   });
 
   it("menolak diskon yang melebihi subtotal atau persentase tidak sah", () => {
     assert.equal(hitungDiskonNota("100", { jenis: "nominal", nilai: "101" }), null);
     for (const nilai of ["100.01", "-1", "1.234", "1e2", "NaN"]) assert.equal(hitungDiskonNota("100", { jenis: "persen", nilai }), null);
-    assert.deepEqual(hitungDiskonNota("100", { jenis: "persen", nilai: "100" }), { diskon: "100", total: "0" });
+  });
+
+  it("mensyaratkan sisa minimal satu rupiah setelah pembulatan", () => {
+    assert.equal(hitungDiskonNota("0"), null);
+    assert.equal(hitungDiskonNota("100", { jenis: "persen", nilai: "100" }), null);
+    assert.equal(hitungDiskonNota("100", { jenis: "nominal", nilai: "100" }), null);
+    assert.equal(hitungDiskonNota("1", { jenis: "persen", nilai: "50" }), null);
+    assert.deepEqual(hitungDiskonNota("100", { jenis: "persen", nilai: "99" }), { diskon: "99", total: "1" });
+    assert.deepEqual(hitungDiskonNota("100", { jenis: "nominal", nilai: "99" }), { diskon: "99", total: "1" });
   });
 
   it("membagi diskon ke potongan batch tanpa kehilangan satu rupiah", () => {
