@@ -59,6 +59,16 @@ describe("isian rupiah", () => {
     assert.equal(bacaAngkaRupiah("1234567890123"), 123456789012);
   });
 
+  it("bacaAngkaRupiah membuang pecahan di ujung supaya salinan dari nota tidak menjadi 100 kali lipat", () => {
+    assert.equal(bacaAngkaRupiah("Rp 1.500.000,00"), 1500000);
+    assert.equal(bacaAngkaRupiah("1.500,5"), 1500);
+    assert.equal(bacaAngkaRupiah("Rp1.500.000,-"), 1500000);
+    assert.equal(bacaAngkaRupiah("15,"), 15);
+    // Koma dengan tiga digit sesudahnya tetap pemisah ribuan gaya Inggris.
+    assert.equal(bacaAngkaRupiah("1,500"), 1500);
+    assert.equal(bacaAngkaRupiah(",00"), undefined);
+  });
+
   it("format lalu baca kembali menghasilkan angka yang sama", () => {
     for (const n of [1, 999, 1000, 950000, 999999999999]) assert.equal(bacaAngkaRupiah(pisahRibuan(n)), n);
   });

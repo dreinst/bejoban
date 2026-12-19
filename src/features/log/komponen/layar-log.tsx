@@ -3,6 +3,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { namaTampil } from "@/features/auth/peran";
 import { KeadaanKosong } from "@/features/produk/komponen/keadaan";
 import { judulLog } from "../format";
 import type { DaftarLog, PilihanLog } from "../server/query";
@@ -29,7 +30,7 @@ export function LayarLog({ input, pilihan, daftar, galat }: Props) {
             <NativeSelect id="pengguna-log" name="penggunaId" defaultValue={input.penggunaId} className="w-full">
               <NativeSelectOption value="">Semua pengguna</NativeSelectOption>
               {input.penggunaId && !pilihan.pengguna.some((p) => String(p.id) === input.penggunaId) ? <NativeSelectOption value={input.penggunaId}>Pengguna #{input.penggunaId}</NativeSelectOption> : null}
-              {pilihan.pengguna.map((p) => <NativeSelectOption key={p.id} value={String(p.id)}>{p.username}</NativeSelectOption>)}
+              {pilihan.pengguna.map((p) => <NativeSelectOption key={p.id} value={String(p.id)}>{p.nama ? `${p.nama} (${p.username})` : p.username}</NativeSelectOption>)}
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
@@ -54,7 +55,7 @@ export function LayarLog({ input, pilihan, daftar, galat }: Props) {
         <TableHeader className="sticky top-0 z-10"><TableRow><TableHead>Waktu (WIB)</TableHead><TableHead>Pengguna</TableHead><TableHead>Aktivitas</TableHead><TableHead>Data terkait</TableHead><TableHead>Rincian</TableHead></TableRow></TableHeader>
         <TableBody>{daftar.baris.map((r) => <TableRow key={r.id}>
           <th scope="row" className="sticky left-0 bg-surface px-4 py-3 align-top text-style-body-m font-medium whitespace-nowrap"><time dateTime={r.waktu}>{formatWaktu.format(new Date(r.waktu))}</time><p className="text-style-caption text-fg-muted">#{r.id}</p></th>
-          <TableCell className="align-top"><p>{r.pengguna.username}</p><p className="text-style-caption text-fg-muted">{r.pengguna.peran === "owner" ? "Owner" : "Admin"}</p></TableCell>
+          <TableCell className="align-top"><p>{namaTampil(r.pengguna)}</p><p className="text-style-caption text-fg-muted">{r.pengguna.peran === "owner" ? "Owner" : "Admin"} · {r.pengguna.username}</p></TableCell>
           <TableCell className="align-top">{judulLog(r.aksi)}</TableCell><TableCell className="align-top">{judulLog(r.entitas)}</TableCell>
           <TableCell>{r.rincian.length ? <details className="min-w-40 max-w-sm">
             <summary className="cursor-pointer rounded text-style-label-tombol text-fg underline decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Lihat rincian aktivitas ${r.id}`}>Lihat rincian</summary>

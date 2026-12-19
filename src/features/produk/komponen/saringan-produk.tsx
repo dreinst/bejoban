@@ -157,8 +157,8 @@ export function BarisSaringan({ kata, setKata, saringan, ubah }: Props) {
         <KotakCari
           kata={kata}
           ubah={setKata}
-          placeholder="Kode, nama, barcode"
-          label="Cari produk"
+          placeholder="Cari kode, nama, merek"
+          label="Cari produk berdasarkan kode, nama, merek, ukuran, atau barcode"
           className="md:w-auto md:min-w-64 md:flex-1"
         />
         <Button

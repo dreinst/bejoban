@@ -18,13 +18,25 @@ export function bulatSatuDesimal(nilai: number): number {
   return (tanda * satuan) / SATU_DESIMAL;
 }
 
+/**
+ * pembilang ÷ penyebut × 100, satu desimal, setengah menjauhi nol. Rupiah bulat dikali 1.000 dulu lalu dibagi sekali,
+ * supaya hasil yang tepat di tengah (57 ÷ 400 = 14,25%) tidak bergeser oleh galat pecahan biner seperti pada
+ * (57 / 400) × 100 = 14,249999… yang terbulatkan ke 14,2.
+ */
+function persenSatuDesimal(pembilang: number, penyebut: number): number {
+  const satuan = Math.round(Math.abs(pembilang * PERSEN * SATU_DESIMAL) / Math.abs(penyebut));
+  if (satuan === 0) return 0;
+  const tanda = Math.sign(pembilang) * Math.sign(penyebut);
+  return (tanda * satuan) / SATU_DESIMAL;
+}
+
 export type Selisih = { selisih: number; selisihPersen: number };
 
 /** Selisih harga baru terhadap harga lama, persen terhadap harga lama. Harga lama 0 → persen 0. */
 export function hitungSelisih(hargaLama: number, hargaBaru: number): Selisih {
   const selisih = hargaBaru - hargaLama;
   if (hargaLama <= 0) return { selisih, selisihPersen: 0 };
-  return { selisih, selisihPersen: bulatSatuDesimal((selisih / hargaLama) * PERSEN) };
+  return { selisih, selisihPersen: persenSatuDesimal(selisih, hargaLama) };
 }
 
 /**
@@ -33,5 +45,5 @@ export function hitungSelisih(hargaLama: number, hargaBaru: number): Selisih {
  */
 export function hitungMarginPersen(hargaJual: number, hargaBeli: number): number | null {
   if (hargaJual <= 0) return null;
-  return bulatSatuDesimal(((hargaJual - hargaBeli) / hargaJual) * PERSEN);
+  return persenSatuDesimal(hargaJual - hargaBeli, hargaJual);
 }

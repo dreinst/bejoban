@@ -2,7 +2,7 @@
  * Daftar area fitur dan pemiliknya. Satu sumber untuk beranda, halaman placeholder, dan README.
  * Pembagian Aira dan Susanta masih USULAN, perlu disepakati tim (lihat README).
  */
-export type Pemilik = "Andrew" | "Aira (usulan)" | "Susanta (usulan)";
+export type Pemilik = "Andrew" | "Aira (usulan)" | "Susanta" | "Susanta (usulan)";
 
 export type Area = {
   path: string;
@@ -24,6 +24,14 @@ export const daftarArea: Area[] = [
     ringkas: "Login per peran (owner, admin Toko Utama, admin Karanglo), sesi multi-perangkat, pemeriksaan hak akses di server.",
   },
   {
+    path: "/pengguna",
+    judul: "Kelola pengguna",
+    pemilik: "Andrew",
+    folder: "pengguna",
+    useCase: "UC-12 (pengguna)",
+    ringkas: "Tambah akun, ubah nama, peran, dan cabang, ganti sandi, serta nonaktifkan akun.",
+  },
+  {
     path: "/stok",
     judul: "Stok lintas cabang real-time",
     pemilik: "Andrew",
@@ -42,10 +50,10 @@ export const daftarArea: Area[] = [
   {
     path: "/dashboard",
     judul: "Dashboard owner",
-    pemilik: "Andrew",
-    folder: "forecasting",
+    pemilik: "Susanta",
+    folder: "dashboard",
     useCase: "UC-09",
-    ringkas: "Beranda owner: ringkasan dua cabang hari ini. Desainnya ada di section Fitur Susanta (F2), pemilik perlu disepakati.",
+    ringkas: "Rekap penjualan dan pergerakan stok per cabang, tren penjualan 7 hari, dan ringkasan restock.",
   },
   {
     path: "/produk",
