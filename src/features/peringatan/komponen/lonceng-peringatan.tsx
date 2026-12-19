@@ -20,7 +20,7 @@ import { AngkaStok, BarStok, IkonStatus } from "./tingkat";
 /** Angka di atas ini ditampilkan "99+" supaya lencana tidak melebar. */
 const ANGKA_LENCANA_TERBESAR = 99;
 /** Popover hanya pratinjau; daftar lengkap ada di /peringatan. */
-const JUMLAH_PRATINJAU = 5;
+const JUMLAH_PRATINJAU = 4;
 const BARIS_KERANGKA = 3;
 
 function teksLencana(jumlah: number): string {
@@ -93,12 +93,20 @@ function IsiPratinjau(props: { terbuka: boolean; tampilkanCabang: boolean; tutup
       </div>
     );
   }
+  const sisa = (daftar.data.meta?.total ?? 0) - daftar.data.data.length;
   return (
-    <ul className="max-h-[60dvh] divide-y divide-border-default overflow-y-auto">
-      {daftar.data.data.map((p) => (
-        <BarisPratinjau key={p.id} p={p} tampilkanCabang={props.tampilkanCabang} tutup={props.tutup} />
-      ))}
-    </ul>
+    <>
+      <ul className="max-h-[60dvh] divide-y divide-border-default overflow-y-auto">
+        {daftar.data.data.map((p) => (
+          <BarisPratinjau key={p.id} p={p} tampilkanCabang={props.tampilkanCabang} tutup={props.tutup} />
+        ))}
+      </ul>
+      {sisa > 0 ? (
+        <p className="border-t border-border-default px-4 py-2 text-center text-style-caption text-fg-muted">
+          dan {sisa} peringatan lainnya
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -131,7 +139,7 @@ export function LoncengPeringatan({ className }: { className?: string }) {
         {jumlah > 0 ? (
           <span
             aria-hidden
-            className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs leading-none font-bold text-on-accent ring-2 ring-sidebar"
+            className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1 text-sm leading-none font-bold text-on-accent ring-2 ring-sidebar"
           >
             {teksLencana(jumlah)}
           </span>
@@ -154,7 +162,7 @@ export function LoncengPeringatan({ className }: { className?: string }) {
             onClick={tutup}
             className={buttonVariants({ variant: "ghost", className: "h-11 w-full" })}
           >
-            Lihat semua peringatan
+            {jumlah > 0 ? `Lihat semua peringatan (${jumlah})` : "Lihat semua peringatan"}
           </Link>
         </div>
       </PopoverContent>
