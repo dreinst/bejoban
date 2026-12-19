@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +39,9 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
   const [catatan, setCatatan] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const putuskan = usePutuskanPengajuan(p.id);
+  // isPending dari React Query baru berubah setelah render berikutnya, jadi klik ganda yang cepat masih sempat
+  // mengirim dua permintaan (yang kedua dijawab 409). Penanda ini berubah seketika di klik pertama.
+  const sedangMengirim = useRef(false);
 
   const buka = (k: Keputusan) => {
     setKeputusan(k);
@@ -47,13 +50,16 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
   };
 
   const kirim = async () => {
-    if (!keputusan) return;
+    if (!keputusan || sedangMengirim.current) return;
+    sedangMengirim.current = true;
     try {
       await putuskan.mutateAsync({ keputusan, input: { catatan } });
       toast.add({ title: TEKS[keputusan].hasil, type: "success" });
       setKeputusan(null);
     } catch (e) {
       setGalat(pesanGalat(e));
+    } finally {
+      sedangMengirim.current = false;
     }
   };
 
