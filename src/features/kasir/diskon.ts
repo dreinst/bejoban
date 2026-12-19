@@ -1,8 +1,11 @@
 import type { DiskonNota } from "./tipe";
 
+export const PESAN_DISKON_TIDAK_VALID = "Masukkan diskon yang valid. Total setelah diskon minimal Rp1.";
+
 export function hitungDiskonNota(subtotal: string, input?: Pick<DiskonNota, "jenis" | "nilai">): { diskon: string; total: string } | null {
   if (!/^\d+$/.test(subtotal)) return null;
   const dasar = BigInt(subtotal);
+  if (dasar === BigInt(0)) return null;
   if (!input) return { diskon: "0", total: dasar.toString() };
   let diskon: bigint;
   if (input.jenis === "persen") {
@@ -15,7 +18,7 @@ export function hitungDiskonNota(subtotal: string, input?: Pick<DiskonNota, "jen
     if (!/^\d{1,12}$/.test(input.nilai)) return null;
     diskon = BigInt(input.nilai);
   }
-  if (diskon > dasar) return null;
+  if (diskon >= dasar) return null;
   return { diskon: diskon.toString(), total: (dasar - diskon).toString() };
 }
 

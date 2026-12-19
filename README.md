@@ -12,6 +12,12 @@ Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, 
 mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
 dengan filter tanggal WIB, cabang, dan status. Nota manual/susulan menyimpan referensi asli, waktu penjualan,
 alasan, serta waktu pencatatan, lalu mengurangi stok dan masuk tinjauan owner.
+Nota susulan dibatasi maksimal 30 hari ke belakang dari waktu pencatatan dan tidak boleh di masa depan.
+Batas diterapkan pada form dan API. Kunci transaksi kasir tetap dapat dibuat lewat Web Crypto saat aplikasi
+dibuka melalui HTTP/IP lokal yang tidak menyediakan `crypto.randomUUID()`.
+Halaman nota tidak ditemukan memakai pesan Indonesia yang sama untuk nota tidak ada dan nota di luar
+akses cabang. Void memuat batch aktif dan batch asal nota, tanpa ikut memuat semua batch historis kosong.
+Status seluruh catatan audit PR #13 ada di `resume_progress/susanta/9-nota-404-void-batch.md`.
 Owner dapat membuka `/laporan` untuk rekap penjualan harian/bulanan dan mutasi barang masuk-keluar,
 dengan filter tanggal WIB dan cabang. Total penjualan berasal dari nota selesai setelah diskon; nota void
 dikecualikan. Mutasi mengikuti waktu buku stok, sedangkan nota susulan mengikuti waktu penjualan asli.
@@ -139,7 +145,7 @@ FigJam dan section "Fitur Aira" di Figma, untuk disepakati tim.
 | Masuk dan hak akses | `/masuk` | `features/auth` | UC-01, UC-12 (pengguna) | Andrew |
 | Stok lintas cabang real-time | `/stok` | `features/stok` | UC-02 | Andrew |
 | Forecasting dan restock | `/forecasting` | `features/forecasting` | UC-11 | Andrew |
-| Dashboard owner | `/dashboard` | belum ada | UC-09 | perlu diputuskan (desain di section Fitur Susanta) |
+| Dashboard owner | `/dashboard` | `features/dashboard` | UC-09 | Susanta (FS), Hanidura (DS) |
 | Produk dan satuan | `/produk` | `features/produk` | UC-12 (master produk) | Aira (usulan) |
 | Kategori | `/kategori` | `features/produk` | UC-12 (kategori) | Aira (usulan) |
 | Barang masuk dan batch | `/barang-masuk` | `features/barang-masuk` | UC-05 | Aira (usulan) |
@@ -167,6 +173,11 @@ dan mencatat `aksi_ditolak` di log kalau tidak boleh, lalu mengembalikan sesi ka
 ```ts
 const sesi = await wajibAksi((s) => bolehUbahStokCabang(s, cabangId), "Mengubah stok cabang lain");
 ```
+
+**Nama pengguna.** Tabel `pengguna` punya kolom `nama` (boleh kosong untuk akun lama). Untuk menampilkan
+orang di UI, pilih `nama` dan `username` lalu pakai `namaTampil(pengguna)` dari `src/features/auth/peran.ts`,
+yang jatuh ke username kalau nama kosong. Data audit dan detail log tetap menyimpan id dan username.
+Akun dikelola owner di `/pengguna`; semua peran mengganti sandinya sendiri di `/akun`.
 
 **Mengubah stok.** Semua perubahan stok (kasir, barang masuk, opname, transfer) lewat
 `src/features/stok/mutasi.ts` di dalam `jalankanMutasi` (`src/features/stok/jalankan.ts`):
@@ -277,6 +288,8 @@ detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
   `prediksi_mingguan`, serta kolom dasar hitung di `rekomendasi_restock` (`model_id`, `rata_mingguan`,
   `lead_time_hari`, `safety_stock`, `dibuat`, `diperbarui`). Semua kolom baru boleh kosong, jadi data
   lama tidak rusak. Struktur ini masih bisa berubah setelah DS dan AE memutuskan.
+- Migration `20261217125640_pengguna_nama` menambah kolom `pengguna.nama` VARCHAR(60) yang boleh kosong.
+  Seed mengisi nama fiktif untuk tiga akun uji tanpa menimpa nama yang sudah ada.
 - Seed hanya berisi data contoh buatan (dua cabang, produk fiktif, tiga akun uji, penjualan dan
   prediksi contoh).
 
@@ -297,8 +310,8 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
 5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` diusulkan lewat API, rinciannya di [KONTRAK-API-AI.md](KONTRAK-API-AI.md) (menunggu persetujuan AE dan DS).
-8. Dashboard owner (`/dashboard`, UC-09) belum punya pemilik. Desainnya ada di section Fitur Susanta, sedangkan forecasting dipisah ke `/forecasting`.
-9. Pengelolaan pengguna (tambah akun, reset sandi, nonaktifkan) belum dibuat. Kartunya ada di `/pengaturan`.
+8. Dashboard owner (`/dashboard`, UC-09) menggunakan rekap laporan untuk penjualan dan mutasi per cabang. Rincian prediksi dan tindakan restock tersedia di `/forecasting`.
+9. Pengelolaan pengguna sudah ada di `/pengguna` (owner) dan `/akun` (ganti sandi sendiri). Sandi minimal 8 karakter untuk akun baru dan sandi baru; form masuk tidak membatasi panjang supaya akun lama tetap bisa masuk.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.
 6. Pembagian area Aira dan Susanta di atas.
 7. Kasir memakai nomor TRX per cabang/hari WIB, diskon dibulatkan ke rupiah terdekat (setengah ke atas), dan void mengembalikan stok ke batch asal tanpa mengganti harga atau tanggal batch. Nota susulan hanya untuk penjualan yang belum tercatat; stok dikurangi saat input dari sisa batch yang sudah masuk pada waktu penjualan asli. Harga batch/jasa saat input perlu dicocokkan dengan nota asli. Persetujuan transfer stok masih perlu disepakati.

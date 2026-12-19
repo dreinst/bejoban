@@ -1,16 +1,21 @@
-import "server-only";
-import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import type { FilterCariKasir } from "../skema";
 import type { ProdukKasir } from "../tipe";
 
-/** Barang perlu stok di cabang transaksi; jasa aktif tersedia tanpa stok. */
-export async function cariProdukKasir(cabangId: number, q = "", pada?: Date): Promise<ProdukKasir[]> {
-  const kata = q.trim();
+/** Katalog awal menampilkan barang yang tersedia. Pencarian juga menemukan barang yang stoknya habis di cabang ini. */
+export async function cariProdukKasir(db: Pick<Prisma.TransactionClient, "produk">, cabangId: number, filter: FilterCariKasir): Promise<ProdukKasir[]> {
+  const kata = filter.q?.trim();
+  const pada = filter.pada ? new Date(filter.pada) : undefined;
   const produk = await db.produk.findMany({
     where: {
       aktif: true,
       kategori: { aktif: true },
+      ...(filter.produkId ? { id: { in: filter.produkId } } : {}),
       AND: [{ OR: [
-        { kategori: { tipe: "barang", pakaiStok: true }, stokCabang: { some: { cabangId, jumlah: { gt: 0 } } } },
+        {
+          kategori: { tipe: "barang", pakaiStok: true },
+          ...(!kata && !filter.produkId ? { stokCabang: { some: { cabangId, jumlah: { gt: 0 } } } } : {}),
+        },
         { kategori: { tipe: "jasa", pakaiStok: false } },
       ] }],
       ...(kata
@@ -33,7 +38,11 @@ export async function cariProdukKasir(cabangId: number, q = "", pada?: Date): Pr
       ukuran: true,
       hargaAcuan: true,
       kategori: { select: { tipe: true } },
-      stokCabang: { where: { cabangId }, select: { jumlah: true } },
+      stokCabang: {
+        where: { OR: [{ cabangId }, { jumlah: { gt: 0 } }] },
+        orderBy: { cabangId: "asc" },
+        select: { cabangId: true, jumlah: true, cabang: { select: { nama: true } } },
+      },
       batchStok: {
         where: { cabangId, sisa: { gt: 0 }, ...(pada ? { tanggalMasuk: { lte: pada } } : {}) },
         orderBy: [{ tanggalMasuk: "asc" }, { id: "asc" }],
@@ -50,7 +59,10 @@ export async function cariProdukKasir(cabangId: number, q = "", pada?: Date): Pr
     merek: p.merek,
     ukuran: p.ukuran,
     tipe: p.kategori.tipe,
-    stok: p.kategori.tipe === "jasa" ? null : pada ? p.batchStok.reduce((n, b) => n + b.sisa, 0) : p.stokCabang[0]?.jumlah ?? 0,
+    stok: p.kategori.tipe === "jasa" ? null : pada ? p.batchStok.reduce((n, b) => n + b.sisa, 0) : p.stokCabang.find((s) => s.cabangId === cabangId)?.jumlah ?? 0,
+    stokCabangLain: p.kategori.tipe === "jasa" ? [] : p.stokCabang
+      .filter((s) => s.cabangId !== cabangId)
+      .map((s) => ({ cabangId: s.cabangId, namaCabang: s.cabang.nama, jumlah: s.jumlah })),
     hargaJasa: p.kategori.tipe === "jasa" ? p.hargaAcuan?.toString() ?? null : null,
     batch: p.kategori.tipe === "jasa" ? [] : p.batchStok.map((b) => ({ sisa: b.sisa, harga: b.hargaJual.toString() })),
   }));

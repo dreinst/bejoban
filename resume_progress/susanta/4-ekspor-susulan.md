@@ -39,7 +39,7 @@ Urutan kolom mengikuti contoh untuk DS dengan tambahan `tipe_produk`:
 User menegaskan bahwa nota ini untuk penjualan yang **belum tercatat**, sehingga stok dikurangi ketika nota dimasukkan. Fitur ini tidak dipakai sebagai arsip penjualan yang stoknya telah dikoreksi lewat opname atau pencatatan lain.
 
 - Aktifkan “Catat nota manual / susulan” di kasir. Isi nomor manual 1–40 karakter, waktu penjualan asli dalam WIB, dan alasan 3–100 karakter. Nomor dinormalisasi dengan trim dan huruf besar, tanpa membatasi simbol pada nomor asli.
-- Waktu wajib valid, menyertakan zona waktu pada API, tidak di masa depan, dan tidak sebelum 1970. API menerima `susulan: { nomorManual, waktuTransaksi, alasan }` pada POST transaksi.
+- Waktu wajib valid, menyertakan zona waktu pada API, maksimal 30 hari ke belakang dari waktu pencatatan, dan tidak di masa depan (diperketat pada 17 Desember 2026 setelah audit PR #13). API menerima `susulan: { nomorManual, waktuTransaksi, alasan }` pada POST transaksi. Rincian perbaikan ada di `8-perbaikan-uuid-tanggal.md`.
 - `waktu_transaksi` mengikuti penjualan asli; `dicatat_pada` menyimpan saat input. Nomor TRX sistem tetap berdasarkan hari pencatatan. Riwayat dan detail menampilkan nomor manual; pencarian menerima nomor sistem maupun manual sampai 40 karakter.
 - Basis stok adalah **sisa stok saat ini**. Hanya batch yang sudah masuk pada waktu penjualan asli yang boleh dipakai. Preview dan server memakai batas tanggal yang sama, dengan urutan dan penguncian FIFO milik mesin stok bersama. Jika sisa batch yang memenuhi tanggal tidak cukup, pencatatan ditolak untuk direkonsiliasi dengan owner.
 - Mengubah waktu atau mode mengosongkan keranjang karena batch dan harganya dapat berubah. Jasa tetap tanpa mutasi stok.
