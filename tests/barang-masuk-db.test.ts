@@ -247,8 +247,12 @@ describe("simpan barang masuk di MySQL", { skip: urlUji === "" && "DATABASE_URL_
   it("P02-2-01/02/08: 20 pcs di cabang lain → nomor cabang itu, batch barang_masuk, buku +20, stok baru ikut batas cabang lain", async () => {
     const tanggalTerima = new Date(Date.now() - 60_000);
     const data = { ...dokumen([{ produkId, satuanId: pcsId, jumlah: 20, hargaBeliSatuan: 700_000, hargaJual: ACUAN }]) };
+    // Tanggal di nomor mengikuti waktu pencatatan (ambilNomorBerikut memakai sekarang), bukan tanggal terima.
+    // Keduanya dicek supaya tes tidak gagal bila tengah malam WIB lewat saat simpan berjalan.
+    const sebelum = new Date();
     const { hasil } = await simpan(adminLain, { ...data, cabangId: cabangLain, tanggalTerima });
-    assert.ok(hasil.nomor.startsWith(`BM-${kodeCabangLain}-${tanggalNomorWIB(tanggalTerima)}-`), hasil.nomor);
+    const awalan = [sebelum, new Date()].map((w) => `BM-${kodeCabangLain}-${tanggalNomorWIB(w)}-`);
+    assert.ok(awalan.some((a) => hasil.nomor.startsWith(a)), hasil.nomor);
 
     const stok = await db.stokCabang.findUniqueOrThrow({ where: { produkId_cabangId: { produkId, cabangId: cabangLain } } });
     // Baris stok belum ada di cabang ini: batas minimum diambil dari cabang lain (5), bukan 0.
