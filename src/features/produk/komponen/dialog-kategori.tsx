@@ -29,6 +29,18 @@ function nilaiAwal(kategori: KategoriDto | null): InputKategoriBaru {
   return { nama: kategori.nama, tipe: kategori.tipe };
 }
 
+/**
+ * Field yang berbeda dari kategori semula. Dibandingkan dengan nilai awal, bukan `formState.dirtyFields`:
+ * dirtyFields hanya terisi kalau dibaca saat render, sehingga sebelumnya perubahan tidak pernah terkirim.
+ */
+function perubahanKategori(kategori: KategoriDto, nilai: InputKategoriBaru): InputKategoriUbah {
+  const awal = nilaiAwal(kategori);
+  const perubahan: InputKategoriUbah = {};
+  if (nilai.nama !== awal.nama) perubahan.nama = nilai.nama;
+  if (nilai.tipe !== awal.tipe) perubahan.tipe = nilai.tipe;
+  return perubahan;
+}
+
 /** Dialog tambah kategori (kategori null) atau ubah kategori. */
 export function DialogKategori({ buka, tutup, kategori }: Props) {
   return (
@@ -61,9 +73,7 @@ function FormKategori({ kategori, selesai }: { kategori: KategoriDto | null; sel
     setPesan(null);
     try {
       if (kategori) {
-        const perubahan: InputKategoriUbah = {};
-        if (formState.dirtyFields.nama) perubahan.nama = nilai.nama;
-        if (formState.dirtyFields.tipe) perubahan.tipe = nilai.tipe;
+        const perubahan = perubahanKategori(kategori, nilai);
         if (Object.keys(perubahan).length > 0) await ubah.mutateAsync({ id: kategori.id, ...perubahan });
       } else {
         await buat.mutateAsync(nilai);

@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleCheckIcon, Undo2Icon } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -16,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { GalatKlien, pesanGalat } from "@/lib/api-klien";
+import { angka } from "@/lib/format";
+import { formatRupiah } from "@/lib/rupiah";
 import { useFinalisasiOpname, useKembalikanOpname } from "../hooks";
 import { PANJANG_CATATAN_MAKS, PANJANG_CATATAN_MIN } from "../skema";
 import type { OpnameDetailDto } from "../tipe";
@@ -44,6 +47,31 @@ function KotakGalat({ galat }: { galat: Galat | null }) {
         </AlertDescription>
       ) : null}
     </Alert>
+  );
+}
+
+/** Aksi owner menempel di bawah layar supaya tetap terlihat saat menggulir baris yang panjang. */
+function BilahAksi({ opname, buka }: { opname: OpnameDetailDto; buka: (d: Dialog) => void }) {
+  const r = opname.ringkasan;
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+      <span className="flex flex-col">
+        <span className="text-style-caption text-fg-muted">
+          {angka(r.jumlahProduk)} produk · {angka(r.jumlahBerselisih)} berselisih
+        </span>
+        <span className="text-style-body-m-strong">Estimasi {formatRupiah(r.estimasiNilai)}</span>
+      </span>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        <Button variant="outline" className="h-11" onClick={() => buka("kembalikan")}>
+          <Undo2Icon aria-hidden />
+          Kembalikan
+        </Button>
+        <Button className="h-11" onClick={() => buka("finalisasi")}>
+          <CircleCheckIcon aria-hidden />
+          Finalisasi
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -84,14 +112,7 @@ export function AksiOwner({ opname }: { opname: OpnameDetailDto }) {
 
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" className="h-11" onClick={() => buka("kembalikan")}>
-          Kembalikan
-        </Button>
-        <Button className="h-11" onClick={() => buka("finalisasi")}>
-          Finalisasi
-        </Button>
-      </div>
+      <BilahAksi opname={opname} buka={buka} />
       <AlertDialog open={dialog !== null} onOpenChange={(terbuka) => (terbuka ? null : setDialog(null))}>
         {dialog === "kembalikan" ? (
           <AlertDialogContent>
@@ -109,8 +130,13 @@ export function AksiOwner({ opname }: { opname: OpnameDetailDto }) {
                 id="catatan-kembalikan"
                 value={catatan}
                 maxLength={PANJANG_CATATAN_MAKS}
+                placeholder="Contoh: hitung ulang rak ban dalam, jumlahnya meragukan."
+                aria-describedby="catatan-kembalikan-hitung"
                 onChange={(e) => setCatatan(e.target.value)}
               />
+              <span id="catatan-kembalikan-hitung" className="self-end text-style-caption text-fg-muted">
+                {catatan.trim().length}/{PANJANG_CATATAN_MAKS}
+              </span>
             </div>
             <KotakGalat galat={galat} />
             <AlertDialogFooter>
@@ -126,7 +152,7 @@ export function AksiOwner({ opname }: { opname: OpnameDetailDto }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Finalisasi {opname.nomor}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Stok {opname.ringkasan.jumlahBerselisih} produk dikoreksi sebesar selisihnya dari stok saat ini. Opname
+                Stok {angka(opname.ringkasan.jumlahBerselisih)} produk dikoreksi sebesar selisihnya dari stok saat ini. Opname
                 yang final tidak bisa diubah; kesalahan dikoreksi dengan opname baru.
               </AlertDialogDescription>
             </AlertDialogHeader>

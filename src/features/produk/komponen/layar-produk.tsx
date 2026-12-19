@@ -76,7 +76,7 @@ function AksiOwner() {
         href="/kategori"
         className={buttonVariants({
           variant: "outline",
-          className: "h-11 border-orange-200 bg-accent-subtle text-accent-fg hover:bg-orange-200/50",
+          className: "h-11 border-accent-line bg-accent-subtle text-accent-fg hover:border-accent hover:bg-accent-subtle",
         })}
       >
         <Tags aria-hidden />

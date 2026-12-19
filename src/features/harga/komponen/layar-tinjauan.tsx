@@ -1,31 +1,44 @@
 "use client";
 
+import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { buttonVariants } from "@/components/ui/button";
 import { useRingkasanPeringatan } from "@/features/peringatan/hooks";
-import { KeadaanGalat, KeadaanKosong, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
+import {
+  KeadaanGalat,
+  KeadaanKosong,
+  KeadaanMemuat,
+  KepalaHalaman,
+  NavigasiHalaman,
+} from "@/features/produk/komponen/keadaan";
+import { PilihSaringan, type Pilihan } from "@/features/produk/komponen/saringan-produk";
 import { pesanGalat } from "@/lib/api-klien";
 import { cn } from "@/lib/utils";
 import { useDaftarTinjauan, useRingkasanTinjauan, useSegarkanTinjauanRealtime, type FilterTinjauanKlien } from "../hooks";
 import type { JenisTinjauan, StatusTinjauan } from "../tipe";
 import { BarisTinjauan } from "./baris-tinjauan";
 import { LABEL_JENIS, LABEL_STATUS_TINJAUAN } from "./label";
+import { PilihRentangTanggal } from "@/components/ui/pilih-tanggal";
 
 const PER_HALAMAN = 30;
 const SEMUA_JENIS: JenisTinjauan[] = ["diskon", "void", "susulan", "transfer"];
 const SEMUA_STATUS: StatusTinjauan[] = ["belum_ditinjau", "ditinjau", "ditandai"];
 
-type Saringan = { jenis: string; status: string; cabangId: string; dari: string; sampai: string };
-const SARINGAN_AWAL: Saringan = { jenis: "", status: "belum_ditinjau", cabangId: "", dari: "", sampai: "" };
+type Saringan = {
+  jenis: JenisTinjauan | null;
+  status: StatusTinjauan | null;
+  cabangId: number | null;
+  dari: string;
+  sampai: string;
+};
+const SARINGAN_AWAL: Saringan = { jenis: null, status: "belum_ditinjau", cabangId: null, dari: "", sampai: "" };
 
 function keFilter(s: Saringan, halaman: number): FilterTinjauanKlien {
   return {
-    jenis: SEMUA_JENIS.find((j) => j === s.jenis),
-    status: SEMUA_STATUS.find((st) => st === s.status),
-    cabangId: s.cabangId ? Number(s.cabangId) : undefined,
+    jenis: s.jenis ?? undefined,
+    status: s.status ?? undefined,
+    cabangId: s.cabangId ?? undefined,
     dari: s.dari || undefined,
     sampai: s.sampai || undefined,
     halaman,
@@ -33,56 +46,45 @@ function keFilter(s: Saringan, halaman: number): FilterTinjauanKlien {
   };
 }
 
-function PanelSaringan({ s, ubah }: { s: Saringan; ubah: (s: Saringan) => void }) {
+const PILIHAN_STATUS: Pilihan<StatusTinjauan>[] = [
+  { value: null, label: "Semua status" },
+  ...SEMUA_STATUS.map((st) => ({ value: st, label: LABEL_STATUS_TINJAUAN[st] })),
+];
+
+function pilihanJenis(belumPerJenis: Record<JenisTinjauan, number> | undefined): Pilihan<JenisTinjauan>[] {
+  const jenis = SEMUA_JENIS.map((j) => {
+    const belum = belumPerJenis?.[j] ?? 0;
+    return { value: j, label: belum > 0 ? `${LABEL_JENIS[j]} (${belum} belum)` : LABEL_JENIS[j] };
+  });
+  return [{ value: null, label: "Semua jenis" }, ...jenis];
+}
+
+function pilihanCabang(perCabang: { cabangId: number; nama: string }[]): Pilihan<number>[] {
+  return [{ value: null, label: "Semua cabang" }, ...perCabang.map((c) => ({ value: c.cabangId, label: c.nama }))];
+}
+
+function PanelSaringan({ s, ubah }: { s: Saringan; ubah: (s: Partial<Saringan>) => void }) {
   const ringkasan = useRingkasanTinjauan();
   const cabang = useRingkasanPeringatan();
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <NativeSelect size="lg" aria-label="Status" value={s.status} onChange={(e) => ubah({ ...s, status: e.target.value })}>
-        <NativeSelectOption value="">Semua status</NativeSelectOption>
-        {SEMUA_STATUS.map((st) => (
-          <NativeSelectOption key={st} value={st}>
-            {LABEL_STATUS_TINJAUAN[st]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <NativeSelect size="lg" aria-label="Jenis" value={s.jenis} onChange={(e) => ubah({ ...s, jenis: e.target.value })}>
-        <NativeSelectOption value="">Semua jenis</NativeSelectOption>
-        {SEMUA_JENIS.map((j) => (
-          <NativeSelectOption key={j} value={j}>
-            {LABEL_JENIS[j]} ({ringkasan.data?.perJenis[j] ?? 0} belum)
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <NativeSelect size="lg" aria-label="Cabang" value={s.cabangId} onChange={(e) => ubah({ ...s, cabangId: e.target.value })}>
-        <NativeSelectOption value="">Semua cabang</NativeSelectOption>
-        {(cabang.data?.perCabang ?? []).map((c) => (
-          <NativeSelectOption key={c.cabangId} value={String(c.cabangId)}>
-            {c.nama}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      <Input type="date" aria-label="Dari tanggal" value={s.dari} onChange={(e) => ubah({ ...s, dari: e.target.value })} />
-      <Input type="date" aria-label="Sampai tanggal" value={s.sampai} onChange={(e) => ubah({ ...s, sampai: e.target.value })} />
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,12rem))_minmax(0,18rem)]">
+      <PilihSaringan label="Status" nilai={s.status} pilihan={PILIHAN_STATUS} ganti={(status) => ubah({ status })} className="" />
+      <PilihSaringan
+        label="Jenis"
+        nilai={s.jenis}
+        pilihan={pilihanJenis(ringkasan.data?.perJenis)}
+        ganti={(jenis) => ubah({ jenis })}
+        className=""
+      />
+      <PilihSaringan
+        label="Cabang"
+        nilai={s.cabangId}
+        pilihan={pilihanCabang(cabang.data?.perCabang ?? [])}
+        ganti={(cabangId) => ubah({ cabangId })}
+        className=""
+      />
+      <PilihRentangTanggal nilai={{ dari: s.dari, sampai: s.sampai }} ubah={(r) => ubah(r)} />
     </div>
-  );
-}
-
-function Navigasi({ halaman, total, pindah }: { halaman: number; total: number; pindah: (h: number) => void }) {
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
-  if (jumlahHalaman === 1) return null;
-  return (
-    <nav className="flex items-center justify-between gap-3" aria-label="Halaman">
-      <Button variant="outline" className="h-11" disabled={halaman <= 1} onClick={() => pindah(halaman - 1)}>
-        Sebelumnya
-      </Button>
-      <span className="text-style-body-s text-fg-muted">
-        Halaman {halaman} dari {jumlahHalaman}
-      </span>
-      <Button variant="outline" className="h-11" disabled={halaman >= jumlahHalaman} onClick={() => pindah(halaman + 1)}>
-        Berikutnya
-      </Button>
-    </nav>
   );
 }
 
@@ -108,7 +110,7 @@ function Daftar({ s }: { s: Saringan }) {
           </li>
         ))}
       </ul>
-      <Navigasi halaman={halaman} total={daftar.data.meta?.total ?? 0} pindah={setHalaman} />
+      <NavigasiHalaman halaman={halaman} total={daftar.data.meta?.total ?? 0} per={PER_HALAMAN} pindah={setHalaman} />
     </div>
   );
 }
@@ -119,16 +121,20 @@ export function LayarTinjauan() {
   const [saringan, setSaringan] = useState<Saringan>(SARINGAN_AWAL);
   return (
     <main className="flex flex-col gap-6 p-4 md:p-8">
-      <KepalaHalaman
-        judul="Tinjauan transaksi"
-        keterangan="Diskon, void, nota susulan, dan transfer yang perlu dilihat owner. Menandai tidak mengubah transaksi atau stok."
-        aksi={
-          <Link href="/harga" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-            Persetujuan harga
-          </Link>
-        }
-      />
-      <PanelSaringan s={saringan} ubah={setSaringan} />
+      <div className="flex flex-col gap-2">
+        <Link
+          href="/harga"
+          className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-3 h-11 self-start text-fg-muted md:h-9" })}
+        >
+          <ArrowLeftIcon aria-hidden />
+          Persetujuan harga
+        </Link>
+        <KepalaHalaman
+          judul="Tinjauan transaksi"
+          keterangan="Diskon, void, nota susulan, dan transfer yang perlu dilihat owner. Menandai tidak mengubah transaksi atau stok."
+        />
+      </div>
+      <PanelSaringan s={saringan} ubah={(baru) => setSaringan((lama) => ({ ...lama, ...baru }))} />
       {/* key mengembalikan ke halaman 1 setiap saringan berubah */}
       <Daftar key={JSON.stringify(saringan)} s={saringan} />
     </main>

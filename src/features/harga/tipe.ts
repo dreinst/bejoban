@@ -20,6 +20,8 @@ export type InputTandaiTinjauan = { status: Exclude<StatusTinjauan, "belum_ditin
 
 export type FilterPengajuan = {
   status?: StatusPengajuan;
+  /** Nama atau kode produk. */
+  q?: string;
   tipe?: TipePengajuan;
   cabangId?: number;
   halaman?: number;

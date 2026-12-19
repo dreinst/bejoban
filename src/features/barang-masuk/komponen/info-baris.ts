@@ -28,6 +28,8 @@ export type InfoBaris = {
   isi: number | null;
   jumlahPcs: number | null;
   hargaBeliPcs: number | null;
+  /** Jumlah × harga beli per satuan: yang dibayar ke pemasok untuk baris ini. */
+  subtotalBeli: number | null;
   hargaAcuan: number | null;
   hargaBatch: number | null;
   perluPersetujuan: boolean;
@@ -52,16 +54,20 @@ export function infoBaris(baris: BarisForm, produk: ProdukBaris | undefined, per
     isi,
     jumlahPcs: null,
     hargaBeliPcs: null,
+    subtotalBeli: null,
     hargaAcuan,
     hargaBatch: null,
     perluPersetujuan: false,
     ubahAcuan: false,
     peringatan: [],
   };
-  if (isi !== null && angkaSah(baris.jumlah) && angkaSah(baris.hargaBeliSatuan)) {
-    const hitung = hitungBaris({ jumlah: baris.jumlah, isi, hargaBeliSatuan: baris.hargaBeliSatuan });
-    info.jumlahPcs = hitung.jumlahPcs;
-    info.hargaBeliPcs = hitung.hargaBeliPcs;
+  // "= N pcs" sudah berguna sebelum harga beli diketik, jadi jumlah pcs dihitung terpisah dari harga.
+  if (isi !== null && angkaSah(baris.jumlah)) {
+    info.jumlahPcs = baris.jumlah * isi;
+    if (angkaSah(baris.hargaBeliSatuan)) {
+      info.hargaBeliPcs = hitungBaris({ jumlah: baris.jumlah, isi, hargaBeliSatuan: baris.hargaBeliSatuan }).hargaBeliPcs;
+      info.subtotalBeli = baris.jumlah * baris.hargaBeliSatuan;
+    }
   }
   if (!produk || !angkaSah(baris.hargaJual)) return info;
 

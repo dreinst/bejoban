@@ -35,3 +35,13 @@ export function warnaSelisih(selisih: number): string {
   if (selisih > 0) return "text-success-fg";
   return "text-fg-muted";
 }
+
+/**
+ * Warna badge alasan. Rusak dan hilang sama-sama kehilangan barang, tetapi dibedakan supaya owner cepat memindai
+ * penyebabnya; salah catat netral karena barangnya ada.
+ */
+export const KELAS_ALASAN: Record<AlasanSelisih, string> = {
+  rusak: "border-error-line bg-error-bg text-error-fg",
+  hilang: "border-warning-line bg-warning-bg text-warning-fg",
+  salah_catat: "border-info-line bg-info-bg text-info-fg",
+};

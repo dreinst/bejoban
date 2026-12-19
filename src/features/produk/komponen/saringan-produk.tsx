@@ -23,7 +23,7 @@ const PILIHAN_STATUS: Pilihan<StatusAktif>[] = [
   { value: "false", label: "Nonaktif" },
 ];
 
-type Pilihan<T> = { value: T | null; label: ReactNode };
+export type Pilihan<T> = { value: T | null; label: ReactNode };
 
 type Props = {
   kata: string;
@@ -36,7 +36,8 @@ function jumlahSaringanAktif(s: Saringan): number {
   return [s.kategoriId !== null, s.aktif !== null, s.menipis].filter(Boolean).length;
 }
 
-function PilihSaringan<T>(props: {
+/** Dropdown saringan bergaya Select shadcn. Dipakai juga oleh halaman peringatan supaya saringan seragam. */
+export function PilihSaringan<T>(props: {
   label: string;
   nilai: T | null;
   pilihan: Pilihan<T>[];
@@ -56,6 +57,26 @@ function PilihSaringan<T>(props: {
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+type PropsKotakCari = { kata: string; ubah: (kata: string) => void; placeholder: string; label: string; className?: string };
+
+/** Kotak cari berikon. Pencariannya jalan sendiri saat mengetik (penundaan diatur pemanggil), tanpa tombol Cari. */
+export function KotakCari({ kata, ubah, placeholder, label, className }: PropsKotakCari) {
+  return (
+    <InputGroup role="search" className={cn("h-11", className)}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        type="search"
+        value={kata}
+        onChange={(e) => ubah(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+      />
+    </InputGroup>
   );
 }
 
@@ -80,9 +101,9 @@ function SaklarMenipis({ aktif, ganti }: { aktif: boolean; ganti: (aktif: boolea
 
 /**
  * Kategori nonaktif tetap bisa dipilih karena produk lamanya masih tampil di daftar, tetapi ditaruh
- * di bawah dan diberi badge supaya tidak dikira masih aktif.
+ * di bawah dan diberi badge supaya tidak dikira masih aktif. Dipakai juga halaman batas minimum.
  */
-function pilihanKategori(kategori: KategoriDto[]): Pilihan<number>[] {
+export function pilihanKategori(kategori: KategoriDto[]): Pilihan<number>[] {
   const aktif = kategori.filter((k) => k.aktif).map((k) => ({ value: k.id, label: k.nama }));
   const nonaktif = kategori
     .filter((k) => !k.aktif)
@@ -133,18 +154,13 @@ export function BarisSaringan({ kata, setKata, saringan, ubah }: Props) {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
       <div className="flex gap-2 md:contents">
-        <InputGroup className="h-11 md:w-auto md:min-w-64 md:flex-1">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={kata}
-            onChange={(e) => setKata(e.target.value)}
-            placeholder="Kode, nama, barcode"
-            aria-label="Cari produk"
-          />
-        </InputGroup>
+        <KotakCari
+          kata={kata}
+          ubah={setKata}
+          placeholder="Cari kode, nama, merek"
+          label="Cari produk berdasarkan kode, nama, merek, ukuran, atau barcode"
+          className="md:w-auto md:min-w-64 md:flex-1"
+        />
         <Button
           variant="outline"
           aria-expanded={terbuka}

@@ -49,6 +49,6 @@ export async function daftarBatas(): Promise<BarisBatasDto[]> {
     nama: p.nama,
     kategori: p.kategori,
     batas: batasProduk(p.stokCabang),
-    stok: p.stokCabang.map((s) => ({ cabangId: s.cabangId, nama: s.cabang.nama, jumlah: s.jumlah })),
+    stok: p.stokCabang.map((s) => ({ cabangId: s.cabangId, nama: s.cabang.nama, jumlah: s.jumlah, batas: s.batasMinimum })),
   }));
 }

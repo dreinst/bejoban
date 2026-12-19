@@ -65,15 +65,23 @@ describe("diskon dan void atomik di MySQL", { skip: !url && "DATABASE_URL_UJI ti
   const konflik = (e: unknown) => e instanceof GalatApi && e.status === 409;
 
   it("membatalkan seluruh perubahan stok ketika diskon atau total salah", async () => {
+    const batches = { where: { produkId: barang }, orderBy: { id: "asc" as const }, select: { id: true, sisa: true } };
+    const sebelum = await db.batchStok.findMany(batches);
     for (const ubah of [
-      { diskon: { jenis: "nominal" as const, nilai: "420001", alasan: "Promo" } },
-      { diskon: { jenis: "persen" as const, nilai: "10", alasan: " " } },
-      { perkiraanTotal: "1" },
+      { diskon: { jenis: "nominal" as const, nilai: "420001", alasan: "Promo" }, status: 422 },
+      { diskon: { jenis: "nominal" as const, nilai: "420000", alasan: "Promo" }, perkiraanTotal: "0", status: 422 },
+      { diskon: { jenis: "persen" as const, nilai: "100", alasan: "Promo" }, perkiraanTotal: "0", status: 422 },
+      { diskon: { jenis: "persen" as const, nilai: "10", alasan: " " }, status: 422 },
+      { perkiraanTotal: "1", status: 409 },
     ]) {
-      await assert.rejects(db.$transaction((tx) => simpanTransaksiTx(tx, sesi, cabang[0], { ...input(), ...ubah }), { timeout: 15000 }));
+      const { status, ...perubahan } = ubah;
+      await assert.rejects(db.$transaction((tx) => simpanTransaksiTx(tx, sesi, cabang[0], { ...input(), ...perubahan }), { timeout: 15000 }),
+        (e) => e instanceof GalatApi && e.status === status);
       assert.equal((await db.stokCabang.findFirstOrThrow({ where: { produkId: barang } })).jumlah, 3);
+      assert.deepEqual(await db.batchStok.findMany(batches), sebelum);
       assert.equal(await db.transaksi.count({ where: { penggunaId: sesi.uid } }), 0);
       assert.equal(await db.bukuStok.count({ where: { produkId: barang } }), 0);
+      assert.equal(await db.tinjauanTransaksi.count({ where: { transaksi: { penggunaId: sesi.uid } } }), 0);
     }
   });
 
@@ -112,13 +120,13 @@ describe("diskon dan void atomik di MySQL", { skip: !url && "DATABASE_URL_UJI ti
     await assert.rejects(hasilSebelumnya(db, sesi, cabang[0], kiriman), konflik);
   });
 
-  it("menyimpan diskon nominal sampai gratis dan void jasa tanpa mutasi stok", async () => {
+  it("menyimpan diskon nominal dengan sisa Rp1 dan void jasa tanpa mutasi stok", async () => {
     const { hasil } = await db.$transaction((tx) => simpanTransaksiTx(tx, sesi, cabang[0], {
-      metodeBayar: "qris", perkiraanTotal: "0", idempotencyKey: randomUUID(), baris: [{ produkId: jasa, jumlah: 1 }],
-      diskon: { jenis: "nominal", nilai: "50000", alasan: "Jasa gratis" },
+      metodeBayar: "qris", perkiraanTotal: "1", idempotencyKey: randomUUID(), baris: [{ produkId: jasa, jumlah: 1 }],
+      diskon: { jenis: "nominal", nilai: "49999", alasan: "Promo jasa" },
     }), { timeout: 15000 });
-    assert.equal(hasil.diskon, "50000");
-    assert.equal(hasil.total, "0");
+    assert.equal(hasil.diskon, "49999");
+    assert.equal(hasil.total, "1");
     await db.$transaction((tx) => voidTransaksiTx(tx, { ...sesi, peran: "owner", cabangId: null }, hasil.id, { alasan: "Uji owner" }));
     assert.equal(await db.bukuStok.count({ where: { produkId: jasa } }), 0);
   });

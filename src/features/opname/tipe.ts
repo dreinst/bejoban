@@ -30,6 +30,8 @@ export type OpnameRingkasDto = {
   id: number;
   nomor: string;
   cabang: { id: number; nama: string };
+  /** Akun yang membuat opname. Tabel pengguna belum punya kolom nama, jadi yang tampil username. */
+  penginput: { id: number; username: string };
   tanggal: string;
   status: StatusOpname;
   jumlahBaris: number;
@@ -78,7 +80,6 @@ export type BatchBerubahDto = {
 };
 
 export type OpnameDetailDto = OpnameRingkasDto & {
-  penginput: { id: number; username: string };
   submittedAt: string | null;
   finalizedAt: string | null;
   finalisator: { id: number; username: string } | null;

@@ -20,6 +20,8 @@ describe("pengajuan harga dan tinjauan di MySQL", { skip: urlUji === "" && "DATA
   let db: PrismaClient;
   const kode = `UJI-HG-${Date.now()}`;
   let produkId = 0;
+  let produkTanpaAcuan = 0;
+  let batchTanpaAcuan = 0;
   let cabangAdmin = 0;
   let cabangLain = 0;
   let admin: PelakuHarga;
@@ -63,16 +65,35 @@ describe("pengajuan harga dan tinjauan di MySQL", { skip: urlUji === "" && "DATA
     batch.baru = await buatBatch(cabangAdmin, 10);
     batch.habis = await buatBatch(cabangAdmin, 0);
     batch.lain = await buatBatch(cabangLain, 5);
+
+    const tanpaAcuan = await db.produk.create({
+      data: { kode: `${kode}-NA`, nama: `Produk uji tanpa acuan ${kode}`, kategoriId: kategori.id, aktif: false },
+    });
+    produkTanpaAcuan = tanpaAcuan.id;
+    const b = await db.batchStok.create({
+      data: {
+        produkId: produkTanpaAcuan,
+        cabangId: cabangAdmin,
+        hargaBeli: HARGA_BELI,
+        hargaJual: HARGA_JUAL,
+        jumlahAwal: 3,
+        sisa: 3,
+        tanggalMasuk: new Date(),
+        sumber: "barang_masuk",
+      },
+    });
+    batchTanpaAcuan = b.id;
   });
 
   after(async () => {
     if (!db) return;
     await db.tinjauanTransaksi.deleteMany({ where: { transaksiId: { in: transaksiUji } } });
     await db.transaksi.deleteMany({ where: { id: { in: transaksiUji } } });
-    await db.pengajuanHarga.deleteMany({ where: { produkId } });
-    await db.riwayatHarga.deleteMany({ where: { produkId } });
-    await db.batchStok.deleteMany({ where: { produkId } });
-    await db.produk.deleteMany({ where: { id: produkId } });
+    const semuaProduk = { in: [produkId, produkTanpaAcuan] };
+    await db.pengajuanHarga.deleteMany({ where: { produkId: semuaProduk } });
+    await db.riwayatHarga.deleteMany({ where: { produkId: semuaProduk } });
+    await db.batchStok.deleteMany({ where: { produkId: semuaProduk } });
+    await db.produk.deleteMany({ where: { id: semuaProduk } });
     await db.logAktivitas.deleteMany({ where: { id: { gt: logAwal }, entitas: { in: ["pengajuan_harga", "tinjauan_transaksi"] } } });
     await db.$disconnect();
   });
@@ -235,5 +256,83 @@ describe("pengajuan harga dan tinjauan di MySQL", { skip: urlUji === "" && "DATA
       db.$transaction((tx) => catatUntukDitinjau(tx, { jenis: "void", ringkasan: "x".repeat(201) })),
     );
     assert.equal(galat.status, 422);
+  });
+
+  async function buatRestockTanpaAcuan(): Promise<number> {
+    // Barang masuk pertama untuk produk tanpa harga acuan mengajukan restock dengan hargaLama = hargaBaru.
+    const p = await db.pengajuanHarga.create({
+      data: {
+        tipe: "restock",
+        produkId: produkTanpaAcuan,
+        batchId: batchTanpaAcuan,
+        pengajuId: admin.uid,
+        hargaLama: HARGA_JUAL,
+        hargaBaru: HARGA_JUAL,
+        alasan: "Harga pertama dari barang masuk",
+      },
+    });
+    return p.id;
+  }
+
+  const acuan = async (id: number) => (await db.produk.findUniqueOrThrow({ where: { id } })).hargaAcuan;
+
+  it("P04-2-11: restock ditolak untuk produk tanpa harga acuan → acuan tetap kosong, tanpa riwayat baru", async () => {
+    const id = await buatRestockTanpaAcuan();
+    await tolak(id, "Belum");
+    assert.equal(await acuan(produkTanpaAcuan), null);
+    assert.equal(await db.riwayatHarga.count({ where: { produkId: produkTanpaAcuan } }), 0);
+  });
+
+  it("P04-2-09: restock disetujui untuk produk tanpa harga acuan (hargaLama = hargaBaru) → acuan terisi, riwayat +1", async () => {
+    const id = await buatRestockTanpaAcuan();
+    await setujui(id);
+    assert.equal((await acuan(produkTanpaAcuan))?.toNumber(), HARGA_JUAL);
+    assert.equal(await db.riwayatHarga.count({ where: { produkId: produkTanpaAcuan } }), 1);
+  });
+
+  it("P04-2-13: keputusan mengisi penyetuju, waktu, catatan, dan menambah tepat satu log_aktivitas", async () => {
+    const { hasil } = await ajukan(admin, { batchId: batch.baru, hargaBaru: 1_200_000, alasan: "Cek jejak keputusan" });
+    const sebelum = await db.logAktivitas.count({ where: { entitas: "pengajuan_harga" } });
+    await db.$transaction((tx) => putuskanPengajuanTx(tx, owner, hasil.id, "tolak", { catatan: "Jejak uji" }));
+    const tersimpan = await db.pengajuanHarga.findUniqueOrThrow({ where: { id: hasil.id } });
+    assert.equal(tersimpan.penyetujuId, owner.uid);
+    assert.ok(tersimpan.diputuskan);
+    assert.equal(tersimpan.catatanKeputusan, "Jejak uji");
+    assert.equal(await db.logAktivitas.count({ where: { entitas: "pengajuan_harga" } }), sebelum + 1);
+    const log = await db.logAktivitas.findFirstOrThrow({ where: { entitas: "pengajuan_harga" }, orderBy: { id: "desc" } });
+    assert.equal(log.aksi, "harga_ditolak");
+    assert.equal(log.penggunaId, owner.uid);
+  });
+
+  it("P04-2-16 dan P04-2-17: jenis berbeda untuk transaksi sama → dua baris; ditinjau lalu ditandai tanpa mengubah transaksi", async () => {
+    const transaksi = await db.transaksi.create({
+      data: {
+        nomor: `${kode}-TRX2`,
+        cabangId: cabangAdmin,
+        penggunaId: admin.uid,
+        channel: "toko",
+        metodeBayar: "tunai",
+        total: 500_000,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    transaksiUji.push(transaksi.id);
+    await db.$transaction((tx) => catatUntukDitinjau(tx, { jenis: "diskon", transaksiId: transaksi.id, nilai: DISKON, ringkasan: "Diskon uji" }));
+    await db.$transaction((tx) => catatUntukDitinjau(tx, { jenis: "void", transaksiId: transaksi.id, nilai: 500_000, ringkasan: "Void uji" }));
+    assert.equal(await db.tinjauanTransaksi.count({ where: { transaksiId: transaksi.id } }), 2);
+
+    const diskon = await db.tinjauanTransaksi.findFirstOrThrow({ where: { transaksiId: transaksi.id, jenis: "diskon" } });
+    const stokSebelum = await db.stokCabang.aggregate({ _sum: { jumlah: true }, where: { cabangId: cabangAdmin } });
+    await db.$transaction((tx) => tandaiTinjauanTx(tx, owner, diskon.id, { status: "ditinjau" }));
+    await db.$transaction((tx) => tandaiTinjauanTx(tx, owner, diskon.id, { status: "ditandai", catatan: "Bahas minggu depan" }));
+    const sesudah = await db.tinjauanTransaksi.findUniqueOrThrow({ where: { id: diskon.id } });
+    assert.equal(sesudah.status, "ditandai");
+    assert.equal(sesudah.catatan, "Bahas minggu depan");
+
+    const transaksiSesudah = await db.transaksi.findUniqueOrThrow({ where: { id: transaksi.id } });
+    assert.equal(transaksiSesudah.total.toNumber(), 500_000);
+    assert.equal(transaksiSesudah.status, "selesai");
+    const stokSesudah = await db.stokCabang.aggregate({ _sum: { jumlah: true }, where: { cabangId: cabangAdmin } });
+    assert.equal(stokSesudah._sum.jumlah, stokSebelum._sum.jumlah);
   });
 });

@@ -41,6 +41,41 @@ describe("hitung harga", () => {
     assert.equal(bulatSatuDesimal(14.2857), 14.3);
     assert.equal(bulatSatuDesimal(14.24), 14.2);
   });
+
+  it("P04-1-05: nilai tepat di tengah dibulatkan konsisten menjauhi nol, juga untuk margin negatif", () => {
+    assert.equal(bulatSatuDesimal(14.25), 14.3);
+    assert.equal(bulatSatuDesimal(14.35), 14.4);
+    assert.equal(bulatSatuDesimal(-14.25), -14.3);
+    assert.equal(bulatSatuDesimal(-14.35), -14.4);
+    assert.equal(bulatSatuDesimal(-14.24), -14.2);
+    assert.ok(Object.is(bulatSatuDesimal(-0.04), 0), "−0,04 menjadi 0, bukan −0");
+  });
+
+  it("P04-1-04: harga beli 0 atau harga jual 0 tidak menghasilkan NaN atau Infinity", () => {
+    assert.equal(hitungMarginPersen(1_050_000, 0), 100);
+    assert.equal(hitungMarginPersen(0, 0), null);
+    assert.equal(hitungMarginPersen(0, 900_000), null);
+    const { selisihPersen } = hitungSelisih(0, 0);
+    assert.ok(Number.isFinite(selisihPersen));
+  });
+
+  it("persen yang tepat di tengah dari harga sungguhan tetap menjauhi nol meski pecahan biner tidak tepat", () => {
+    // (457 − 400) ÷ 400 = 14,25% dan (400 − 343) ÷ 400 = 14,25%; dibagi lalu dikali 100 menghasilkan 14,2499…
+    assert.equal(hitungSelisih(400, 457).selisihPersen, 14.3);
+    assert.equal(hitungMarginPersen(400, 343), 14.3);
+    // (145 − 400) ÷ 400 = −63,75%, sebelumnya menjadi −63,7.
+    assert.equal(hitungSelisih(400, 145).selisihPersen, -63.8);
+    assert.equal(hitungMarginPersen(400, 457), -14.3);
+    // Semua kombinasi yang hasil tepatnya x,x5: hitung pakai bilangan bulat sebagai pembanding.
+    for (let lama = 100; lama <= 2_000; lama += 100) {
+      for (let baru = 1; baru <= 2 * lama; baru++) {
+        const kaliSeribu = (baru - lama) * 1_000;
+        if (kaliSeribu % lama === 0 || (kaliSeribu * 2) % lama !== 0) continue;
+        const harapan = (Math.sign(kaliSeribu) * Math.ceil(Math.abs(kaliSeribu) / lama)) / 10;
+        assert.equal(hitungSelisih(lama, baru).selisihPersen, harapan, `${lama} → ${baru}`);
+      }
+    }
+  });
 });
 
 describe("skemaAjukanHarga", () => {
@@ -52,15 +87,19 @@ describe("skemaAjukanHarga", () => {
     assert.equal(value.alasan, "Cuci gudang");
   });
 
-  it("menolak harga 0, pecahan, dan di atas batas", () => {
-    for (const hargaBaru of [0, 1.5, 1_000_000_000_000]) {
-      assert.ok(cek({ batchId: 1, hargaBaru, alasan: "Alasan sah" }).error, `harga ${hargaBaru} seharusnya ditolak`);
+  it("menolak harga 0, negatif, pecahan, dan di atas batas di field hargaBaru", () => {
+    for (const hargaBaru of [0, -5, 1.5, 1500.5, 1_000_000_000_000]) {
+      const { error } = cek({ batchId: 1, hargaBaru, alasan: "Alasan sah" });
+      assert.deepEqual(error?.details[0]?.path, ["hargaBaru"], `harga ${hargaBaru} seharusnya ditolak di hargaBaru`);
     }
   });
 
   it("alasan 5–500 karakter", () => {
     assert.match(cek({ batchId: 1, hargaBaru: 1, alasan: "abcd" }).error?.message ?? "", /minimal 5/);
-    assert.ok(cek({ batchId: 1, hargaBaru: 1, alasan: "x".repeat(501) }).error);
+    for (const alasan of ["abcd", "x".repeat(501)]) {
+      assert.deepEqual(cek({ batchId: 1, hargaBaru: 1, alasan }).error?.details[0]?.path, ["alasan"]);
+    }
+    assert.equal(cek({ batchId: 1, hargaBaru: 1, alasan: "x".repeat(500) }).error, undefined);
     assert.ok(cek({ batchId: 1, hargaBaru: 1 }).error);
   });
 
@@ -77,14 +116,26 @@ describe("skema keputusan dan tinjauan", () => {
 
   it("tandai hanya ditinjau atau ditandai", () => {
     assert.equal(skemaTandaiTinjauan.validate({ status: "ditandai" }, opsiJoi).error, undefined);
-    assert.ok(skemaTandaiTinjauan.validate({ status: "belum_ditinjau" }, opsiJoi).error);
+    for (const status of ["belum_ditinjau", "lainnya"]) {
+      assert.deepEqual(skemaTandaiTinjauan.validate({ status }, opsiJoi).error?.details[0]?.path, ["status"]);
+    }
     assert.ok(skemaTandaiTinjauan.validate({}, opsiJoi).error);
   });
 
   it("filter pengajuan mengubah angka dari query string dan menolak tipe diskon", () => {
     const { value } = skemaFilterPengajuan.validate({ status: "menunggu", cabangId: "2" }, opsiJoi);
     assert.deepEqual(value, { status: "menunggu", cabangId: 2 });
-    assert.ok(skemaFilterPengajuan.validate({ tipe: "diskon" }, opsiJoi).error);
+    for (const tipe of ["diskon", "lainnya"]) {
+      assert.deepEqual(skemaFilterPengajuan.validate({ tipe }, opsiJoi).error?.details[0]?.path, ["tipe"]);
+    }
+    assert.equal(skemaFilterPengajuan.validate({ tipe: "restock" }, opsiJoi).error, undefined);
+    assert.equal(skemaFilterPengajuan.validate({ tipe: "ubah_batch" }, opsiJoi).error, undefined);
+  });
+
+  it("filter pengajuan memangkas pencarian dan menolak lebih dari 60 karakter", () => {
+    const { value } = skemaFilterPengajuan.validate({ q: "  BAN-001 " }, opsiJoi);
+    assert.deepEqual(value, { q: "BAN-001" });
+    assert.ok(skemaFilterPengajuan.validate({ q: "x".repeat(61) }, opsiJoi).error);
   });
 
   it("filter tinjauan menolak tanggal akhir sebelum tanggal awal", () => {

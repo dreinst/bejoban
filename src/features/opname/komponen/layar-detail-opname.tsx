@@ -1,34 +1,25 @@
 "use client";
 
-import Link from "next/link";
+import { ClockIcon, EyeIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import type { Peran } from "@/features/auth/peran";
-import { KeadaanGalat, KeadaanMemuat, KepalaHalaman } from "@/features/produk/komponen/keadaan";
+import { KeadaanGalat, KeadaanMemuat } from "@/features/produk/komponen/keadaan";
 import { pesanGalat } from "@/lib/api-klien";
-import { formatWaktuWIB } from "@/lib/waktu";
 import { useDetailOpname, useSegarkanOpnameRealtime } from "../hooks";
-import { LABEL_STATUS, VARIAN_STATUS } from "../label";
 import type { OpnameDetailDto } from "../tipe";
 import { AksiOwner } from "./aksi-owner";
 import { FormDraf } from "./form-draf";
+import { CatatanOwner, KepalaDetailOpname } from "./kepala-opname";
 import { DaftarBatchBerubah, RingkasanOpname } from "./ringkasan-opname";
 import { TabelBaris } from "./tabel-baris";
 
-function teksRiwayat(o: OpnameDetailDto): string {
-  const bagian = [`Dibuat ${o.penginput.username} · ${formatWaktuWIB(o.tanggal)}`];
-  if (o.submittedAt) bagian.push(`dikirim ${formatWaktuWIB(o.submittedAt)}`);
-  if (o.finalizedAt) bagian.push(`final ${formatWaktuWIB(o.finalizedAt)} oleh ${o.finalisator?.username ?? "-"}`);
-  return bagian.join(" · ");
-}
-
-function CatatanOwner({ catatan }: { catatan: string | null }) {
-  if (!catatan) return null;
+function Keterangan({ judul, isi, menunggu }: { judul: string; isi: string; menunggu: boolean }) {
+  const Ikon = menunggu ? ClockIcon : EyeIcon;
   return (
     <Alert>
-      <AlertTitle>Dikembalikan owner</AlertTitle>
-      <AlertDescription className="whitespace-pre-line">{catatan}</AlertDescription>
+      <Ikon aria-hidden />
+      <AlertTitle>{judul}</AlertTitle>
+      <AlertDescription>{isi}</AlertDescription>
     </Alert>
   );
 }
@@ -37,7 +28,11 @@ function IsiDraf({ o, sudahOwner }: { o: OpnameDetailDto; sudahOwner: boolean })
   if (sudahOwner) {
     return (
       <>
-        <p className="text-style-body-s text-fg-muted">Admin cabang masih menghitung. Opname bisa diputuskan setelah dikirim.</p>
+        <Keterangan
+          judul="Admin cabang masih menghitung"
+          isi="Opname bisa diputuskan setelah dikirim admin."
+          menunggu={false}
+        />
         <TabelBaris baris={o.baris} sudahFinal={false} />
       </>
     );
@@ -53,13 +48,16 @@ function IsiDraf({ o, sudahOwner }: { o: OpnameDetailDto; sudahOwner: boolean })
 function IsiTerkirim({ o, sudahOwner }: { o: OpnameDetailDto; sudahOwner: boolean }) {
   return (
     <>
+      {sudahOwner ? null : (
+        <Keterangan
+          judul="Menunggu owner"
+          isi="Owner akan memfinalisasi atau mengembalikan opname ini. Stok sistem belum berubah."
+          menunggu
+        />
+      )}
       <RingkasanOpname r={o.ringkasan} />
       <TabelBaris baris={o.baris} sudahFinal={false} />
-      {sudahOwner ? (
-        <AksiOwner opname={o} />
-      ) : (
-        <p className="text-style-body-m text-fg-muted">Menunggu owner memfinalisasi atau mengembalikan opname ini.</p>
-      )}
+      {sudahOwner ? <AksiOwner opname={o} /> : null}
     </>
   );
 }
@@ -81,7 +79,7 @@ function Isi({ o, sudahOwner }: { o: OpnameDetailDto; sudahOwner: boolean }) {
 }
 
 /** Satu halaman untuk ketiga status; isi dan aksinya mengikuti status dan peran. */
-export function LayarDetailOpname({ id, peran }: { id: number; peran: Peran }) {
+export function LayarDetailOpname({ id, peran }: { id: number; peran: Peran }): React.JSX.Element {
   useSegarkanOpnameRealtime();
   const detail = useDetailOpname(id);
 
@@ -103,19 +101,7 @@ export function LayarDetailOpname({ id, peran }: { id: number; peran: Peran }) {
   const o = detail.data;
   return (
     <main className="flex flex-col gap-6 p-4 md:p-8">
-      <KepalaHalaman
-        judul={o.nomor}
-        keterangan={teksRiwayat(o)}
-        aksi={
-          <Link href="/opname" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-            Kembali
-          </Link>
-        }
-      />
-      <div className="flex flex-wrap gap-1.5">
-        <Badge variant="gelap">{o.cabang.nama}</Badge>
-        <Badge variant={VARIAN_STATUS[o.status]}>{LABEL_STATUS[o.status]}</Badge>
-      </div>
+      <KepalaDetailOpname o={o} />
       <Isi o={o} sudahOwner={peran === "owner"} />
     </main>
   );

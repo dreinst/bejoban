@@ -12,6 +12,12 @@ Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, 
 mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
 dengan filter tanggal WIB, cabang, dan status. Nota manual/susulan menyimpan referensi asli, waktu penjualan,
 alasan, serta waktu pencatatan, lalu mengurangi stok dan masuk tinjauan owner.
+Nota susulan dibatasi maksimal 30 hari ke belakang dari waktu pencatatan dan tidak boleh di masa depan.
+Batas diterapkan pada form dan API. Kunci transaksi kasir tetap dapat dibuat lewat Web Crypto saat aplikasi
+dibuka melalui HTTP/IP lokal yang tidak menyediakan `crypto.randomUUID()`.
+Halaman nota tidak ditemukan memakai pesan Indonesia yang sama untuk nota tidak ada dan nota di luar
+akses cabang. Void memuat batch aktif dan batch asal nota, tanpa ikut memuat semua batch historis kosong.
+Status seluruh catatan audit PR #13 ada di `resume_progress/susanta/9-nota-404-void-batch.md`.
 Owner dapat membuka `/laporan` untuk rekap penjualan harian/bulanan dan mutasi barang masuk-keluar,
 dengan filter tanggal WIB dan cabang. Total penjualan berasal dari nota selesai setelah diskon; nota void
 dikecualikan. Mutasi mengikuti waktu buku stok, sedangkan nota susulan mengikuti waktu penjualan asli.
@@ -210,6 +216,26 @@ slot "Penjelasan AI" untuk layanan AI tim.
 **Tes database.** `npm test` melewati tes MySQL kecuali `DATABASE_URL_UJI` diisi database uji yang
 sudah di-migrate dan di-seed (jangan database produksi). Tes itu mencoba dua penjualan bersamaan dan
 penolakan lintas cabang.
+
+Tes `*-db.test.ts` membuat dan menghapus data, jadi pakai database terpisah, bukan `asah` yang dipakai
+`npm run dev`. Cara membuatnya di container `asah-mysql` yang sama (sekali saja):
+
+```bash
+docker exec asah-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS asah_uji CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON asah_uji.* TO \"$MYSQL_USER\"@\"%\";"'
+DATABASE_URL="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji" npx prisma migrate deploy
+DATABASE_URL="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji" npx prisma db seed
+```
+
+Lalu tambahkan `DATABASE_URL_UJI="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji"` ke `.env` dan jalankan
+semua tes berurutan. `DATABASE_URL` ikut diarahkan ke database uji supaya tidak ada modul yang menulis ke `asah`:
+
+```bash
+set -a && . ./.env && set +a && export DATABASE_URL="$DATABASE_URL_UJI" && \
+  node --import tsx --test --test-concurrency=1 tests/*.test.ts
+```
+
+Setelah menarik migration baru dari `main`, jalankan lagi `prisma migrate deploy` ke `asah_uji` supaya
+strukturnya tidak tertinggal. Sesuaikan sandi dan port bila `.env` kamu berbeda dari bawaan `docker-compose.yml`.
 
 ### Memperbarui prediksi lewat layanan AI
 

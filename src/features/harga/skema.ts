@@ -20,6 +20,7 @@ const PER_TERBESAR = 100;
 
 const idPositif = (label: string) => Joi.number().integer().greater(0).label(label);
 const catatan = Joi.string().trim().max(PANJANG_CATATAN_MAKS).allow("").label("Catatan");
+const PANJANG_CARI = 60;
 const halaman = Joi.number().integer().min(1).label("Halaman");
 const per = Joi.number().integer().min(1).max(PER_TERBESAR).label("Per halaman");
 
@@ -41,6 +42,7 @@ export const skemaKeputusan = Joi.object<InputKeputusan>({ catatan });
 export const skemaFilterPengajuan = Joi.object<FilterPengajuan>({
   status: Joi.string().valid("menunggu", "disetujui", "ditolak").label("Status"),
   tipe: Joi.string().valid("restock", "ubah_batch").label("Tipe"),
+  q: Joi.string().trim().max(PANJANG_CARI).allow("").label("Pencarian"),
   cabangId: idPositif("Cabang"),
   halaman,
   per,

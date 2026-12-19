@@ -79,8 +79,8 @@ function RingkasanCabang({ data }: { data: Dashboard }) {
             {[
               { label: "Penjualan hari ini", nilai: rupiah(cabang.penjualanHari) },
               { label: "Penjualan bulan ini", nilai: rupiah(cabang.penjualanBulan) },
-              { label: "Barang masuk bulan ini", nilai: `${jumlah(cabang.masuk)} pcs` },
-              { label: "Barang keluar bulan ini", nilai: `${jumlah(cabang.keluar)} pcs` },
+              { label: "Mutasi masuk bulan ini", nilai: `${jumlah(cabang.masuk)} pcs` },
+              { label: "Mutasi keluar bulan ini", nilai: `${jumlah(cabang.keluar)} pcs` },
             ].map(({ label, nilai }) => (
               <div key={label} className="min-w-0 rounded-md bg-surface-subtle p-3">
                 <dt className="text-style-body-s text-fg-muted">{label}</dt>
