@@ -45,6 +45,9 @@ export const daftarHalaman: readonly Halaman[] = [
   { jalur: "/produk/baru", judul: "Tambah produk", peran: OWNER },
   { jalur: "/produk", judul: "Produk", peran: SEMUA },
   { jalur: "/akses-ditolak", judul: "Akses ditolak", peran: SEMUA },
+  // Semua peran mengganti sandinya sendiri di sini; kelola akun lain khusus owner.
+  { jalur: "/akun", judul: "Akun saya", peran: SEMUA },
+  { jalur: "/pengguna", judul: "Kelola pengguna", peran: OWNER },
   { jalur: "/dashboard", judul: "Dashboard", peran: OWNER },
   { jalur: "/forecasting", judul: "Forecasting dan restock", peran: OWNER },
   { jalur: "/pengaturan", judul: "Pengaturan", peran: OWNER },
@@ -79,6 +82,34 @@ export function tujuanSesudahMasuk(sesi: Pick<Sesi, "peran">, ke: string | null 
     if (cariHalaman(jalur) && bolehBukaHalaman(sesi, jalur)) return ke;
   }
   return berandaPeran(sesi);
+}
+
+/**
+ * Alasan akun tidak boleh masuk atau memakai sesinya, atau null kalau boleh. Dipakai form masuk dan `ambilSesi`,
+ * jadi akun yang dinonaktifkan owner ditolak saat masuk dan sesi yang sedang berjalan ikut berakhir.
+ */
+export function alasanTolakAkun(akun: {
+  aktif: boolean;
+  peran: Peran;
+  cabangId: number | null;
+}): "nonaktif" | "tanpa-cabang" | null {
+  if (!akun.aktif) return "nonaktif";
+  // Admin tanpa cabang adalah data rusak: tolak daripada memberi akses lintas cabang.
+  if (akun.peran === "admin" && akun.cabangId === null) return "tanpa-cabang";
+  return null;
+}
+
+/**
+ * Token membawa peran dan cabang saat masuk, dan proxy memakai isi token itu untuk lapis pertama. Kalau owner
+ * mengubah peran atau cabang akun, token lama tidak lagi cocok dengan database, jadi sesinya dianggap berakhir
+ * dan pengguna masuk ulang. Tanpa ini, admin yang dinaikkan jadi owner tetap ditolak proxy sampai keluar sendiri.
+ */
+export function sesiMasihSesuai(
+  token: Pick<Sesi, "peran" | "cabangId">,
+  akun: { peran: Peran; cabangId: number | null },
+): boolean {
+  const cabangAkun = akun.peran === "owner" ? null : akun.cabangId;
+  return token.peran === akun.peran && token.cabangId === cabangAkun;
 }
 
 /* ---------- Aksi ---------- */
@@ -146,10 +177,19 @@ export function menuPeran(peran: Peran): ItemMenu[] {
 
 /* ---------- Nama tampil ---------- */
 
-/** Nama di sidebar dan halaman 403. Tabel pengguna belum punya kolom nama, jadi diturunkan dari peran dan cabang. */
-export function namaTampil(peran: Peran, namaCabang: string | null): { nama: string; keterangan: string } {
-  if (peran === "owner") return { nama: "Owner", keterangan: "Semua cabang" };
-  return { nama: `Admin ${namaCabang ?? "cabang"}`, keterangan: "Admin cabang" };
+/**
+ * Nama orang yang ditampilkan di UI (opname, barang masuk, log, harga, sidebar). Kolom `nama` boleh kosong
+ * untuk akun lama, jadi jatuh ke username. Log dan data audit tetap menyimpan id dan username, bukan hasil fungsi ini.
+ */
+export function namaTampil(pengguna: { nama?: string | null; username: string }): string {
+  const nama = pengguna.nama?.trim();
+  return nama ? nama : pengguna.username;
+}
+
+/** Keterangan peran di sidebar dan halaman 403, misalnya "Owner" atau "Admin Toko Utama". */
+export function labelPeran(peran: Peran, namaCabang: string | null): string {
+  if (peran === "owner") return "Owner";
+  return `Admin ${namaCabang ?? "cabang"}`;
 }
 
 /** Label tombol kembali di halaman 403, misalnya "Kasir Toko Utama" atau "Dashboard". */

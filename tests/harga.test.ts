@@ -58,6 +58,24 @@ describe("hitung harga", () => {
     const { selisihPersen } = hitungSelisih(0, 0);
     assert.ok(Number.isFinite(selisihPersen));
   });
+
+  it("persen yang tepat di tengah dari harga sungguhan tetap menjauhi nol meski pecahan biner tidak tepat", () => {
+    // (457 − 400) ÷ 400 = 14,25% dan (400 − 343) ÷ 400 = 14,25%; dibagi lalu dikali 100 menghasilkan 14,2499…
+    assert.equal(hitungSelisih(400, 457).selisihPersen, 14.3);
+    assert.equal(hitungMarginPersen(400, 343), 14.3);
+    // (145 − 400) ÷ 400 = −63,75%, sebelumnya menjadi −63,7.
+    assert.equal(hitungSelisih(400, 145).selisihPersen, -63.8);
+    assert.equal(hitungMarginPersen(400, 457), -14.3);
+    // Semua kombinasi yang hasil tepatnya x,x5: hitung pakai bilangan bulat sebagai pembanding.
+    for (let lama = 100; lama <= 2_000; lama += 100) {
+      for (let baru = 1; baru <= 2 * lama; baru++) {
+        const kaliSeribu = (baru - lama) * 1_000;
+        if (kaliSeribu % lama === 0 || (kaliSeribu * 2) % lama !== 0) continue;
+        const harapan = (Math.sign(kaliSeribu) * Math.ceil(Math.abs(kaliSeribu) / lama)) / 10;
+        assert.equal(hitungSelisih(lama, baru).selisihPersen, harapan, `${lama} → ${baru}`);
+      }
+    }
+  });
 });
 
 describe("skemaAjukanHarga", () => {

@@ -21,6 +21,28 @@ export async function rekomendasiTerbaru(db: Prisma.TransactionClient, modelId: 
   });
 }
 
+export async function ringkasanRestockTerbaru(db: Prisma.TransactionClient) {
+  const terakhir = await db.rekomendasiRestock.findFirst({
+    where: { modelId: { not: null } },
+    orderBy: { id: "desc" },
+    select: { model: { select: { id: true, contoh: true } } },
+  });
+  if (!terakhir?.model) return null;
+  const terbaru = await setTerbaru(db, terakhir.model.id);
+  if (!terbaru) return null;
+
+  const saran = await db.rekomendasiRestock.findMany({
+    where: { ...terbaru, saranJumlah: { gt: 0 }, status: { in: ["baru", "diketahui"] } },
+    orderBy: [{ saranTanggal: "asc" }, { id: "asc" }],
+    take: 3,
+    select: {
+      id: true, saranJumlah: true, saranTanggal: true,
+      produk: { select: { kode: true, nama: true } }, cabang: { select: { nama: true } },
+    },
+  });
+  return { contoh: terakhir.model.contoh, dibuat: terbaru.dibuat, saran };
+}
+
 export async function ubahStatusTerbaru(db: PrismaClient, id: number, status: StatusRekomendasi) {
   return db.$transaction(async (tx) => {
     // Pilih model seperti di ambilForecasting. Kunci ujung indeks ID agar set baru

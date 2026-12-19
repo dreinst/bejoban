@@ -20,8 +20,10 @@ type Halaman = { per: number; lewati: number };
 
 const TIPE_HARGA_BATCH: TipePengajuan[] = ["restock", "ubah_batch"];
 
-/** Admin selalu cabangnya sendiri; owner boleh menyaring cabang mana pun. */
-/** Admin selalu cabangnya sendiri; meminta cabang lain secara tegas ditolak 403, bukan dialihkan diam-diam. */
+/**
+ * Owner boleh menyaring cabang mana pun. Admin selalu cabangnya sendiri; meminta cabang lain secara tegas ditolak
+ * 403, bukan dialihkan diam-diam.
+ */
 function cabangYangDilihat(sesi: Pick<Sesi, "peran" | "cabangId">, cabangIdFilter?: number): number | undefined {
   if (sesi.peran !== "admin") return cabangIdFilter;
   if (cabangIdFilter !== undefined) pastikanCabang(sesi, cabangIdFilter);

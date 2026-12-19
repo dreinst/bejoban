@@ -30,6 +30,11 @@ function alamat(d: BarangMasukRingkasDto): string {
   return `/barang-masuk/${d.id}`;
 }
 
+/** Klik di tautan nomor sudah ditangani tautan itu (termasuk Cmd/Ctrl+klik ke tab baru), jadi baris tidak ikut pindah. */
+function dariTautan(e: React.MouseEvent): boolean {
+  return e.target instanceof Element && e.target.closest("a") !== null;
+}
+
 /** Tabel untuk layar lebar. Seluruh baris bisa diklik; tautan di nomor tetap ada untuk keyboard. */
 export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }): React.JSX.Element {
   const router = useRouter();
@@ -48,7 +53,13 @@ export function TabelBarangMasuk({ data }: { data: BarangMasukRingkasDto[] }): R
         </TableHeader>
         <TableBody>
           {data.map((d) => (
-            <TableRow key={d.id} className="cursor-pointer hover:bg-hover" onClick={() => router.push(alamat(d))}>
+            <TableRow
+              key={d.id}
+              className="cursor-pointer hover:bg-hover"
+              onClick={(e) => {
+                if (!dariTautan(e)) router.push(alamat(d));
+              }}
+            >
               <TableCell>
                 <Link href={alamat(d)} className="text-style-body-m-strong hover:underline">
                   {d.nomor}

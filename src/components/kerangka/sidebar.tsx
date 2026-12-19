@@ -18,12 +18,13 @@ type Props = {
   keluar: () => Promise<void>;
 };
 
-function Logo() {
+/** `ringkas` untuk bilah atas HP yang hanya setinggi 56 px: teks kecil di bawah logo disembunyikan. */
+function Logo({ ringkas = false }: { ringkas?: boolean }) {
   return (
     <Link href="/" className="flex flex-col gap-1.5 rounded-md" aria-label="BejoStock">
       <span className="font-display text-[22px] font-extrabold leading-7 text-paper">BejoStock</span>
       <span aria-hidden className="h-[3px] w-8 rounded-full bg-accent" />
-      <span className="text-[10px] font-bold uppercase leading-3 tracking-wide text-gray-400">
+      <span className={cn("text-[10px] font-bold uppercase leading-3 tracking-wide text-gray-400", ringkas && "hidden")}>
         Bejo Ban · Kasir dan stok
       </span>
     </Link>
@@ -74,15 +75,25 @@ function MenuPengguna({ nama, keterangan, keluar }: Pick<Props, "nama" | "ketera
   return (
     <div className="relative border-t border-white/10 px-4 py-3">
       {buka ? (
-        <form action={keluar} className="absolute inset-x-3 bottom-full mb-2">
-          <button
-            type="submit"
-            className="flex h-10 w-full items-center gap-2 rounded-lg bg-gray-850 px-3 text-[14px] text-paper shadow-melayang hover:bg-gray-800"
+        <div className="absolute inset-x-3 bottom-full mb-2 flex flex-col gap-1 rounded-lg bg-gray-850 p-1 shadow-melayang">
+          <Link
+            href="/akun"
+            onClick={() => setBuka(false)}
+            className="flex h-10 w-full items-center gap-2 rounded-md px-3 text-[14px] text-paper hover:bg-gray-800"
           >
-            <Ikon nama="keluar" />
-            Keluar
-          </button>
-        </form>
+            <Ikon nama="pengaturan" />
+            Akun saya dan ganti sandi
+          </Link>
+          <form action={keluar}>
+            <button
+              type="submit"
+              className="flex h-10 w-full items-center gap-2 rounded-md px-3 text-[14px] text-paper hover:bg-gray-800"
+            >
+              <Ikon nama="keluar" />
+              Keluar
+            </button>
+          </form>
+        </div>
       ) : null}
       <button
         type="button"
@@ -149,7 +160,7 @@ export function Sidebar(props: Props) {
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-sidebar px-4 lg:hidden">
-        <Logo />
+        <Logo ringkas />
         <div className="flex items-center gap-1">
           <LoncengPeringatan />
           <button

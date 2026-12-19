@@ -38,12 +38,17 @@ export function pisahRibuan(nilai: number | undefined): string {
   return formatAngka.format(Math.trunc(nilai));
 }
 
+/** Koma desimal gaya Indonesia di ujung teks: ",00", ",5", atau ",-". Tiga digit setelah koma berarti ribuan. */
+const PECAHAN_DI_UJUNG = /,(\d{1,2}|-)?\s*$/;
+
 /**
  * Teks ketikan pengguna menjadi rupiah bulat: "1.500.000", "Rp 1500000", atau "1,500,000" → 1500000.
- * Semua selain digit dibuang dan digit dibatasi DIGIT_RUPIAH_MAKS. Tanpa digit → undefined (kolom kosong).
+ * Pecahan rupiah di ujung ("Rp 1.500.000,00" hasil salin dari nota atau bank) dibuang, bukan ikut menjadi digit
+ * yang membuat nilainya 100 kali lipat. Sisanya: semua selain digit dibuang dan digit dibatasi DIGIT_RUPIAH_MAKS.
+ * Tanpa digit → undefined (kolom kosong).
  */
 export function bacaAngkaRupiah(teks: string): number | undefined {
-  const digit = teks.replace(/\D/g, "").slice(0, DIGIT_RUPIAH_MAKS);
+  const digit = teks.replace(PECAHAN_DI_UJUNG, "").replace(/\D/g, "").slice(0, DIGIT_RUPIAH_MAKS);
   if (digit === "") return undefined;
   return Number(digit);
 }
