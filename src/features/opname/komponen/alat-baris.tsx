@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { NavigasiHalaman } from "@/features/produk/komponen/keadaan";
 import { KotakCari, PilihSaringan, type Pilihan } from "@/features/produk/komponen/saringan-produk";
+import type { SaringanBaris } from "../isian";
+
+export type { SaringanBaris };
 
 /** "Muat semua" bisa menghasilkan ratusan baris; dirender per halaman supaya input tetap ringan. */
 export const PER_HALAMAN_BARIS = 50;
-
-export type SaringanBaris = "berselisih" | "tanpa-alasan";
 
 const PILIHAN_DRAF: Pilihan<SaringanBaris>[] = [
   { value: null, label: "Semua produk" },

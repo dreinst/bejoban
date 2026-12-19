@@ -12,8 +12,9 @@ import { angka } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useHapusItem, useKirimOpname, useSimpanItem } from "../hooks";
 import type { BarisOpnameDto, InputItemOpname, OpnameDetailDto } from "../tipe";
-import { AlatBaris, NavigasiBaris, useSaringBaris, type SaringanBaris } from "./alat-baris";
-import { BarisTabelDraf, belumBeralasan, isianDariServer, KartuDraf, selisihIsian, type Isian, type PropsBaris } from "./baris-draf";
+import { cocokSaringanDraf, isianDariServer, selisihIsian, type Isian, type SaringanBaris } from "../isian";
+import { AlatBaris, NavigasiBaris, useSaringBaris } from "./alat-baris";
+import { BarisTabelDraf, KartuDraf, type PropsBaris } from "./baris-draf";
 import { TambahProduk } from "./tambah-produk";
 
 function keInput(b: BarisOpnameDto, isian: Isian): InputItemOpname {
@@ -143,25 +144,46 @@ export function FormDraf({ opname }: { opname: OpnameDetailDto }): React.JSX.Ele
   const kirim = useKirimOpname(opname.id);
   const hapus = useHapusItem(opname.id);
 
+  // Baris yang stok fisiknya diketik selama saringan aktif tetap tampil sampai saringan diganti (lihat cocokSaringanDraf).
+  const [semat, setSemat] = useState<{ saringan: SaringanBaris | null; produkId: Set<number> }>({
+    saringan: null,
+    produkId: new Set(),
+  });
+
   const isianBaris = (b: BarisOpnameDto) => isian.get(b.produkId) ?? isianDariServer(b);
-  const cocokSaringan = (b: BarisOpnameDto, saringan: SaringanBaris | null) => {
-    if (saringan === null) return true;
-    if (saringan === "tanpa-alasan") return belumBeralasan(isianBaris(b), b.stokSistem);
-    const selisih = selisihIsian(isianBaris(b), b.stokSistem);
-    return selisih !== null && selisih !== 0;
+  const hitung = (saringan: SaringanBaris) =>
+    opname.baris.filter((b) => cocokSaringanDraf(isianBaris(b), b.stokSistem, saringan, false)).length;
+  const saring = useSaringBaris(
+    opname.baris,
+    (b, saringan) =>
+      cocokSaringanDraf(isianBaris(b), b.stokSistem, saringan, semat.saringan === saringan && semat.produkId.has(b.produkId)),
+    null,
+  );
+  const hasil = {
+    ...saring,
+    saring: (v: SaringanBaris | null) => {
+      setSemat({ saringan: null, produkId: new Set() });
+      saring.saring(v);
+    },
   };
-  const hasil = useSaringBaris(opname.baris, cocokSaringan, null);
   const barisDiubah = opname.baris.filter((b) => isian.has(b.produkId));
   const kemajuan: Kemajuan = {
     produk: opname.baris.length,
-    berselisih: opname.baris.filter((b) => cocokSaringan(b, "berselisih")).length,
-    tanpaAlasan: opname.baris.filter((b) => cocokSaringan(b, "tanpa-alasan")).length,
+    berselisih: hitung("berselisih"),
+    tanpaAlasan: hitung("tanpa-alasan"),
     belumDisimpan: barisDiubah.length,
   };
 
   const ubah = (produkId: number, perubahan: Partial<Isian>) => {
     const baris = opname.baris.find((b) => b.produkId === produkId);
     if (!baris) return;
+    if (perubahan.stokFisik !== undefined && hasil.saringan !== null) {
+      const saringan = hasil.saringan;
+      setSemat((lama) => ({
+        saringan,
+        produkId: new Set(lama.saringan === saringan ? lama.produkId : []).add(produkId),
+      }));
+    }
     setIsian((lama) => new Map(lama).set(produkId, { ...(lama.get(produkId) ?? isianDariServer(baris)), ...perubahan }));
   };
 

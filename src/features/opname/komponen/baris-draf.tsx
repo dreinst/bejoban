@@ -7,35 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableCell, TableRow } from "@/components/ui/table";
 import { angka } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { belumBeralasan, selisihIsian, type Isian } from "../isian";
 import { DAFTAR_ALASAN, LABEL_ALASAN } from "../label";
 import { PANJANG_KETERANGAN } from "../skema";
 import type { AlasanSelisih, BarisOpnameDto } from "../tipe";
 import { BadgeAlasan, TeksSelisih } from "./badge-opname";
-
-/** Isian satu baris di layar, sebelum disimpan. Stok fisik berupa teks supaya input boleh kosong sementara. */
-export type Isian = { stokFisik: string; alasanSelisih: AlasanSelisih | ""; keteranganSelisih: string };
-
-export function isianDariServer(b: BarisOpnameDto): Isian {
-  return {
-    stokFisik: String(b.stokFisik),
-    alasanSelisih: b.alasanSelisih ?? "",
-    keteranganSelisih: b.keteranganSelisih ?? "",
-  };
-}
-
-/** Selisih dari isian; null bila stok fisik belum berupa bilangan bulat ≥ 0. */
-export function selisihIsian(isian: Isian, stokSistem: number): number | null {
-  if (isian.stokFisik.trim() === "") return null;
-  const fisik = Number(isian.stokFisik);
-  if (!Number.isInteger(fisik) || fisik < 0) return null;
-  return fisik - stokSistem;
-}
-
-/** Baris berselisih yang alasannya belum dipilih: disorot dan menghalangi kirim. */
-export function belumBeralasan(isian: Isian, stokSistem: number): boolean {
-  const selisih = selisihIsian(isian, stokSistem);
-  return selisih !== null && selisih !== 0 && isian.alasanSelisih === "";
-}
 
 type PilihanAlasan = { value: AlasanSelisih | null; label: string };
 const PILIHAN_ALASAN: PilihanAlasan[] = [
