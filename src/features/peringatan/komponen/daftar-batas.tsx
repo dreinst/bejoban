@@ -14,7 +14,7 @@ import {
 import { statusCabang, type StatusStok } from "@/features/stok/status";
 import { cn } from "@/lib/utils";
 import { BATAS_TERBESAR, galatIsianBatas } from "../skema";
-import type { BarisBatasDto } from "../tipe";
+import type { BarisBatasDto, StokCabangLainDto } from "../tipe";
 import { labelStatus } from "./tingkat";
 
 export type Isian = Record<number, string>;
@@ -31,12 +31,14 @@ type KeadaanBaris = {
   nilai: string;
   galat: string | null;
   sudahBerubah: boolean;
-  batasTampil: number;
+  /** Batas sah yang sedang diketik; null bila isian belum disentuh atau tidak sah. */
+  batasDiketik: number | null;
 };
 
 /**
  * Batas yang dipakai untuk mewarnai stok ikut isian yang sedang diketik (bila sah), supaya owner langsung
- * melihat cabang mana yang akan masuk peringatan sebelum menyimpan.
+ * melihat cabang mana yang akan masuk peringatan sebelum menyimpan. Selama belum diketik, warna memakai
+ * batas tersimpan di cabang itu sendiri, sama seperti /produk dan kartu peringatan.
  */
 function keadaanBaris(
   baris: BarisBatasDto,
@@ -47,7 +49,7 @@ function keadaanBaris(
       nilai: String(baris.batas),
       galat: null,
       sudahBerubah: false,
-      batasTampil: baris.batas,
+      batasDiketik: null,
     };
   }
   const galat = galatIsianBatas(isian);
@@ -56,14 +58,14 @@ function keadaanBaris(
       nilai: isian,
       galat,
       sudahBerubah: false,
-      batasTampil: baris.batas,
+      batasDiketik: null,
     };
   const batas = Number(isian);
   return {
     nilai: isian,
     galat: null,
     sudahBerubah: batas !== baris.batas,
-    batasTampil: batas,
+    batasDiketik: batas,
   };
 }
 
@@ -76,15 +78,16 @@ const WARNA_STOK: Record<StatusStok, string> = {
 
 /** Stok saat ini di satu cabang. Warna dan teks tersembunyi menyebut statusnya, jadi tidak hanya bergantung warna. */
 function AngkaStokCabang({
-  jumlah,
-  batas,
+  stok,
+  batasDiketik,
 }: {
-  jumlah: number | undefined;
-  batas: number;
+  stok: StokCabangLainDto | undefined;
+  batasDiketik: number | null;
 }) {
-  if (jumlah === undefined) return <span className="text-fg-muted">–</span>;
+  if (stok === undefined) return <span className="text-fg-muted">–</span>;
+  const { jumlah } = stok;
   // Batas 0 berarti peringatan mati: stok tidak ditandai menipis, hanya habis bila benar-benar 0.
-  const status = statusCabang(jumlah, batas);
+  const status = statusCabang(jumlah, batasDiketik ?? stok.batas);
   return (
     <span
       className={cn(
@@ -101,8 +104,8 @@ function AngkaStokCabang({
   );
 }
 
-function stokDi(baris: BarisBatasDto, cabangId: number): number | undefined {
-  return baris.stok.find((s) => s.cabangId === cabangId)?.jumlah;
+function stokDi(baris: BarisBatasDto, cabangId: number): StokCabangLainDto | undefined {
+  return baris.stok.find((s) => s.cabangId === cabangId);
 }
 
 function IsianBatas({
@@ -200,8 +203,8 @@ export function TabelBatas({ data, cabang, isian, ubah }: PropsDaftar) {
                 {cabang.map((c) => (
                   <TableCell key={c.cabangId} angka>
                     <AngkaStokCabang
-                      jumlah={stokDi(b, c.cabangId)}
-                      batas={keadaan.batasTampil}
+                      stok={stokDi(b, c.cabangId)}
+                      batasDiketik={keadaan.batasDiketik}
                     />
                   </TableCell>
                 ))}
@@ -248,8 +251,8 @@ export function KartuBatas({ data, cabang, isian, ubah }: PropsDaftar) {
                       {c.nama}
                     </span>
                     <AngkaStokCabang
-                      jumlah={stokDi(b, c.cabangId)}
-                      batas={keadaan.batasTampil}
+                      stok={stokDi(b, c.cabangId)}
+                      batasDiketik={keadaan.batasDiketik}
                     />
                   </div>
                 ))}
