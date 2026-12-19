@@ -65,7 +65,7 @@ describe("transaksi kasir di MySQL", { skip: !url && "DATABASE_URL_UJI tidak dii
         idempotencyKey: randomUUID(),
         baris: [{ produkId: produk.id, jumlah: 1 }],
       })),
-      (e) => e instanceof GalatApi && e.status === 409,
+      (e) => e instanceof GalatApi && e.status === 409 && Boolean(e.detail?.perkiraanTotal),
     );
     assert.equal((await db.stokCabang.findUniqueOrThrow({ where })).jumlah, sebelum.jumlah);
   });
