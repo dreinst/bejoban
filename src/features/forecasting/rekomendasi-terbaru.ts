@@ -31,16 +31,22 @@ export async function ringkasanRestockTerbaru(db: Prisma.TransactionClient) {
   const terbaru = await setTerbaru(db, terakhir.model.id);
   if (!terbaru) return null;
 
-  const saran = await db.rekomendasiRestock.findMany({
-    where: { ...terbaru, saranJumlah: { gt: 0 }, status: { in: ["baru", "diketahui"] } },
-    orderBy: [{ saranTanggal: "asc" }, { id: "asc" }],
-    take: 3,
-    select: {
-      id: true, saranJumlah: true, saranTanggal: true,
-      produk: { select: { kode: true, nama: true } }, cabang: { select: { nama: true } },
-    },
-  });
-  return { contoh: terakhir.model.contoh, dibuat: terbaru.dibuat, saran };
+  const where: Prisma.RekomendasiRestockWhereInput = {
+    ...terbaru, saranJumlah: { gt: 0 }, status: { in: ["baru", "diketahui"] },
+  };
+  const [saran, total] = await Promise.all([
+    db.rekomendasiRestock.findMany({
+      where,
+      orderBy: [{ saranTanggal: "asc" }, { id: "asc" }],
+      take: 3,
+      select: {
+        id: true, saranJumlah: true, saranTanggal: true,
+        produk: { select: { kode: true, nama: true } }, cabang: { select: { nama: true } },
+      },
+    }),
+    db.rekomendasiRestock.count({ where }),
+  ]);
+  return { contoh: terakhir.model.contoh, dibuat: terbaru.dibuat, saran, jumlahLainnya: total - saran.length };
 }
 
 export async function ubahStatusTerbaru(db: PrismaClient, id: number, status: StatusRekomendasi) {

@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { KepalaHalaman, KeadaanKosong } from "@/features/produk/komponen/keadaan";
 import { tanggal, tanggalPendek } from "@/lib/format";
+import { tanggalWIB } from "@/lib/waktu";
 import type { Dashboard } from "../server/query";
 
 const formatAngka = new Intl.NumberFormat("id-ID");
@@ -42,6 +43,9 @@ function RingkasanCabang({ data }: { data: Dashboard }) {
           </dl>
         </Card>
       ))}
+      <p className="text-style-body-s text-fg-muted lg:col-span-2">
+        Mutasi mengikuti waktu pencatatan buku stok dan mencakup penerimaan, penjualan, void, opname, dan transfer.
+      </p>
     </section>
   );
 }
@@ -75,12 +79,12 @@ function TrenPenjualan({ tren }: { tren: Dashboard["tren"] }) {
   );
 }
 
-function RingkasanRestock({ restock }: { restock: Dashboard["restock"] }) {
+function RingkasanRestock({ restock, hariIni }: { restock: Dashboard["restock"]; hariIni: string }) {
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-style-h3 text-fg">Rekomendasi restock</h2>
-        {restock?.contoh ? <Badge nada="garis">Data contoh</Badge> : null}
+        {restock?.contoh ? <Badge nada="peringatan">Data contoh</Badge> : null}
       </div>
       {restock && restock.saran.length > 0 ? (
         <ul className="divide-y divide-border-default">
@@ -90,11 +94,16 @@ function RingkasanRestock({ restock }: { restock: Dashboard["restock"] }) {
                 <p className="break-words text-style-body-m-strong text-fg">{saran.produk.nama}</p>
                 <p className="text-style-body-s text-fg-muted">{saran.produk.kode} · {saran.cabang.nama}</p>
               </div>
-              <p className="text-style-body-s tabular-nums text-fg">{jumlah(saran.saranJumlah)} pcs · {tanggal(saran.saranTanggal)}</p>
+              <p className="text-style-body-s tabular-nums text-fg">
+                {jumlah(saran.saranJumlah)} pcs · {tanggalWIB(saran.saranTanggal) < hariIni
+                  ? <span className="text-fg-danger">Terlambat sejak {tanggalPendek(saran.saranTanggal)}</span>
+                  : tanggal(saran.saranTanggal)}
+              </p>
             </li>
           ))}
         </ul>
       ) : <p className="text-style-body-s text-fg-muted">{restock ? "Tidak ada rekomendasi aktif pada pembaruan terakhir." : "Belum ada hasil rekomendasi restock."}</p>}
+      {restock && restock.jumlahLainnya > 0 ? <p className="text-style-body-s text-fg-muted">dan {jumlah(restock.jumlahLainnya)} rekomendasi lainnya</p> : null}
       {restock ? <p className="text-style-body-s text-fg-muted">Pembaruan {tanggal(restock.dibuat)}</p> : null}
       <Link href="/forecasting" className={buttonVariants({ variant: "outline", size: "sm", className: "self-start" })}>Lihat forecasting</Link>
     </Card>
@@ -108,7 +117,7 @@ export function LayarDashboard({ data }: { data: Dashboard }) {
       <RingkasanCabang data={data} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <TrenPenjualan tren={data.tren} />
-        <RingkasanRestock restock={data.restock} />
+        <RingkasanRestock restock={data.restock} hariIni={data.hariIni} />
       </div>
     </main>
   );
