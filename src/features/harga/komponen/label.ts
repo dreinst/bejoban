@@ -1,4 +1,3 @@
-import { formatRupiah } from "@/lib/rupiah";
 import type { JenisTinjauan, StatusPengajuan, StatusTinjauan, TipePengajuan } from "../tipe";
 
 type VarianBadge = "default" | "secondary" | "outline" | "destructive" | "sukses" | "peringatan" | "gelap";
@@ -38,10 +37,3 @@ export const VARIAN_STATUS_TINJAUAN: Record<StatusTinjauan, VarianBadge> = {
   ditinjau: "sukses",
   ditandai: "destructive",
 };
-
-/** "+Rp 50.000 (5%)" atau "-Rp 50.000 (-16,7%)". */
-export function teksSelisih(selisih: number, persen: number): string {
-  const tanda = selisih > 0 ? "+" : "";
-  const persenTeks = persen.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  return `${tanda}${formatRupiah(selisih)} (${tanda}${persenTeks}%)`;
-}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { CheckIcon, XIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,9 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
   const [catatan, setCatatan] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const putuskan = usePutuskanPengajuan(p.id);
+  // isPending dari React Query baru berubah setelah render berikutnya, jadi klik ganda yang cepat masih sempat
+  // mengirim dua permintaan (yang kedua dijawab 409). Penanda ini berubah seketika di klik pertama.
+  const sedangMengirim = useRef(false);
 
   const buka = (k: Keputusan) => {
     setKeputusan(k);
@@ -46,24 +50,30 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
   };
 
   const kirim = async () => {
-    if (!keputusan) return;
+    if (!keputusan || sedangMengirim.current) return;
+    sedangMengirim.current = true;
     try {
       await putuskan.mutateAsync({ keputusan, input: { catatan } });
       toast.add({ title: TEKS[keputusan].hasil, type: "success" });
       setKeputusan(null);
     } catch (e) {
       setGalat(pesanGalat(e));
+    } finally {
+      sedangMengirim.current = false;
     }
   };
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button className="h-11" onClick={() => buka("setujui")}>
-          Setujui
-        </Button>
-        <Button variant="outline" className="h-11" onClick={() => buka("tolak")}>
+      {/* Di HP menempel di bawah layar supaya keputusan tetap terjangkau setelah menggulir detail. */}
+      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border-default bg-surface p-4 md:static md:mx-0 md:justify-end md:border-0 md:bg-transparent md:p-0">
+        <Button variant="outline" className="h-11 flex-1 md:flex-none" onClick={() => buka("tolak")}>
+          <XIcon aria-hidden />
           Tolak
+        </Button>
+        <Button className="h-11 flex-1 md:flex-none" onClick={() => buka("setujui")}>
+          <CheckIcon aria-hidden />
+          Setujui
         </Button>
       </div>
       <AlertDialog open={keputusan !== null} onOpenChange={(terbuka) => (terbuka ? null : setKeputusan(null))}>
@@ -90,8 +100,9 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
               </Alert>
             ) : null}
             <AlertDialogFooter>
-              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogCancel className="h-11">Batal</AlertDialogCancel>
               <AlertDialogAction
+                className="h-11"
                 variant={keputusan === "tolak" ? "destructive" : "default"}
                 disabled={putuskan.isPending}
                 onClick={kirim}

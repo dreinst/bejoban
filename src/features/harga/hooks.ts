@@ -101,10 +101,12 @@ export function useDaftarTinjauan(filter: FilterTinjauanKlien) {
   });
 }
 
-export function useRingkasanTinjauan() {
+/** Tinjauan khusus owner; `aktif: false` supaya halaman yang juga dibuka admin tidak memanggilnya (403). */
+export function useRingkasanTinjauan(opsi: { aktif?: boolean } = {}) {
   return useQuery({
     queryKey: kunci.ringkasanTinjauan,
     queryFn: async () => (await panggilApi<RingkasanTinjauanDto>("/api/v1/harga/tinjauan/ringkasan")).data,
+    enabled: opsi.aktif ?? true,
   });
 }
 
