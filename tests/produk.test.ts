@@ -117,6 +117,14 @@ describe("skema produk", () => {
     assert.equal(error?.details[0].message, "Harga acuan harus angka bulat lebih dari 0");
   });
 
+  it("kategori kosong atau bukan angka sama-sama berpesan 'wajib dipilih'", () => {
+    const tanpaKategori = { kode: "BAN-1", nama: "Ban", hargaAcuan: 850000 };
+    const kosong = skemaProdukBaru.validate(tanpaKategori, opsiJoi).error;
+    const bukanAngka = skemaProdukBaru.validate({ ...tanpaKategori, kategoriId: "abc" }, opsiJoi).error;
+    assert.equal(kosong?.details[0].message, "Kategori wajib dipilih");
+    assert.equal(bukanAngka?.details[0].message, "Kategori wajib dipilih");
+  });
+
   it("ubah produk butuh minimal satu field", () => {
     const { error } = skemaProdukUbah.validate({}, opsiJoi);
     assert.ok(error);

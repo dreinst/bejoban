@@ -26,7 +26,8 @@ const PER_TERBESAR = 100;
 
 const POLA_KODE_PRODUK = /^[A-Z0-9-]{2,30}$/;
 const PESAN_MINIMAL_SATU = { "object.min": "Kirim minimal satu perubahan" };
-const PESAN_KATEGORI = { "number.base": "Kategori wajib dipilih" };
+// Kategori yang dibiarkan kosong bernilai undefined (any.required), yang terisi teks bukan angka kena number.base.
+const PESAN_KATEGORI = { "number.base": "Kategori wajib dipilih", "any.required": "Kategori wajib dipilih" };
 const PESAN_HARGA_ACUAN = "Harga acuan harus angka bulat lebih dari 0";
 
 const tipeKategori = Joi.string().valid("barang", "jasa").label("Tipe");
