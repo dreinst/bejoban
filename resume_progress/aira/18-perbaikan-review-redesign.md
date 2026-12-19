@@ -4,7 +4,7 @@ Branch: `fitur/perbaikan-review-redesign` (dari `main` `3b1eac8`, setelah #17–
 Tanggal: 19 Desember 2026
 Acuan: komentar Andrew di PR #17, #18, #19, #20, dan #22
 
-**Status:** kode selesai dan diuji, belum di-commit dan belum ada PR. Tidak menyentuh skema, migration, `package.json`, API, atau aturan stok.
+**Status:** selesai, PR #27 (https://github.com/kimhan25/capstone-asah/pull/27) menunggu review Andrew. Tidak menyentuh skema, migration, `package.json`, API, atau aturan stok.
 
 ---
 
