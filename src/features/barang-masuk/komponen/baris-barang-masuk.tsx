@@ -199,7 +199,8 @@ function KolomProduk(props: { id: string; label: string | null; pilih: (id: numb
 function Subtotal({ info }: { info: InfoBaris }) {
   if (info.subtotalBeli === null || info.jumlahPcs === null) return null;
   return (
-    <span className="flex shrink-0 flex-col items-end text-right">
+    // ml-auto: saat keterangan harga memenuhi baris di ponsel, subtotal turun ke baris baru tetapi tetap rata kanan.
+    <span className="ml-auto flex shrink-0 flex-col items-end text-right">
       <span className="text-style-caption text-fg-muted">{angka(info.jumlahPcs)} pcs · subtotal beli</span>
       <span className="text-style-body-m-strong tabular-nums">{formatRupiah(info.subtotalBeli)}</span>
     </span>
