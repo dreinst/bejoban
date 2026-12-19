@@ -17,12 +17,19 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
   return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />
 }
 
+/*
+ * Halaman dengan bilah tombol menempel di bawah (`data-bilah-bawah`) menaikkan toast di atas bilah itu, supaya
+ * tombol Simpan atau Kirim tidak tertutup. Di ponsel bilahnya dua baris, jadi jaraknya lebih besar.
+ */
+const DI_ATAS_BILAH = "in-[body:has([data-bilah-bawah])]:bottom-38 sm:in-[body:has([data-bilah-bawah])]:bottom-28"
+
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        DI_ATAS_BILAH,
         className
       )}
       {...props}

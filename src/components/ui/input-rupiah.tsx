@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { bacaAngkaRupiah, pisahRibuan } from "@/lib/rupiah"
+import { apakahRupiahMinus, bacaAngkaRupiah, pisahRibuan } from "@/lib/rupiah"
 import { cn } from "@/lib/utils"
 
 /*
@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils"
  * Nilai yang dikirim ke luar tetap angka (atau undefined bila kosong), jadi cocok dengan Joi dan Controller
  * react-hook-form: `<Controller render={({ field }) => <InputRupiah nilai={field.value} ubah={field.onChange} ... />} />`.
  */
+const PESAN_MINUS = "Harga tidak boleh minus. Tanda minus tidak dipakai."
+
 export type InputRupiahProps = Omit<
   React.ComponentProps<"input">,
   "value" | "defaultValue" | "onChange" | "type" | "inputMode"
@@ -79,12 +81,13 @@ function InputRupiah({
   ubah,
   label,
   bantuan,
-  galat,
+  galat: galatLuar,
   kelasBingkai,
   className,
   id,
   ref,
   onKeyDown,
+  onBlur,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedby,
   ...props
@@ -94,6 +97,10 @@ function InputRupiah({
   const idOtomatis = React.useId()
   const idKolom = id ?? `rupiah-${idOtomatis}`
   const idPesan = `${idKolom}-pesan`
+  // Minus ditolak dengan pesan; kalau tandanya dibuang diam-diam, "-5000" terbaca 5.000. Pesan bertahan sampai
+  // kolom ditinggalkan, supaya tidak hilang begitu digit berikutnya diketik.
+  const [adaMinus, setAdaMinus] = React.useState(false)
+  const galat = adaMinus ? PESAN_MINUS : galatLuar
   const adaPesan = Boolean(galat || bantuan)
 
   const kolom = (
@@ -109,7 +116,9 @@ function InputRupiah({
         value={teks}
         onChange={(e) => {
           catatKursor(e.currentTarget)
-          const baru = bacaAngkaRupiah(e.currentTarget.value)
+          const minus = apakahRupiahMinus(e.currentTarget.value)
+          if (minus) setAdaMinus(true)
+          const baru = minus ? nilai : bacaAngkaRupiah(e.currentTarget.value)
           // Ketikan bukan digit tidak mengubah nilai, jadi tidak ada render ulang: kembalikan kursor di sini.
           if (baru === nilai) pulihkanKursor()
           else ubah(baru)
@@ -117,6 +126,10 @@ function InputRupiah({
         onKeyDown={(e) => {
           lompatiTitik(e)
           onKeyDown?.(e)
+        }}
+        onBlur={(e) => {
+          setAdaMinus(false)
+          onBlur?.(e)
         }}
         aria-invalid={galat ? true : ariaInvalid}
         aria-describedby={adaPesan ? idPesan : ariaDescribedby}

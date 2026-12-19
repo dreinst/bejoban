@@ -28,8 +28,8 @@ import { LABEL_STATUS_TINJAUAN, VARIAN_STATUS_TINJAUAN } from "./label";
 type StatusTanda = InputTandaiTinjauan["status"];
 
 const JUDUL_TANDA: Record<StatusTanda, string> = {
-  ditinjau: "Tandai sudah ditinjau (wajar)",
-  ditandai: "Tandai perlu dibahas",
+  ditinjau: "Ubah status menjadi Ditinjau (wajar)",
+  ditandai: "Ubah status menjadi Ditandai (perlu dibahas)",
 };
 
 function Transaksi({ t }: { t: TinjauanDto }) {
@@ -123,11 +123,11 @@ export function BarisTinjauan({ t }: { t: TinjauanDto }) {
       <div className="mt-auto flex flex-wrap justify-end gap-2 border-t border-border-default pt-3">
         <Button variant="outline" className="h-11" onClick={() => setTanda("ditandai")}>
           <FlagIcon aria-hidden />
-          Perlu dibahas
+          {LABEL_STATUS_TINJAUAN.ditandai}
         </Button>
         <Button variant="outline" className="h-11" onClick={() => setTanda("ditinjau")}>
           <CheckIcon aria-hidden />
-          Wajar
+          {LABEL_STATUS_TINJAUAN.ditinjau}
         </Button>
       </div>
       <AlertDialog open={tanda !== null} onOpenChange={(terbuka) => (terbuka ? null : setTanda(null))}>

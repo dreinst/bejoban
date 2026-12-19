@@ -38,6 +38,11 @@ export function pisahRibuan(nilai: number | undefined): string {
   return formatAngka.format(Math.trunc(nilai));
 }
 
+/** Tanda minus sebelum digit pertama ("-5000", "Rp -5.000"). Garis penutup seperti "Rp5.000,-" bukan minus. */
+export function apakahRupiahMinus(teks: string): boolean {
+  return /^\D*[-\u2212]/.test(teks);
+}
+
 /** Koma desimal gaya Indonesia di ujung teks: ",00", ",5", atau ",-". Tiga digit setelah koma berarti ribuan. */
 const PECAHAN_DI_UJUNG = /,(\d{1,2}|-)?\s*$/;
 

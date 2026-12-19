@@ -211,7 +211,7 @@ function BilahTotal({ peran }: { peran: PeranHarga }) {
   const produk = useBanyakProdukBaris(idProdukTerisi(baris));
   const total = hitungTotal(baris, produk, peran);
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+    <div data-bilah-bawah className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
       <div className="flex items-end justify-between gap-4 sm:justify-start sm:gap-8" aria-live="polite">
         <span className="flex flex-col">
           <span className="text-style-caption text-fg-muted">

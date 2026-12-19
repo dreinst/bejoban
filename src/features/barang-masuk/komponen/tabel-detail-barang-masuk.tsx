@@ -38,6 +38,20 @@ function HargaJualBatch({ baris }: { baris: BarisDetailBarangMasukDto }) {
   );
 }
 
+/** Harga per pcs, ditambah harga per satuan yang diketik (per karton, per lusin) supaya mudah dicocokkan dengan nota. */
+function HargaBeli({ b }: { b: BarisDetailBarangMasukDto }) {
+  return (
+    <span className="flex flex-col">
+      {formatRupiah(b.hargaBeliPcs)}
+      {b.isiSatuan > 1 ? (
+        <span className="text-style-caption text-fg-muted">
+          {formatRupiah(b.hargaBeliSatuan)} per {b.satuan}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function NamaProduk({ b }: { b: BarisDetailBarangMasukDto }) {
   return (
     <Link href={`/produk/${b.produk.id}`} className="flex min-h-11 min-w-0 flex-col justify-center hover:underline">
@@ -57,7 +71,7 @@ function BarisTabel({ b }: { b: BarisDetailBarangMasukDto }) {
         {teksJumlah(b)}
       </TableCell>
       <TableCell angka className="whitespace-nowrap">
-        {formatRupiah(b.hargaBeliPcs)}
+        <HargaBeli b={b} />
       </TableCell>
       <TableCell angka>
         <HargaJualBatch baris={b} />
@@ -117,7 +131,9 @@ export function KartuDetail({ baris }: { baris: BarisDetailBarangMasukDto[] }): 
           <span className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border-default pt-3">
             <Angka label="Jumlah">{teksJumlah(b)}</Angka>
             <Angka label="Sisa">{b.batch ? `${angka(b.batch.sisa)} pcs` : "–"}</Angka>
-            <Angka label="Beli per pcs">{formatRupiah(b.hargaBeliPcs)}</Angka>
+            <Angka label="Beli per pcs">
+              <HargaBeli b={b} />
+            </Angka>
             <Angka label="Jual batch">
               <HargaJualBatch baris={b} />
             </Angka>
