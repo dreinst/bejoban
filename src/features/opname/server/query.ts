@@ -29,6 +29,7 @@ const pilihRingkas = {
   tanggal: true,
   status: true,
   cabang: { select: { id: true, nama: true } },
+  penginput: { select: { id: true, username: true } },
   _count: { select: { detail: true } },
 } satisfies Prisma.StokOpnameSelect;
 
@@ -39,6 +40,7 @@ function keRingkasDto(o: BarisRingkas, jumlahBerselisih: number): OpnameRingkasD
     id: o.id,
     nomor: o.nomor,
     cabang: o.cabang,
+    penginput: o.penginput,
     tanggal: o.tanggal.toISOString(),
     status: o.status,
     jumlahBaris: o._count.detail,
@@ -85,7 +87,6 @@ const pilihDetail = {
   submittedAt: true,
   finalizedAt: true,
   catatanOwner: true,
-  penginput: { select: { id: true, username: true } },
   finalisator: { select: { id: true, username: true } },
   detail: {
     select: {
@@ -205,7 +206,6 @@ export async function detailOpname(sesi: Sesi, id: number): Promise<OpnameDetail
   ]);
   return {
     ...keRingkasDto(o, berselisih),
-    penginput: o.penginput,
     submittedAt: o.submittedAt ? o.submittedAt.toISOString() : null,
     finalizedAt: o.finalizedAt ? o.finalizedAt.toISOString() : null,
     finalisator: o.finalisator,

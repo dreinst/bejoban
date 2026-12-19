@@ -217,6 +217,26 @@ slot "Penjelasan AI" untuk layanan AI tim.
 sudah di-migrate dan di-seed (jangan database produksi). Tes itu mencoba dua penjualan bersamaan dan
 penolakan lintas cabang.
 
+Tes `*-db.test.ts` membuat dan menghapus data, jadi pakai database terpisah, bukan `asah` yang dipakai
+`npm run dev`. Cara membuatnya di container `asah-mysql` yang sama (sekali saja):
+
+```bash
+docker exec asah-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS asah_uji CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON asah_uji.* TO \"$MYSQL_USER\"@\"%\";"'
+DATABASE_URL="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji" npx prisma migrate deploy
+DATABASE_URL="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji" npx prisma db seed
+```
+
+Lalu tambahkan `DATABASE_URL_UJI="mysql://asah:asah_lokal@127.0.0.1:3306/asah_uji"` ke `.env` dan jalankan
+semua tes berurutan. `DATABASE_URL` ikut diarahkan ke database uji supaya tidak ada modul yang menulis ke `asah`:
+
+```bash
+set -a && . ./.env && set +a && export DATABASE_URL="$DATABASE_URL_UJI" && \
+  node --import tsx --test --test-concurrency=1 tests/*.test.ts
+```
+
+Setelah menarik migration baru dari `main`, jalankan lagi `prisma migrate deploy` ke `asah_uji` supaya
+strukturnya tidak tertinggal. Sesuaikan sandi dan port bila `.env` kamu berbeda dari bawaan `docker-compose.yml`.
+
 ### Memperbarui prediksi lewat layanan AI
 
 Ikuti [kontrak usulan v1](KONTRAK-API-AI.md). Back-end mengambil data dari MySQL, memanggil layanan,
