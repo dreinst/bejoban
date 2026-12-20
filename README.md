@@ -27,6 +27,21 @@ Toko Utama Kota Batu · Cabang Karanglo · Capstone Program Asah 2026 · Tim **A
 
 <p align="center"><img src=".github/readme/04-forecasting.png" alt="Halaman forecasting dan rekomendasi restock BejoStock" width="900"></p>
 
+## Coba aplikasi yang sudah online
+
+BejoStock sudah berjalan di server produksi: **https://stok.bejoban.com**
+
+Akun contoh untuk penilaian (data di dalamnya data contoh):
+
+| Akun | Peran | Sandi |
+|---|---|---|
+| `owner.contoh` | Owner, semua cabang | `BejoStock-Asah2026` |
+| `admin.batu.contoh` | Admin Toko Utama Kota Batu | `BejoStock-Asah2026` |
+| `admin.karanglo.contoh` | Admin Cabang Karanglo | `BejoStock-Asah2026` |
+
+Sandi ini dipakai khusus untuk penilaian dan akan diganti setelah penilaian selesai. Jangan memakai sandi yang sama
+untuk akun lain.
+
 ## Daftar isi
 
 1. [Tentang BejoStock](#tentang-bejostock)
