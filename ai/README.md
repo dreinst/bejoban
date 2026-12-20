@@ -811,14 +811,11 @@ Uji di container dengan batas 1 vCPU dan data lengkap (666 pasangan × 52 minggu
 **Pengembangan:**
 
 ```bash
-uv run pytest                                                # 115 tes, tanpa memanggil Gemini sungguhan
+uv run pytest                                                # 113 tes, tanpa memanggil Gemini sungguhan
 uv run python -m asah_ai.backtest --data ../data --keluar laporan  # 5–11 menit, juga memperbarui versi model
 ```
 
 Di macOS, LightGBM (hanya untuk backtest, tidak ikut ke image) butuh `brew install libomp`.
-
-Tes dan backtest juga bisa dijalankan di Google Colab tanpa memasang apa pun di laptop: buka
-`colab/uji_layanan_colab.ipynb`, unggah zip folder `ai/` (tanpa `.venv`) dan tiga CSV data, lalu jalankan semua sel.
 
 ## Batasan
 
@@ -881,16 +878,14 @@ ai/
 │   ├── peramalan.py   prediksi, rentang 80%, metrik langsung
 │   ├── restock.py     rekomendasi restock dan penjelasan templat
 │   ├── generatif.py   penjelasan dari Gemini: prompt, pemeriksaan kalimat, batas waktu, cadangan templat
-│   ├── uji_gemini.py  alat uji dengan Gemini sungguhan (tidak dipakai layanan)
 │   ├── model.py       semua kandidat model dan pemilihan setelan
 │   ├── info_model.py  membaca versi dan metrik model terpasang
 │   ├── model_terpasang.json  versi dan metrik dari backtest terakhir (dibuat otomatis)
 │   ├── data.py        membaca CSV untuk backtest
 │   └── backtest.py    perbandingan model, menulis laporan/ dan model_terpasang.json
 ├── laporan/           hasil_backtest.md dan .csv (dibuat otomatis)
-├── colab/             notebook untuk menjalankan tes dan uji Gemini di Google Colab
 ├── contoh/            contoh permintaan tanpa data toko
-├── tests/             115 tes
+├── tests/             113 tes
 ├── Dockerfile
 └── pyproject.toml, uv.lock
 ```

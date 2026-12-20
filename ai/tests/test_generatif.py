@@ -335,24 +335,6 @@ def test_penulis_gemini_membedakan_kuota_dari_galat_lain(monkeypatch, kode, hara
     assert harapan is KuotaHabis or not isinstance(e.value, KuotaHabis)
 
 
-def test_alat_uji_gemini_melaporkan_hasil(monkeypatch, capsys, tmp_path):
-    from asah_ai import uji_gemini
-    monkeypatch.setattr(uji_gemini, "generatif_dari_env", lambda: g(Palsu(), ukuran_kelompok=60))
-    keluar = tmp_path / "hasil.json"
-    uji_gemini.main(["--permintaan", "contoh/permintaan_kecil.json", "--keluar", str(keluar)])
-    teks = capsys.readouterr().out
-    assert "Penjelasan dari Gemini: 1 dari 1 (100.0%)" in teks
-    assert "Angka rekomendasi sama persis dengan mode templat: ya" in teks
-    assert "0 panggilan baru ke Gemini" in teks
-    assert json.loads(keluar.read_text(encoding="utf-8"))[0]["lolos"] is True
-
-
-def test_alat_uji_gemini_tanpa_kunci_berhenti_dengan_pesan_jelas():
-    from asah_ai import uji_gemini
-    with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
-        uji_gemini.main([])
-
-
 def test_riwayat_pendek_wajib_disebut_masih_kasar():
     f = PESAN | {"riwayat_minggu": 4}
     assert periksa("Laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des karena riwayat baru 4 minggu.", f) is None
