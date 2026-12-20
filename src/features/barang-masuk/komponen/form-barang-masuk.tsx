@@ -88,7 +88,16 @@ function namaCabangTerpilih(cabang: PilihanCabang[], cabangId: number | undefine
   return cabang.find((c) => c.id === cabangId)?.nama ?? "";
 }
 
-export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
+/**
+ * Next.js menyimpan halaman yang ditinggalkan (cacheComponents), jadi isian lama muncul lagi saat form dibuka
+ * kembali. Setelah tersimpan, key baru membuat form dari nol; reset() menyisakan kolom angka yang salah terbaca.
+ */
+export function FormBarangMasuk(props: Props) {
+  const [urutan, setUrutan] = useState(0);
+  return <IsiFormBarangMasuk key={urutan} {...props} saatTersimpan={() => setUrutan((n) => n + 1)} />;
+}
+
+function IsiFormBarangMasuk({ peran, cabang, produkAwal, saatTersimpan }: Props & { saatTersimpan: () => void }) {
   const router = useRouter();
   const simpan = useSimpanBarangMasuk();
   const [ringkasan, setRingkasan] = useState<InputBarangMasuk | null>(null);
@@ -112,11 +121,13 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
     try {
       const hasil = await simpan.mutateAsync(ringkasan);
       toast.add({ title: "Barang masuk tersimpan", description: hasil.nomor, type: "success" });
+      saatTersimpan();
       router.push(`/barang-masuk/${hasil.id}`);
     } catch (galat) {
       setRingkasan(null);
       const kolom = kolomGalat(fields.length);
       setGalatUmum(terapkanGalatServer(galat, kolom, (k, pesan) => form.setError(k, { message: pesan })));
+    } finally {
       sedangMenyimpan.current = false;
     }
   };

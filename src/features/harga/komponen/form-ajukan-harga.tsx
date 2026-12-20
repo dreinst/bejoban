@@ -4,7 +4,7 @@ import { joiResolver } from "@hookform/resolvers/joi";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Controller, useForm, useWatch, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -140,11 +140,22 @@ function labelProduk(produk: { kode: string; nama: string } | undefined): string
   return `${produk.kode} · ${produk.nama}`;
 }
 
+type Props = { peran: Peran; produkAwal: number | null };
+
+/**
+ * Next.js menyimpan halaman yang ditinggalkan (cacheComponents), jadi isian lama muncul lagi saat form dibuka
+ * kembali. Setelah tersimpan, key baru membuat form dari nol; reset() menyisakan kolom angka yang salah terbaca.
+ */
+export function FormAjukanHarga(props: Props) {
+  const [urutan, setUrutan] = useState(0);
+  return <IsiFormAjukanHarga key={urutan} {...props} saatTersimpan={() => setUrutan((n) => n + 1)} />;
+}
+
 /**
  * Admin mengajukan harga baru untuk batch cabangnya dan menunggu owner. Owner memakai form yang sama, tetapi
  * harganya langsung berlaku (PRD 04 Bagian A aturan 1).
  */
-export function FormAjukanHarga({ peran, produkAwal }: { peran: Peran; produkAwal: number | null }) {
+function IsiFormAjukanHarga({ peran, produkAwal, saatTersimpan }: Props & { saatTersimpan: () => void }) {
   const router = useRouter();
   const sudahOwner = peran === "owner";
   const [produkId, setProdukId] = useState<number | null>(produkAwal);
@@ -165,7 +176,7 @@ export function FormAjukanHarga({ peran, produkAwal }: { peran: Peran; produkAwa
     resetField("batchId");
   };
 
-  const kirim = handleSubmit(async (nilai) => {
+  const kirimNilai = async (nilai: InputAjukanHarga) => {
     setGalatUmum(null);
     try {
       const hasil = await ajukan.mutateAsync(nilai);
@@ -174,11 +185,25 @@ export function FormAjukanHarga({ peran, produkAwal }: { peran: Peran; produkAwa
           ? { title: "Harga baru berlaku", description: "Harga jual batch sudah diubah.", type: "success" }
           : { title: "Pengajuan terkirim", description: "Owner akan menerima pemberitahuan.", type: "success" },
       );
+      saatTersimpan();
       router.push(`/harga/${hasil.id}`);
     } catch (galat) {
       setGalatUmum(terapkanGalatServer(galat, KOLOM_FORM, (k, pesan) => setError(k, { message: pesan })));
     }
-  });
+  };
+
+  // isSubmitting baru berubah setelah render ulang; klik kedua yang sangat cepat masih lolos tanpa penanda ini.
+  const sedangMengirim = useRef(false);
+  const kirim = async (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (sedangMengirim.current) return;
+    sedangMengirim.current = true;
+    try {
+      await handleSubmit(kirimNilai)(e);
+    } finally {
+      sedangMengirim.current = false;
+    }
+  };
 
   return (
     <main className="flex flex-col gap-6 p-4 md:p-8">

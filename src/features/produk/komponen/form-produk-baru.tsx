@@ -3,7 +3,7 @@
 import { joiResolver } from "@hookform/resolvers/joi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,7 +35,16 @@ function idKategoriTerpilih(nilai: number | undefined): number | null {
   return nilai;
 }
 
+/**
+ * Next.js menyimpan halaman yang ditinggalkan (cacheComponents), jadi isian lama muncul lagi saat form dibuka
+ * kembali. Setelah tersimpan, key baru membuat form dari nol; reset() menyisakan kolom angka yang salah terbaca.
+ */
 export function FormProdukBaru() {
+  const [urutan, setUrutan] = useState(0);
+  return <IsiFormProdukBaru key={urutan} saatTersimpan={() => setUrutan((n) => n + 1)} />;
+}
+
+function IsiFormProdukBaru({ saatTersimpan }: { saatTersimpan: () => void }) {
   const router = useRouter();
   const kategori = useDaftarKategori(true);
   const buat = useBuatProduk();
@@ -57,16 +66,30 @@ export function FormProdukBaru() {
     setValue("kode", saranKode.data.kode);
   }, [saranKode.data, kodeDiubahPengguna, setValue]);
 
-  const simpan = handleSubmit(async (nilai) => {
+  const simpanNilai = async (nilai: InputProdukBaru) => {
     setGalatUmum(null);
     try {
       const produk = await buat.mutateAsync(nilai);
       toast.add({ title: "Produk tersimpan", description: `${produk.kode} · ${produk.nama}`, type: "success" });
+      saatTersimpan();
       router.push(`/produk/${produk.id}`);
     } catch (galat) {
       setGalatUmum(terapkanGalatServer(galat, KOLOM_FORM, (k, pesan) => setError(k, { message: pesan })));
     }
-  });
+  };
+
+  // isSubmitting baru berubah setelah render ulang; klik kedua yang sangat cepat masih lolos tanpa penanda ini.
+  const sedangMenyimpan = useRef(false);
+  const simpan = async (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (sedangMenyimpan.current) return;
+    sedangMenyimpan.current = true;
+    try {
+      await handleSubmit(simpanNilai)(e);
+    } finally {
+      sedangMenyimpan.current = false;
+    }
+  };
 
   if (kategori.isPending) return <KeadaanMemuat teks="Memuat kategori..." />;
   if (kategori.isError) return <KeadaanGalat pesan="Kategori gagal dimuat." ulangi={() => kategori.refetch()} />;
