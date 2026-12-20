@@ -1,21 +1,39 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import Module, { createRequire } from "node:module";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { GalatApi, tanganiRute } from "../src/lib/api";
 
 const url = process.env.DATABASE_URL_UJI;
 describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }, () => {
   let db: PrismaClient;
+  let sesi: { uid: number; cabangId: number | null } | null = null;
+  const muat = createRequire(import.meta.url);
+  const idSesi = muat.resolve("../src/features/auth/sesi");
+  const asli = muat.cache[idSesi];
+  let where: { aksi: string; id: { gt: number } };
   before(async () => {
+    // Hanya konteks sesi Next yang diganti. Penulisan dan pelipatan memakai MySQL.
+    const modul = new Module(idSesi);
+    modul.exports = { ambilSesi: async () => sesi };
+    modul.loaded = true;
+    muat.cache[idSesi] = modul;
     process.env.DATABASE_URL = url;
     db = (await import("../src/lib/db")).db;
   });
-  after(async () => { await db?.$disconnect(); });
-
-  it("mencatat sekali 401 dari log tanpa akun dan tanpa isi permintaan", async (t) => {
+  beforeEach(async () => {
+    sesi = null;
     const awal = await db.logAktivitas.findFirst({ orderBy: { id: "desc" } });
-    const where = { aksi: "galat_http", id: { gt: awal?.id ?? 0 } };
-    t.after(async () => { await db.logAktivitas.deleteMany({ where }); });
+    where = { aksi: "galat_http", id: { gt: awal?.id ?? 0 } };
+  });
+  afterEach(async () => { await db.logAktivitas.deleteMany({ where }); });
+  after(async () => {
+    if (asli) muat.cache[idSesi] = asli;
+    else delete muat.cache[idSesi];
+    await db?.$disconnect();
+  });
+
+  it("mencatat sekali 401 dari log tanpa akun dan tanpa isi permintaan", async () => {
     const rute = tanganiRute(async () => {
       throw new GalatApi(401, "BELUM_MASUK", "Sesi berakhir, silakan masuk lagi.", { nama: "rahasia" });
     });
@@ -37,9 +55,6 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
   });
 
   it("melipat permintaan serentak selama 60 detik untuk IP dan jalur yang sama", async (t) => {
-    const awal = await db.logAktivitas.findFirst({ orderBy: { id: "desc" } });
-    const where = { aksi: "galat_http", id: { gt: awal?.id ?? 0 } };
-    t.after(async () => { await db.logAktivitas.deleteMany({ where }); });
     const rute = tanganiRute(async () => {
       throw new GalatApi(404, "TIDAK_DITEMUKAN", "Nota tidak ditemukan.");
     });
@@ -58,5 +73,24 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
     t.mock.method(Date, "now", () => sekarang + 60_001);
     await kirim("13");
     assert.equal(await db.logAktivitas.count({ where }), 3);
+  });
+
+  it("membedakan akun, memakai cabang sesi dan melipat akun yang sama walau IP berubah", async () => {
+    const admin = await db.pengguna.findMany({ where: { peran: "admin" }, take: 2 });
+    assert.equal(admin.length, 2);
+    const rute = tanganiRute(async () => {
+      throw new GalatApi(403, "DITOLAK", "Kamu tidak punya hak untuk aksi ini.");
+    });
+    for (const [i, akun] of [admin[0], admin[0], admin[1]].entries()) {
+      sesi = { uid: akun.id, cabangId: akun.cabangId };
+      await rute(new Request("http://localhost/api/v1/log", {
+        headers: { "x-real-ip": `192.0.2.${i + 1}` },
+      }), {});
+    }
+    const baris = await db.logAktivitas.findMany({ where, orderBy: { id: "asc" } });
+    assert.deepEqual(baris.map((r) => r.penggunaId), admin.map((a) => a.id));
+    const detail = baris.map((r) => r.detail as Record<string, unknown>);
+    assert.deepEqual(detail.map((d) => d.cabangId), admin.map((a) => a.cabangId));
+    assert.deepEqual(detail.map((d) => d.jumlah), [2, 1]);
   });
 });
