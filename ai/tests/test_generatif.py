@@ -1,0 +1,376 @@
+"""Penjelasan restock generatif: prompt, pemeriksaan kalimat, cadangan templat, dan batas waktu."""
+import json
+import threading
+import time
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from asah_ai import generatif as gen
+from asah_ai.api import buat_app
+from asah_ai.generatif import (CONTOH, SISTEM, Generatif, KuotaHabis, fakta_rekomendasi, generatif_dari_env,
+                               periksa, pesan_peringatan, tulis_penjelasan)
+from asah_ai.layanan import Permintaan, proses
+from test_layanan import INFO, KUNCI, SENIN_0200_WIB, VERSI, permintaan
+
+PESAN = {"laku": "sekitar 2,5 pcs per minggu", "stok": 1, "perkiraan_habis": "16 Des", "saran_jumlah": 4,
+         "pesan_paling_lambat": "15 Des", "lead_time_hari": 5, "musim": "musim biasa"}
+BELUM = {"laku": "jarang, sekitar 1 pcs tiap 7 minggu", "stok": 6, "perkiraan_habis": None, "saran_jumlah": 0,
+         "pesan_paling_lambat": None, "lead_time_hari": 5, "musim": "musim biasa"}
+
+
+def kalimat_benar(f: dict) -> str:
+    """Kalimat yang memenuhi semua aturan untuk fakta f, seperti jawaban Gemini yang baik."""
+    kasar = " Riwayat masih pendek, jadi angkanya masih kasar." if "riwayat_minggu" in f else ""
+    if f["saran_jumlah"]:
+        kapan = f["pesan_paling_lambat"] if f["pesan_paling_lambat"] == "hari ini" else f"paling lambat {f['pesan_paling_lambat']}"
+        return f"Laku {f['laku']} dan stok tinggal {f['stok']} pcs. Pesan {f['saran_jumlah']} pcs {kapan}.{kasar}"
+    return f"Laku {f['laku']} dan stok {f['stok']} pcs masih cukup. Belum perlu pesan.{kasar}"
+
+
+class Palsu:
+    """Pengganti Gemini. `cara(butir)` menentukan jawabannya; semua panggilan dicatat."""
+    model = "palsu"
+
+    def __init__(self, cara=None, jeda=0.0):
+        self.cara = cara or (lambda butir: [{"id": b["id"], "penjelasan": kalimat_benar(b)} for b in butir])
+        self.jeda, self.panggilan, self._kunci = jeda, [], threading.Lock()
+
+    def tulis(self, fakta, batas_detik):
+        with self._kunci:
+            self.panggilan.append((json.loads(json.dumps(fakta)), batas_detik))
+        if self.jeda:
+            time.sleep(min(self.jeda, batas_detik))
+            if self.jeda > batas_detik:
+                raise TimeoutError("batas waktu")
+        return self.cara(fakta)
+
+
+def g(penulis, **ubah):
+    return Generatif(penulis, **({"batas_detik": 10, "ukuran_kelompok": 3, "paralel": 2} | ubah))
+
+
+# ---------------------------------------------------------------- prompt dan pemeriksaan
+
+def test_contoh_few_shot_lolos_pemeriksaan_dan_mencakup_semua_jenis():
+    jenis = set()
+    for masukan, keluaran in CONTOH:
+        assert [b["id"] for b in masukan] == [b["id"] for b in keluaran]
+        for f, k in zip(masukan, keluaran):
+            assert periksa(k["penjelasan"], f) == k["penjelasan"]
+            jenis.add("pesan hari ini" if f["pesan_paling_lambat"] == "hari ini" else
+                      "pesan nanti" if f["saran_jumlah"] else "belum perlu")
+            jenis |= {"riwayat pendek"} if "riwayat_minggu" in f else set()
+            jenis |= {"musim hujan"} if "hujan" in f["musim"] else set()
+    assert jenis == {"pesan hari ini", "pesan nanti", "belum perlu", "riwayat pendek", "musim hujan"}
+
+
+def test_prompt_sistem_menyebut_semua_fakta_dan_aturan_utama():
+    for kunci in ("laku", "stok", "perkiraan_habis", "saran_jumlah", "pesan_paling_lambat", "lead_time_hari",
+                  "musim", "riwayat_minggu"):
+        assert f"- {kunci}:" in SISTEM
+    assert "Jangan menghitung" in SISTEM and "Bahasa Indonesia" in SISTEM and '"hasil"' in SISTEM
+
+
+@pytest.mark.parametrize("teks, fakta", [
+    ("Laku sekitar 2,5 pcs per minggu, stok tinggal 1 pcs dan habis 16 Des. Pesan 4 pcs paling lambat 15 Des.", PESAN),
+    ("Laku sekitar 2.5 pcs per minggu. Pesan 4 pcs paling lambat 15 Desember karena kiriman 5 hari.", PESAN),
+    ("  Ban ini jarang laku, sekitar 1 pcs tiap 7 minggu. Stok 6 pcs masih cukup, belum perlu pesan.  ", BELUM),
+    ("Stok 1.200 pcs masih cukup untuk beberapa bulan, jadi tidak perlu pesan dulu.", BELUM | {"stok": 1200}),
+])
+def test_periksa_menerima_kalimat_yang_benar(teks, fakta):
+    assert periksa(teks, fakta) == " ".join(teks.split())
+
+
+@pytest.mark.parametrize("teks, fakta, sebab", [
+    ("Laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des, cukup 3 minggu.", PESAN, "angka karangan"),
+    ("Laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des 2026.", PESAN, "tahun karangan"),
+    ("Laku sekitar 3 pcs per minggu. Pesan 4 pcs paling lambat 15 Des.", PESAN, "angka dibulatkan"),
+    ("Stok tinggal 1 pcs, sebaiknya segera pesan paling lambat 15 Des.", PESAN, "jumlah pesan tidak disebut"),
+    ("Stok tinggal 1 pcs dan laku sekitar 2,5 pcs per minggu. Pesan 4 pcs segera.", PESAN, "tenggat tidak disebut"),
+    ("Pesan 4 pcs paling lambat 15 Des, tetapi sebenarnya belum perlu pesan sekarang.", PESAN, "saling bertentangan"),
+    ("Ban ini jarang laku, sekitar 1 pcs tiap 7 minggu, dan stok 6 pcs masih cukup lama.", BELUM, "tidak bilang belum perlu"),
+    ("Pesan 4.", PESAN, "terlalu pendek"),
+    ("Pesan 4 pcs paling lambat 15 Des. " + "Penjualan stabil. " * 20, PESAN, "terlalu panjang"),
+    ("**Pesan 4 pcs** paling lambat 15 Des karena stok tinggal 1 pcs.", PESAN, "markdown"),
+    ("Pesan 4 pcs paling lambat 15 Des, lihat https://contoh.id untuk detail.", PESAN, "tautan"),
+    ("Please order 4 pcs paling lambat 15 Des because stock is low.", PESAN, "bahasa Inggris"),
+    (None, PESAN, "bukan teks"),
+    (42, PESAN, "bukan teks"),
+])
+def test_periksa_menolak_kalimat_yang_salah(teks, fakta, sebab):
+    assert periksa(teks, fakta) is None, sebab
+
+
+def test_fakta_hanya_angka_dan_tanggal_dari_restock():
+    r = {"saran_jumlah": 3, "saran_tanggal": date(2026, 12, 18), "habis": date(2026, 12, 23), "prediksi_kebutuhan": 2,
+         "safety_stock": 2}
+    f = fakta_rekomendasi(r, 1.04, 2, 5, date(2026, 12, 14), 52)
+    assert f == {"laku": "sekitar 1 pcs per minggu", "stok": 2, "perkiraan_habis": "23 Des", "saran_jumlah": 3,
+                 "pesan_paling_lambat": "18 Des", "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai"}
+    hari_ini = fakta_rekomendasi(r | {"saran_tanggal": date(2026, 12, 14)}, 1.04, 0, 5, date(2026, 12, 14), 3)
+    assert hari_ini["pesan_paling_lambat"] == "hari ini" and hari_ini["riwayat_minggu"] == 3
+    assert hari_ini["perkiraan_habis"] is None  # stok kosong tidak punya tanggal habis
+    belum = fakta_rekomendasi(r | {"saran_jumlah": 0, "habis": None}, 0.1, 9, 5, date(2026, 7, 6), 52)
+    assert belum["pesan_paling_lambat"] is None and belum["musim"] == "musim biasa"
+    assert belum["laku"] == "jarang, sekitar 1 pcs tiap 10 minggu"
+
+
+# ---------------------------------------------------------------- pemanggilan berkelompok
+
+def test_semua_berhasil_dan_dikirim_sesuai_prioritas():
+    fakta = [PESAN | {"saran_jumlah": n + 1} for n in range(7)]
+    p = Palsu()
+    hasil, gagal = tulis_penjelasan(fakta, [6, 5, 4, 3, 2, 1, 0], g(p, paralel=1))
+    assert not gagal and sorted(hasil) == list(range(7))
+    assert [b["saran_jumlah"] for b in p.panggilan[0][0]] == [7, 6, 5]  # kelompok pertama = paling mendesak
+    assert [len(c[0]) for c in p.panggilan] == [3, 3, 1]
+    assert all([b["id"] for b in c[0]] == list(range(len(c[0]))) for c in p.panggilan)
+
+
+def test_cache_mencegah_panggilan_ulang_untuk_fakta_yang_sama():
+    fakta = [PESAN, BELUM]
+    setelan = g(Palsu())
+    tulis_penjelasan(fakta, [0, 1], setelan)
+    hasil, gagal = tulis_penjelasan(fakta, [0, 1], setelan)
+    assert len(setelan.penulis.panggilan) == 1 and not gagal and len(hasil) == 2
+
+
+def test_kuota_habis_berhenti_mengirim_dan_tidak_mengulang():
+    def kuota(_):
+        raise KuotaHabis("RESOURCE_EXHAUSTED")
+    p = Palsu(kuota)
+    hasil, gagal = tulis_penjelasan([PESAN] * 12, list(range(12)), g(p, paralel=1))
+    assert hasil == {} and gagal == {"kuota": 12} and len(p.panggilan) == 1
+
+
+def test_gemini_lambat_dibatasi_waktu():
+    p = Palsu(jeda=30)
+    mulai = time.monotonic()
+    hasil, gagal = tulis_penjelasan([PESAN] * 9, list(range(9)), g(p, batas_detik=2, paralel=2))
+    assert time.monotonic() - mulai < 5
+    assert hasil == {} and sum(gagal.values()) == 9 and set(gagal) == {"waktu"}
+
+
+def test_sebagian_lambat_yang_sudah_selesai_tetap_dipakai():
+    def cara(butir):
+        if butir[0]["saran_jumlah"] == 99:
+            time.sleep(6)
+        return [{"id": b["id"], "penjelasan": kalimat_benar(b)} for b in butir]
+    fakta = [PESAN] * 3 + [PESAN | {"saran_jumlah": 99}] * 3
+    hasil, gagal = tulis_penjelasan(fakta, list(range(6)), g(Palsu(cara), batas_detik=2, paralel=2))
+    assert sorted(hasil) == [0, 1, 2] and gagal == {"waktu": 3}
+
+
+def test_galat_sesaat_diulang_sekali():
+    hitung = {"n": 0}
+
+    def cara(butir):
+        hitung["n"] += 1
+        if hitung["n"] == 1:
+            raise ConnectionError("putus")
+        return [{"id": b["id"], "penjelasan": kalimat_benar(b)} for b in butir]
+    hasil, gagal = tulis_penjelasan([PESAN] * 3, [0, 1, 2], g(Palsu(cara), paralel=1, batas_detik=30))
+    assert len(hasil) == 3 and not gagal and hitung["n"] == 2
+
+
+def test_galat_terus_menerus_memakai_templat():
+    def cara(_):
+        raise RuntimeError("503")
+    p = Palsu(cara)
+    hasil, gagal = tulis_penjelasan([PESAN] * 3, [0, 1, 2], g(p, paralel=1, batas_detik=30))
+    assert hasil == {} and gagal == {"galat": 3} and len(p.panggilan) == 2
+
+
+@pytest.mark.parametrize("jawaban", [
+    {"hasil": "bukan daftar"},
+    [{"id": "0", "penjelasan": "Pesan 4 pcs paling lambat 15 Des."}],
+    [{"id": 7, "penjelasan": kalimat_benar(PESAN)}],
+    [{"penjelasan": kalimat_benar(PESAN)}],
+    ["teks lepas"],
+    [],
+])
+def test_jawaban_rusak_ditolak_per_butir(jawaban):
+    hasil, gagal = tulis_penjelasan([PESAN], [0], g(Palsu(lambda _: jawaban)))
+    assert hasil == {} and gagal == {"ditolak": 1}
+
+
+def test_id_ganda_memakai_yang_pertama_dan_butir_tanpa_jawaban_memakai_templat():
+    def cara(butir):
+        return [{"id": 0, "penjelasan": kalimat_benar(butir[0])}, {"id": 0, "penjelasan": "Pesan 4."}]
+    hasil, gagal = tulis_penjelasan([PESAN, PESAN], [0, 1], g(Palsu(cara)))
+    assert list(hasil) == [0] and gagal == {"ditolak": 1}
+
+
+def test_angka_karangan_diganti_templat_hanya_untuk_butir_itu():
+    def cara(butir):
+        return [{"id": 0, "penjelasan": kalimat_benar(butir[0])},
+                {"id": 1, "penjelasan": "Laku 9 pcs per minggu. Pesan 4 pcs paling lambat 15 Des."}]
+    hasil, gagal = tulis_penjelasan([PESAN, PESAN], [0, 1], g(Palsu(cara)))
+    assert list(hasil) == [0] and gagal == {"ditolak": 1}
+
+
+def test_pesan_peringatan_menyebut_jumlah_dan_alasan():
+    from collections import Counter
+    assert pesan_peringatan(10, 10, Counter()) is None
+    teks = pesan_peringatan(10, 4, Counter({"kuota": 5, "ditolak": 1}))
+    assert teks == ("Penjelasan AI generatif dipakai untuk 4 dari 10 rekomendasi. Sisanya memakai penjelasan "
+                    "templat karena batas kuota Gemini sedang tercapai, sebagian jawaban Gemini tidak lolos pemeriksaan.")
+
+
+# ---------------------------------------------------------------- di dalam layanan
+
+def hitung(isi, generatif=None):
+    return proses(Permintaan.model_validate(isi), VERSI, SENIN_0200_WIB, generatif)
+
+
+def test_layanan_memakai_kalimat_gemini_tanpa_mengubah_angka():
+    isi = permintaan()
+    templat = hitung(isi)
+    p = Palsu()
+    ai = hitung(isi, g(p, ukuran_kelompok=60))
+    assert ai["prediksi"] == templat["prediksi"] and ai["peringatan"] == templat["peringatan"]
+    for a, t in zip(ai["rekomendasi"], templat["rekomendasi"]):
+        assert {k: v for k, v in a.items() if k != "penjelasan"} == {k: v for k, v in t.items() if k != "penjelasan"}
+        assert a["penjelasan"] != t["penjelasan"] and 0 < len(a["penjelasan"]) <= 300
+        assert f"Pesan {a['saran_jumlah']} pcs" in a["penjelasan"] or "Belum perlu pesan" in a["penjelasan"]
+
+
+def test_layanan_tidak_mengirim_kode_merek_atau_ukuran_ke_gemini():
+    p = Palsu()
+    hitung(permintaan(), g(p, ukuran_kelompok=60))
+    terkirim = json.dumps([c[0] for c in p.panggilan], ensure_ascii=False)
+    for rahasia in ("BAN-", "Dunlop", "185/65", "BTU", "KRG", "produk_kode", "cabang_kode", "harga"):
+        assert rahasia not in terkirim
+    assert set().union(*(b.keys() for c in p.panggilan for b in c[0])) <= {
+        "id", "laku", "stok", "perkiraan_habis", "saran_jumlah", "pesan_paling_lambat", "lead_time_hari", "musim",
+        "riwayat_minggu"}
+
+
+def test_layanan_kuota_habis_tetap_menjawab_dengan_templat_dan_peringatan():
+    def kuota(_):
+        raise KuotaHabis("429")
+    isi = permintaan()
+    templat = hitung(isi)
+    ai = hitung(isi, g(Palsu(kuota)))
+    assert ai["rekomendasi"] == templat["rekomendasi"]
+    assert ai["peringatan"] == templat["peringatan"] + [
+        "Penjelasan AI generatif dipakai untuk 0 dari 8 rekomendasi. Sisanya memakai penjelasan templat karena "
+        "batas kuota Gemini sedang tercapai."]
+
+
+def test_api_dengan_gemini_palsu_lolos_kontrak(monkeypatch):
+    klien = TestClient(buat_app("rahasia", INFO, g(Palsu(), ukuran_kelompok=60)), raise_server_exceptions=False)
+    r = klien.post("/v1/prediksi", json=permintaan(), headers=KUNCI)
+    assert r.status_code == 200
+    assert all(0 < len(b["penjelasan"]) <= 300 for b in r.json()["rekomendasi"])
+    assert all(b["penjelasan"].startswith("Laku ") for b in r.json()["rekomendasi"])
+
+
+def test_api_gemini_galat_tak_terduga_tidak_menjadi_500():
+    def rusak(_):
+        raise ValueError("JSON rusak")
+    klien = TestClient(buat_app("rahasia", INFO, g(Palsu(rusak))), raise_server_exceptions=False)
+    r = klien.post("/v1/prediksi", json=permintaan(), headers=KUNCI)
+    assert r.status_code == 200 and "Gemini sedang galat" in r.json()["peringatan"][-1]
+
+
+# ---------------------------------------------------------------- setelan dari env
+
+def test_tanpa_kunci_gemini_memakai_templat():
+    setelan = generatif_dari_env()
+    assert setelan.penulis is None
+    assert setelan.batas_detik == gen.BATAS_DETIK_BAWAAN
+
+
+def test_setelan_env_dibatasi_supaya_tidak_melewati_waktu_tunggu_back_end(monkeypatch):
+    monkeypatch.setenv("GEMINI_BATAS_DETIK", "500")
+    monkeypatch.setenv("GEMINI_UKURAN_KELOMPOK", "0")
+    monkeypatch.setenv("GEMINI_PARALEL", "bukan angka")
+    setelan = generatif_dari_env()
+    assert (setelan.batas_detik, setelan.ukuran_kelompok, setelan.paralel) == (90, 1, gen.PARALEL_BAWAAN)
+
+
+# ---------------------------------------------------------------- SDK google-genai (tanpa jaringan)
+
+def test_penulis_gemini_mengirim_prompt_terstruktur_dan_mematikan_ulang_otomatis(monkeypatch):
+    pytest.importorskip("google.genai")
+    setelan = None
+
+    class Jawaban:
+        text = json.dumps({"hasil": [{"id": 0, "penjelasan": kalimat_benar(PESAN)}]})
+
+    def palsu(self, *, model, contents, config):
+        nonlocal setelan
+        setelan = {"model": model, "contents": contents, "config": config}
+        return Jawaban()
+
+    from google.genai import models
+    monkeypatch.setattr(models.Models, "generate_content", palsu)
+    monkeypatch.setenv("GEMINI_API_KEY", "kunci-uji")
+    penulis = generatif_dari_env().penulis
+    assert penulis.model == gen.MODEL_BAWAAN
+    assert penulis._klien._api_client._http_options.retry_options.attempts == 1
+    assert penulis.tulis([{"id": 0, **PESAN}], 12.5) == [{"id": 0, "penjelasan": kalimat_benar(PESAN)}]
+    c = setelan["config"]
+    assert c.system_instruction == SISTEM and c.response_mime_type == "application/json"
+    assert c.response_json_schema == gen.SKEMA and c.http_options.timeout == 12500
+    peran = [x["role"] for x in setelan["contents"]]
+    assert peran == ["user", "model"] * len(CONTOH) + ["user"]
+    assert json.loads(setelan["contents"][-1]["parts"][0]["text"]) == [{"id": 0, **PESAN}]
+
+
+@pytest.mark.parametrize("kode, harapan", [(429, KuotaHabis), (402, KuotaHabis), (503, "APIError"), (400, "APIError")])
+def test_penulis_gemini_membedakan_kuota_dari_galat_lain(monkeypatch, kode, harapan):
+    pytest.importorskip("google.genai")
+    from google.genai import errors, models
+
+    def gagal(self, **_):
+        raise errors.APIError(kode, {"error": {"code": kode, "message": "uji", "status": "UJI"}})
+    monkeypatch.setattr(models.Models, "generate_content", gagal)
+    penulis = gen.PenulisGemini("kunci-uji")
+    with pytest.raises(KuotaHabis if harapan is KuotaHabis else errors.APIError) as e:
+        penulis.tulis([{"id": 0, **PESAN}], 5)
+    assert harapan is KuotaHabis or not isinstance(e.value, KuotaHabis)
+
+
+def test_alat_uji_gemini_melaporkan_hasil(monkeypatch, capsys, tmp_path):
+    from asah_ai import uji_gemini
+    monkeypatch.setattr(uji_gemini, "generatif_dari_env", lambda: g(Palsu(), ukuran_kelompok=60))
+    keluar = tmp_path / "hasil.json"
+    uji_gemini.main(["--permintaan", "contoh/permintaan_kecil.json", "--keluar", str(keluar)])
+    teks = capsys.readouterr().out
+    assert "Penjelasan dari Gemini: 1 dari 1 (100.0%)" in teks
+    assert "Angka rekomendasi sama persis dengan mode templat: ya" in teks
+    assert "0 panggilan baru ke Gemini" in teks
+    assert json.loads(keluar.read_text(encoding="utf-8"))[0]["lolos"] is True
+
+
+def test_alat_uji_gemini_tanpa_kunci_berhenti_dengan_pesan_jelas():
+    from asah_ai import uji_gemini
+    with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
+        uji_gemini.main([])
+
+
+def test_riwayat_pendek_wajib_disebut_masih_kasar():
+    f = PESAN | {"riwayat_minggu": 4}
+    assert periksa("Laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des karena riwayat baru 4 minggu.", f) is None
+    assert periksa("Laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des. Riwayat baru 4 minggu, "
+                   "jadi angkanya masih kasar.", f)
+
+
+def test_prompt_melarang_laku_jarang_diubah_ke_desimal():
+    """Uji Gemini sungguhan: "1 pcs tiap 3 minggu" pernah ditulis "0,3 pcs per minggu" lalu ditolak pemeriksaan."""
+    assert "jangan diubah" in SISTEM and "desimal" in SISTEM
+    f = {"laku": "jarang, sekitar 1 pcs tiap 3 minggu", "stok": 1, "perkiraan_habis": "10 Jan", "saran_jumlah": 2,
+         "pesan_paling_lambat": "25 Des", "lead_time_hari": 12, "musim": "musim biasa"}
+    assert periksa("Stok 1 habis 10 Jan, laku 0,3 pcs per minggu. Pesan 2 pcs paling lambat 25 Des.", f) is None
+    assert periksa("Jarang laku, sekitar 1 pcs tiap 3 minggu, stok 1 habis 10 Jan. Pesan 2 pcs paling lambat 25 Des.", f)
+
+
+def test_contoh_few_shot_mencakup_stok_kosong_dengan_riwayat_pendek():
+    masukan = [b for isi, _ in CONTOH for b in isi]
+    assert any(b["stok"] == 0 and "riwayat_minggu" in b and b["saran_jumlah"] > 0 for b in masukan)
+    assert any("tiap" in b["laku"] and b["saran_jumlah"] > 0 for b in masukan)
+    assert any(b["stok"] == 0 and b["saran_jumlah"] == 0 for b in masukan)  # dulu dijawab "Belum perlu pesan." saja
