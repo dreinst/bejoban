@@ -1,4 +1,5 @@
 // Ekspor rekomendasi restock (hasil model terbaru) sebagai CSV. Hanya owner.
+import { pantauRute } from "@/lib/api";
 import { bolehKelolaForecasting } from "@/features/auth/peran";
 import { ambilSesi } from "@/features/auth/sesi";
 import { LABEL_PRIORITAS } from "@/features/forecasting/hitung";
@@ -11,7 +12,7 @@ function sel(v: string | number | null): string {
   return /[",\n;]/.test(aman) ? `"${aman.replace(/"/g, '""')}"` : aman;
 }
 
-export async function GET(req: Request) {
+export const GET = pantauRute(async (req: Request) => {
   const sesi = await ambilSesi();
   if (!sesi) return new Response("Sesi berakhir", { status: 401 });
   if (!bolehKelolaForecasting(sesi)) return new Response("Akses ditolak", { status: 403 });
@@ -41,4 +42,4 @@ export async function GET(req: Request) {
       "Cache-Control": "no-store",
     },
   });
-}
+});

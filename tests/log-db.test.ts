@@ -33,6 +33,7 @@ describe("log aktivitas di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi
       assert.equal(semua.meta.total, 4);
       assert.deepEqual(semua.baris.map((r) => r.id), [akhir.id, sama.id, tengah.id, awal.id]);
       assert.deepEqual(semua.baris[3].rincian, []);
+      assert.ok(semua.baris[2].pengguna);
       assert.equal(semua.baris[2].pengguna.username, a.username);
       assert.equal(semua.baris[2].waktu, "2009-07-15T03:00:00.000Z");
       assert.ok(!JSON.stringify(semua).includes("hash-internal"));

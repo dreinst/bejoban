@@ -241,6 +241,49 @@ set -a && . ./.env && set +a && export DATABASE_URL="$DATABASE_URL_UJI" && \
 Setelah menarik migration baru dari `main`, jalankan lagi `prisma migrate deploy` ke `asah_uji` supaya
 strukturnya tidak tertinggal. Sesuaikan sandi dan port bila `.env` kamu berbeda dari bawaan `docker-compose.yml`.
 
+### Cara kerja pencatatan galat HTTP
+
+Jalankan `npm run db:generate` dan `npm run db:deploy` sebelum menjalankan aplikasi.
+Migrasi `20261220113000_galat_http` mengizinkan `log_aktivitas.pengguna_id` kosong dan
+menambah indeks pada `aksi` dan `waktu`. Akun dan riwayat lama tetap utuh.
+
+Rute API v1 memakai `tanganiRute`. Rute stok dan forecasting yang memiliki format respons
+sendiri memakai `pantauRute`. Keduanya mencatat respons awal berstatus 400 ke atas,
+termasuk galat saat membuka API log. Pencatat menulis langsung ke MySQL dengan aksi
+`galat_http` dan entitas `http`. Pencatatan yang gagal atau melebihi waktu tunggu 500 ms
+tidak mengubah respons. Galat yang dibuat oleh proksi atau kerangka kerja sebelum rute
+dijalankan dan putusnya aliran stok setelah respons 200 berada di luar pencatatan ini.
+
+Galat dengan pengguna, metode, jalur dan status yang sama selama 60 detik sejak kejadian
+pertama menambah `jumlah` pada catatan pertama. Pengguna anonim dibedakan lewat sidik IP
+di memori. Atur proksi tepercaya agar menimpa `X-Forwarded-For` atau `X-Real-IP`.
+Jika IP tidak tersedia, permintaan anonim dikelompokkan bersama. Setiap proses menyimpan
+hingga 4.096 kelompok. Proses lain, pemuatan ulang server atau penggusuran kelompok
+terlama dapat menghasilkan baris terpisah.
+
+Rincian menyimpan ID permintaan pertama, jalur dengan ID diganti `:id`, pesan aman hingga
+200 karakter, serta cabang dari sesi jika ada. Pencatat tidak menyalin isi permintaan,
+kueri, header, cookie, rincian validasi, alamat IP atau respons mentah layanan hulu.
+
+### Menelusuri galat HTTP di log aktivitas
+
+Sebagai Owner, buka `/log`, pilih **Galat HTTP** pada kolom **Aktivitas**, lalu tekan
+**Tampilkan aktivitas**. Untuk mempersempit hasil, isi **Status HTTP** dengan `4xx`, `5xx`
+atau satu kode seperti `502`. Kolom **Jalur HTTP** menerima sebagian jalur, misalnya
+`forecasting` atau `transaksi/:id`. Gunakan `:id` untuk nomor yang sudah dinormalkan.
+Mengisi status atau jalur saat memilih **Semua aktivitas** juga membatasi hasil ke galat HTTP.
+
+Lencana kuning menandai 4xx dan merah menandai 5xx. Angka di samping lencana menunjukkan
+berapa kali galat terjadi dalam satu catatan. Jumlah hasil pencarian menghitung catatan.
+Kolom **Data terkait** memuat metode, jalur, serta layanan hulu dan durasi jika tersedia.
+**Tidak login** berarti catatan tidak terhubung ke akun. Buka **Lihat rincian** untuk
+membaca pesan dan ID permintaan. **Atur ulang** mengembalikan filter ke bulan berjalan.
+
+API Owner menerima filter yang sama, misalnya
+`GET /api/v1/log?dari=2026-12-01&sampai=2026-12-20&aksi=galat_http&status=5xx&jalur=forecasting`.
+Setiap baris memuat `rincian` dan `galatHttp` (objek untuk galat HTTP yang valid, selain itu
+`null`). Nilai `pengguna` dapat berupa `null`.
+
 ### Memperbarui prediksi lewat layanan AI
 
 Ikuti [kontrak usulan v1](KONTRAK-API-AI.md). Back-end mengambil data dari MySQL, memanggil layanan,
@@ -298,7 +341,15 @@ menghasilkan 401. Jika owner atau jadwal lain sedang memperbarui, permintaan ked
 Pembaruan lewat tombol tercatat di `log_aktivitas` dengan ID owner. Untuk tiap pemicu jadwal
 yang lolos pemeriksaan kunci, aplikasi mencetak satu baris JSON ke stdout berisi `pemicu`,
 `status`, `versi`, `jumlahKodeDilewati` dan `durasiMs`. Jadwal tidak membuat akun pengguna.
-Pencatatan jadwal di database ditunda sampai skema membolehkan `log_aktivitas.pengguna_id` kosong.
+Galat jadwal masuk ke log aktivitas dengan jalur `POST /api/forecasting/perbarui`.
+Saat Owner menekan **Perbarui prediksi**, kegagalan layanan hulu juga tercatat pada
+`POST /forecasting` dengan ID Owner. Status di log untuk tombol ini mengikuti hasil
+panggilan layanan, walaupun pengiriman hasil aksi server ke peramban berhasil.
+
+Koneksi gagal, penolakan data atau kunci, dan jawaban yang tidak sesuai kontrak
+menghasilkan 502. Batas waktu 120 detik per panggilan menghasilkan 504. Log memuat
+`hulu` bernilai `layanan-ai` dan `durasiMs` untuk rangkaian panggilan layanan tanpa
+waktu akses basis data. Konfigurasi lokal yang belum lengkap tetap menghasilkan 503.
 
 Pembaruan versi yang sama mengganti prediksi mingguan dan menambah rekomendasi berstatus `baru`.
 Rekomendasi sebelumnya beserta status pilihan owner tetap tersimpan. Halaman dan ekspor CSV

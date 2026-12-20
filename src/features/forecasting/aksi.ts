@@ -5,6 +5,7 @@ import { ubahStatusTerbaru } from "./rekomendasi-terbaru";
 import { ringkasanPembaruan } from "./jejak";
 import { jalankanPembaruan } from "./pembaruan-server";
 import type { StatusRekomendasi } from "@/generated/prisma/client";
+import { catatGalatHttp } from "@/features/log/server/catat-galat";
 import { catatAktivitas } from "@/features/auth/log";
 import { bolehKelolaForecasting } from "@/features/auth/peran";
 import { GalatAkses, wajibAksi } from "@/features/auth/sesi";
@@ -36,8 +37,19 @@ export async function perbaruiDariOwner() {
     await catatAktivitas(sesi.uid, "perbarui_prediksi", "model_forecast", {
       pemicu: "owner", ...ringkasanPembaruan(hasil),
     });
-    if (hasil.ok) refresh();
-    return hasil;
+    if (hasil.ok) {
+      refresh();
+      return hasil;
+    }
+    // Tombol Owner memakai aksi server sehingga tidak melewati pembungkus rute jadwal.
+    if (hasil.hulu) {
+      await catatGalatHttp({
+        penggunaId: sesi.uid, cabangId: sesi.cabangId, ip: null,
+        metode: "POST", jalur: "/forecasting", kode: "GALAT", status: hasil.status,
+        pesan: hasil.pesan, hulu: hasil.hulu, durasiMs: hasil.durasiMs ?? null,
+      });
+    }
+    return { ok: false as const, status: hasil.status, pesan: hasil.pesan };
   } catch (e) {
     if (e instanceof GalatAkses) return { ok: false as const, pesan: e.message };
     throw e;

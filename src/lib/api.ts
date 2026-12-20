@@ -7,9 +7,10 @@
  *     return responsSukses(await buatKategori(sesi, isi), undefined, 201);
  *   });
  *
- * Sengaja tanpa "server-only" dan tanpa impor modul server, supaya bisa diuji langsung dengan node:test.
+ * Sengaja tanpa "server-only" dan tanpa impor statis modul server, supaya bisa diuji langsung dengan node:test.
  */
 import Joi from "joi";
+import type { DetailGalatHttp } from "@/features/log/galat-http";
 
 export type KodeGalat =
   | "FORMAT"
@@ -42,11 +43,21 @@ export function responsSukses<T>(data: T, meta?: Meta, status = 200): Response {
   return Response.json(meta ? { data, meta } : { data }, { status, headers: TANPA_CACHE });
 }
 
+// Simpan metadata di luar respons agar audit tidak membaca atau menggandakan aliran.
+type InfoGalat = Pick<DetailGalatHttp, "pesan"> & Partial<Pick<DetailGalatHttp, "kode" | "hulu" | "durasiMs">>;
+const galatRespons = new WeakMap<Response, InfoGalat>();
+
+export function tandaiGalat(respons: Response, info: InfoGalat) {
+  galatRespons.set(respons, info);
+  return respons;
+}
+
 export function responsGalat(g: GalatApi): Response {
-  return Response.json(
+  const respons = Response.json(
     { error: { kode: g.kode, pesan: g.message, ...(g.detail ? { detail: g.detail } : {}) } },
     { status: g.status, headers: TANPA_CACHE },
   );
+  return tandaiGalat(respons, { kode: g.kode, pesan: g.message });
 }
 
 /** Isi body JSON. JSON rusak menjadi 400 FORMAT. */
@@ -193,14 +204,70 @@ export function keGalatApi(e: unknown): GalatApi {
   return new GalatApi(500, "GALAT", "Terjadi kesalahan di server. Coba lagi.");
 }
 
-/**
- * Bungkus route handler: tangkap galat, ubah ke format galat API, dan jangan bocorkan stack trace.
- * Galat 500 dicatat ke konsol server.
- */
+/** Pesan untuk rute dengan format sendiri. Jangan menyalin isi respons ke log. */
+function galatLangsung(status: number, jalur: string): GalatApi {
+  switch (status) {
+    case 400: return new GalatApi(status, "FORMAT", "Produk tidak valid");
+    case 401: return new GalatApi(status, "BELUM_MASUK",
+      jalur === "/api/forecasting/perbarui" ? "Kunci jadwal tidak sah." : "Sesi berakhir");
+    case 403: return new GalatApi(status, "DITOLAK", "Akses ditolak");
+    case 404: return new GalatApi(status, "TIDAK_DITEMUKAN", "Produk tidak ditemukan");
+    case 409: return new GalatApi(status, "KONFLIK", "Prediksi sedang diperbarui. Tunggu sampai selesai.");
+    case 422: return new GalatApi(status, "VALIDASI", "Periksa kembali isian.");
+    case 429: return new GalatApi(status, "GALAT", "Terlalu banyak permintaan.");
+    default: return new GalatApi(status, "GALAT", "Terjadi kesalahan di server. Coba lagi.");
+  }
+}
+
+async function catatRespons(req: Request, status: number, galat?: InfoGalat) {
+  if (typeof window !== "undefined") return;
+  const { catatGalatHttp, ambilSesi } = await import("@/features/log/server/catat-galat");
+  const jalur = new URL(req.url).pathname;
+  const g = galatLangsung(status, jalur);
+  const sesi = await ambilSesi();
+  await catatGalatHttp({
+    status, kode: galat?.kode ?? g.kode, pesan: galat?.pesan ?? g.message, metode: req.method, jalur,
+    hulu: galat?.hulu ?? null, durasiMs: galat?.durasiMs ?? null,
+    penggunaId: sesi?.uid ?? null, cabangId: sesi?.cabangId ?? null,
+    ip: req.headers.get("x-forwarded-for")?.split(",", 1)[0].trim() || req.headers.get("x-real-ip"),
+  });
+}
+
+/** Batasi juga waktu muat modul dan pemeriksaan sesi. */
+async function cobaCatat(req: Request, status: number, galat?: InfoGalat) {
+  let pewaktu: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      catatRespons(req, status, galat),
+      new Promise<void>((selesai) => { pewaktu = setTimeout(selesai, 500); }),
+    ]);
+  } catch {
+    // Kegagalan audit tidak boleh mengubah respons atau galat asal.
+  } finally {
+    clearTimeout(pewaktu);
+  }
+}
+
+/** Pertahankan respons asli, termasuk aliran SSE, dan teruskan lemparan ke penangan semula. */
+export function pantauRute<A extends unknown[]>(fn: (req: Request, ...args: A) => Promise<Response>) {
+  return async (req: Request, ...args: A) => {
+    let res: Response;
+    try {
+      res = await fn(req, ...args);
+    } catch (e) {
+      await cobaCatat(req, 500);
+      throw e;
+    }
+    if (res.status >= 400) await cobaCatat(req, res.status, galatRespons.get(res));
+    return res;
+  };
+}
+
+/** Ubah galat rute v1 ke format API sebelum dicatat. */
 export function tanganiRute<C>(
   fn: (req: Request, ctx: C) => Promise<Response>,
 ): (req: Request, ctx: C) => Promise<Response> {
-  return async (req, ctx) => {
+  return pantauRute(async (req, ctx: C) => {
     try {
       return await fn(req, ctx);
     } catch (e) {
@@ -208,5 +275,5 @@ export function tanganiRute<C>(
       if (g.status === 500) console.error(`Galat di ${req.method} ${new URL(req.url).pathname}`, e);
       return responsGalat(g);
     }
-  };
+  });
 }

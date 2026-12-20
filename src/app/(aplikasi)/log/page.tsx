@@ -15,12 +15,16 @@ async function Isi({ searchParams }: Props) {
   const hariIni = tanggalWIB(new Date());
   const satu = (v: string | string[] | undefined) => Array.isArray(v) ? v[0] : v;
   const input = { dari: satu(param.dari) ?? `${hariIni.slice(0, 8)}01`, sampai: satu(param.sampai) ?? hariIni,
-    penggunaId: satu(param.penggunaId) ?? "", aksi: satu(param.aksi) ?? "", halaman: satu(param.halaman) };
+    penggunaId: satu(param.penggunaId) ?? "", aksi: satu(param.aksi) ?? "",
+    status: satu(param.status) ?? "", jalur: satu(param.jalur) ?? "", halaman: satu(param.halaman) };
   const { value: filter, error } = skemaLog.validate(input, opsiJoi);
   const [daftar, pilihan] = await Promise.all([error ? null : bacaLog(sesi, filter), bacaPilihanLog(sesi)]);
   return <main className="flex flex-col gap-6 p-4 md:p-8">
-    <KepalaHalaman judul="Log aktivitas" keterangan="Telusuri aktivitas akun dan perubahan yang sudah dicatat sistem." />
-    <LayarLog input={error ? input : { ...input, penggunaId: filter.penggunaId ? String(filter.penggunaId) : "", aksi: filter.aksi ?? "" }} pilihan={pilihan} daftar={daftar}
+    <KepalaHalaman judul="Log aktivitas" keterangan="Telusuri aktivitas akun, perubahan data dan galat HTTP." />
+    <LayarLog input={error ? input : {
+      ...input, penggunaId: filter.penggunaId ? String(filter.penggunaId) : "", aksi: filter.aksi ?? "",
+      status: filter.status ?? "", jalur: filter.jalur ?? "",
+    }} pilihan={pilihan} daftar={daftar}
       galat={error ? error.details.map((d) => d.message).join(" ") : null} />
   </main>;
 }

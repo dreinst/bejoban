@@ -1,8 +1,9 @@
 // Rincian satu produk untuk drawer di halaman Stok lintas cabang. Semua peran yang sudah masuk boleh membaca.
+import { pantauRute } from "@/lib/api";
 import { ambilSesi } from "@/features/auth/sesi";
 import { ambilRincianProduk } from "@/features/stok/query";
 
-export async function GET(req: Request, ctx: { params: Promise<{ produkId: string }> }) {
+export const GET = pantauRute(async (req: Request, ctx: { params: Promise<{ produkId: string }> }) => {
   const tanpaCache = { "Cache-Control": "no-store" };
   if (!(await ambilSesi())) return Response.json({ galat: "Sesi berakhir" }, { status: 401, headers: tanpaCache });
 
@@ -14,4 +15,4 @@ export async function GET(req: Request, ctx: { params: Promise<{ produkId: strin
   const rincian = await ambilRincianProduk(id, batas);
   if (!rincian) return Response.json({ galat: "Produk tidak ditemukan" }, { status: 404, headers: tanpaCache });
   return Response.json(rincian, { headers: tanpaCache });
-}
+});
