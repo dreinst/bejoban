@@ -24,7 +24,7 @@ def kalimat_benar(f: dict) -> str:
     """Kalimat yang memenuhi semua aturan untuk fakta f, seperti jawaban Gemini yang baik (memakai penanda)."""
     kasar = " Riwayat masih pendek, jadi angkanya masih kasar." if "riwayat_minggu" in f else ""
     if f["saran_jumlah"]:
-        kapan = f["pesan_paling_lambat"] if f["pesan_paling_lambat"] == "hari ini" else f"paling lambat {f['pesan_paling_lambat']}"
+        kapan = "{tenggat}" if f["pesan_paling_lambat"] == "hari ini" else "paling lambat {tenggat}"
         return f"Laku {f['laku']} dan stok tinggal {{stok}} pcs. Pesan {{saran}} pcs {kapan}.{kasar}"
     return f"Laku {f['laku']} dan stok {{stok}} pcs masih cukup. Belum perlu pesan.{kasar}"
 
@@ -401,11 +401,13 @@ def test_saran_karena_batas_minimum_wajib_menyebut_batasnya():
     assert periksa(dengan, MINIMUM) == dengan
 
 
-def test_fakta_batas_minimum_hanya_dikirim_kalau_menjadi_alasan():
+def test_fakta_minimum_dikirim_jika_menentukan_jumlah_atau_stok_mencapai_batas():
     r = {"saran_jumlah": 1, "saran_tanggal": date(2026, 12, 14), "habis": None, "karena_minimum": True,
          "batas_minimum": 2}
     assert fakta_rekomendasi(r, 0.001, 2, 5, date(2026, 12, 14), 52)["batas_minimum"] == 2
-    assert "batas_minimum" not in fakta_rekomendasi(r | {"karena_minimum": False}, 3.0, 0, 5, date(2026, 12, 14), 52)
+    prediksi = r | {"karena_minimum": False}
+    assert fakta_rekomendasi(prediksi, 3.0, 0, 5, date(2026, 12, 14), 52)["batas_minimum"] == 2
+    assert "batas_minimum" not in fakta_rekomendasi(prediksi, 3.0, 3, 5, date(2026, 12, 14), 52)
 
 
 def test_templat_batas_minimum_juga_lolos_pemeriksaan():
@@ -437,11 +439,13 @@ def test_kalimat_tanpa_penanda_atau_penanda_salah_ditolak(teks, sebab):
     assert terima(teks, TERTUKAR) is None, sebab
 
 
-def test_angka_laku_tanggal_lead_time_dan_riwayat_boleh_mentah():
+def test_hanya_angka_laku_lead_time_dan_riwayat_boleh_mentah():
     f = PESAN | {"riwayat_minggu": 4}
     teks = ("Laku 2,5 pcs/minggu dan stok {stok} pcs habis 16 Des. Pesan {saran} pcs paling lambat 15 Des karena "
             "kiriman 5 hari. Riwayat baru 4 minggu, jadi angkanya masih kasar.")
-    assert terima(teks, f) == teks.replace("{stok}", "1").replace("{saran}", "4")
+    assert terima(teks, f) is None
+    bertanda = teks.replace("16 Des", "{habis}").replace("15 Des", "{tenggat}")
+    assert terima(bertanda, f) == teks.replace("{stok}", "1").replace("{saran}", "4")
 
 
 def test_stok_kosong_dengan_laju_jual_tidak_ditolak():
@@ -478,3 +482,98 @@ def test_penjelasan_sumber_menandai_kalimat_gemini_dan_templat():
     assert sumber == ["gemini" if a["penjelasan"] != t["penjelasan"] else "templat"
                       for a, t in zip(ai["rekomendasi"], templat["rekomendasi"])]
     assert sumber.count("gemini") == (len(sumber) + 1) // 2
+
+
+@pytest.mark.parametrize("teks", [
+    "Stok {stok} pcs habis 20 Des. Pesan {saran} pcs paling lambat 17 Des.",
+    "Stok {stok} pcs habis 17 Des. Pesan {saran} pcs paling lambat 20 Des.",
+    "Stok {stok} pcs habis {tenggat}. Pesan {saran} pcs paling lambat {habis}.",
+    "Stok {stok} pcs habis {tenggat}. Pesan {saran} pcs paling lambat {tenggat}.",
+    "Kiriman butuh {stok} hari. Pesan {saran} pcs paling lambat {tenggat}.",
+    "Stok {stok} pcs. Pesan {saran} pcs paling lambat {tenggat}, kiriman {saran} hari.",
+    "Stok {stok} pcs. Pesan {saran} pcs paling lambat {stok} Des, tenggat {tenggat}.",
+    "Stok 4 pcs habis {habis}. Pesan 1 pcs paling lambat {tenggat}.",
+    "Stok {saran} pcs habis {habis}. Pesan {stok} pcs paling lambat {tenggat}.",
+])
+def test_tiruan_menolak_angka_tanggal_dan_penanda_yang_salah_per_butir(teks):
+    fakta = PESAN | {"perkiraan_habis": "17 Des", "pesan_paling_lambat": "20 Des"}
+    benar = "Stok {stok} pcs habis {habis}. Pesan {saran} pcs paling lambat {tenggat}, kiriman {lead} hari."
+    p = Palsu(lambda _: [{"id": 0, "penjelasan": teks}, {"id": 1, "penjelasan": benar}])
+    hasil, gagal = tulis_penjelasan([fakta, fakta], [0, 1], g(p))
+    assert hasil == {1: "Stok 1 pcs habis 17 Des. Pesan 4 pcs paling lambat 20 Des, kiriman 5 hari."}
+    assert gagal == {"ditolak": 1}
+
+
+@pytest.mark.parametrize("teks", [
+    "Stok 1 pcs habis 15 Des. Pesan 4 pcs paling lambat 16 Des.",
+    "Stok 1 pcs habis 15 Des. Pesan 4 pcs paling lambat 15 Des.",
+    "Stok 1 pcs. Pesan 4 pcs paling lambat 15 Des karena kiriman butuh 1 hari.",
+])
+def test_periksa_menolak_tanggal_dan_lama_kirim_yang_salah(teks):
+    assert periksa(teks, PESAN) is None
+
+
+def test_penanda_tidak_boleh_bertukar_meski_nilai_sama():
+    f = PESAN | {"stok": 4, "lead_time_hari": 4, "perkiraan_habis": "15 Des"}
+    assert terima("Stok {saran} pcs habis {habis}. Pesan {stok} pcs paling lambat {tenggat}.", f) is None
+    assert terima("Stok {stok} pcs habis {tenggat}. Pesan {saran} pcs paling lambat {habis}.", f) is None
+    assert terima("Kiriman butuh {stok} hari. Pesan {saran} pcs paling lambat {tenggat}.", f) is None
+
+
+def test_layanan_mempertahankan_templat_jika_penanda_lama_kirim_salah():
+    isi = permintaan(laju=(8,))
+    templat = hitung(isi)
+    assert all(r["saran_jumlah"] for r in templat["rekomendasi"])
+
+    def cara(butir):
+        return [{"id": b["id"], "penjelasan": kalimat_benar(b) + " Kiriman butuh {laku} hari."} for b in butir]
+
+    ai = hitung(isi, g(Palsu(cara)))
+    assert ai["rekomendasi"] == templat["rekomendasi"]
+    assert "tidak lolos pemeriksaan" in ai["peringatan"][-1]
+
+
+def test_tanggal_habis_tidak_menggantikan_tenggat_yang_sama():
+    f = PESAN | {"perkiraan_habis": "15 Des"}
+    assert periksa("Stok 1 pcs habis 15 Des. Pesan 4 pcs segera.", f) is None
+
+
+@pytest.mark.parametrize("klaim", [
+    "Cukup dua minggu", "Kiriman butuh TIGA hari", "Kiriman butuh lima hari", "Tersisa satu pcs",
+    "Stok nol", "Pesan sebelas pcs", "Laku dua puluh pcs", "Habis sebulan lagi", "Cukup seminggu",
+    "Kiriman sehari", "Cukup setengah bulan", "Habis dalam seratus hari", "Pesan selusin ban",
+])
+def test_tiruan_menolak_bilangan_kata_meski_angkanya_ada_di_fakta(klaim):
+    teks = kalimat_benar(PESAN) + f" {klaim}."
+    p = Palsu(lambda _: [{"id": 0, "penjelasan": teks}])
+    hasil, gagal = tulis_penjelasan([PESAN], [0], g(p))
+    assert hasil == {} and gagal == {"ditolak": 1}
+
+
+def test_penanda_lama_kirim_tetap_lolos_tanpa_bilangan_kata():
+    teks = kalimat_benar(PESAN) + " Kiriman butuh {lead} hari."
+    assert terima(teks, PESAN).endswith("Kiriman butuh 5 hari.")
+
+
+@pytest.mark.parametrize("stok", [1, 2])
+def test_tiruan_wajib_menyebut_minimum_meski_jumlah_dari_prediksi(stok):
+    isi = permintaan(laju=(8,))
+    for s in isi["stok"]:
+        s.update(jumlah=stok, batas_minimum=2)
+    templat = hitung(isi)
+    ai = hitung(isi, g(Palsu()))
+    assert ai["rekomendasi"] == templat["rekomendasi"]
+    assert all("batas minimum 2 pcs" in r["penjelasan"] for r in ai["rekomendasi"])
+
+    def cara(butir):
+        return [{"id": b["id"], "penjelasan": kalimat_benar(b) + " Jaga batas minimum {batas} pcs."} for b in butir]
+
+    benar = hitung(isi, g(Palsu(cara)))
+    assert all(r["penjelasan_sumber"] == "gemini" and "minimum 2 pcs" in r["penjelasan"]
+               for r in benar["rekomendasi"])
+
+
+def test_minimum_tidak_boleh_disertai_klaim_stok_cukup_berbulan_bulan():
+    teks = ("Stok {stok} pcs cukup untuk beberapa bulan. Pesan {saran} pcs {tenggat} "
+            "untuk menjaga batas minimum {batas} pcs.")
+    assert terima(teks, MINIMUM) is None
