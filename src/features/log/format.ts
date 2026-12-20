@@ -1,6 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
 
 export function judulLog(kode: string): string {
+  if (kode === "galat_http") return "Galat HTTP";
+  if (kode === "http") return "HTTP";
+  if (kode === "durasiMs") return "Durasi (ms)";
+  if (kode === "idPermintaan") return "ID permintaan";
+  if (kode === "cabangId") return "ID cabang";
   const teks = kode.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase();
   return teks.charAt(0).toUpperCase() + teks.slice(1);
 }
