@@ -30,7 +30,7 @@ it("menyaring galat di MySQL sebelum menghitung dan membagi halaman", {
       { ...data, detail: { ...detail, rahasia: "jangan-tampilkan" } },
       { ...data, aksi: "aktivitas_lain" },
       { ...data, detail: { ...detail, status: 504 } },
-      { ...data, detail: { ...detail, jalur: "/api/v1/log" } },
+      { ...data, penggunaId: null, detail: { ...detail, jalur: "/api/v1/log" } },
       ...Array.from({ length: 21 }, (_, i) => ({
         ...data, detail: { ...detail, status: i ? 400 : 499, jalur: "/api/v1/kasir/transaksi/:id" },
       })),
@@ -45,6 +45,9 @@ it("menyaring galat di MySQL sebelum menghitung dan membagi halaman", {
     assert.equal((await ambilLog(tx, sesi, { ...filter, status: "5xx" })).meta.total, 3);
     assert.equal((await ambilLog(tx, sesi, { ...filter, jalur: "perbarui" })).meta.total, 2);
     assert.equal((await ambilLog(tx, sesi, { ...filter, aksi: "galat_http" })).meta.total, 24);
+    const anonim = await ambilLog(tx, sesi, { ...filter, jalur: "/api/v1/log" });
+    assert.equal(anonim.meta.total, 1);
+    assert.equal(anonim.baris[0].pengguna, null);
     throw batal;
   }), (e) => e === batal);
 });

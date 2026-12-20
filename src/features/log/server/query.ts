@@ -1,8 +1,30 @@
+import Joi from "joi";
 import type { Prisma } from "@/generated/prisma/client";
+import type { DetailGalatHttp } from "../galat-http";
 import type { Sesi } from "@/features/auth/peran";
 import { GalatApi } from "@/lib/api";
 import type { FilterLog } from "../skema";
 import { rincianLog } from "../format";
+
+const skemaDetail = Joi.object<DetailGalatHttp>({
+  status: Joi.number().integer().min(400).max(599),
+  kode: Joi.string(),
+  metode: Joi.string(),
+  jalur: Joi.string().pattern(/^\/[^?#]*$/),
+  pesan: Joi.string(),
+  hulu: Joi.valid("layanan-ai", null),
+  durasiMs: Joi.number().min(0).allow(null),
+  jumlah: Joi.number().integer().positive(),
+  idPermintaan: Joi.string(),
+  cabangId: Joi.number().integer().allow(null),
+});
+
+function bacaDetailHttp(detail: Prisma.JsonValue) {
+  const { error, value } = skemaDetail.validate(detail, {
+    convert: false, presence: "required", stripUnknown: { objects: true },
+  });
+  return error ? null : value;
+}
 
 function pastikanOwner(sesi: Sesi) {
   if (sesi.peran !== "owner") throw new GalatApi(403, "DITOLAK", "Log aktivitas hanya dapat dibuka owner.");
@@ -10,9 +32,19 @@ function pastikanOwner(sesi: Sesi) {
 
 export async function ambilLog(tx: Prisma.TransactionClient, sesi: Sesi, filter: FilterLog) {
   pastikanOwner(sesi);
+  const { status, jalur } = filter;
+  const syarat: Prisma.LogAktivitasWhereInput[] = [];
+  if (status) {
+    const awal = Number(status[0]) * 100;
+    const batas = status.endsWith("xx") ? { gte: awal, lt: awal + 100 } : { equals: Number(status) };
+    syarat.push({ detail: { path: "$.status", ...batas } });
+  }
+  if (jalur) syarat.push({ detail: { path: "$.jalur", string_contains: jalur } });
   const where: Prisma.LogAktivitasWhereInput = {
     waktu: { gte: new Date(`${filter.dari}T00:00:00+07:00`), lte: new Date(`${filter.sampai}T23:59:59.999+07:00`) },
-    penggunaId: filter.penggunaId, aksi: filter.aksi,
+    penggunaId: filter.penggunaId,
+    aksi: syarat.length ? "galat_http" : filter.aksi,
+    AND: syarat,
   };
   const per = 20;
   const total = await tx.logAktivitas.count({ where });
@@ -21,7 +53,12 @@ export async function ambilLog(tx: Prisma.TransactionClient, sesi: Sesi, filter:
     where, orderBy: [{ waktu: "desc" }, { id: "desc" }], skip: (halaman - 1) * per, take: per,
     select: { id: true, waktu: true, aksi: true, entitas: true, detail: true, pengguna: { select: { id: true, username: true, nama: true, peran: true } } },
   });
-  return { baris: catatan.map(({ detail, waktu, ...sisa }) => ({ ...sisa, waktu: waktu.toISOString(), rincian: rincianLog(detail) })), meta: { halaman, per, total } };
+  const baris = catatan.map(({ detail, waktu, ...sisa }) => {
+    const http = sisa.aksi === "galat_http";
+    const galatHttp = http ? bacaDetailHttp(detail) : null;
+    return { ...sisa, waktu: waktu.toISOString(), galatHttp, rincian: rincianLog(http ? galatHttp : detail) };
+  });
+  return { baris, meta: { halaman, per, total } };
 }
 
 export async function pilihanLog(tx: Prisma.TransactionClient, sesi: Sesi) {
