@@ -437,7 +437,8 @@ function DrawerRekomendasi({ r, hariIni, onTutup }: { r: BarisRekomendasi; hariI
             <div className="flex flex-wrap items-center gap-2">
               <Ikon nama="info" />
               <h3 className="text-style-body-m-strong">Penjelasan AI</h3>
-              <Badge nada="garis">Dibuat otomatis oleh AI</Badge>
+              {/* Label hanya untuk kalimat Gemini. Templat angka dan data lama tanpa sumber tidak diberi label. */}
+              {r.penjelasanSumber === "gemini" ? <Badge nada="garis">Dibuat otomatis oleh AI</Badge> : null}
             </div>
             <p className="text-style-body-m">
               {r.penjelasanAi ?? "Belum ada penjelasan untuk rekomendasi ini."}

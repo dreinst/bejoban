@@ -17,6 +17,8 @@ export type Jawaban = {
   rekomendasi: (Pasangan & {
     prediksi_kebutuhan: number; saran_jumlah: number; saran_tanggal: string; rata_mingguan: number;
     lead_time_hari: number; safety_stock: number; penjelasan: string;
+    // Opsional: layanan lama tidak mengirimnya.
+    penjelasan_sumber?: "gemini" | "templat";
   })[];
   peringatan: string[];
 };
@@ -74,6 +76,7 @@ const jawaban = Joi.object({
   rekomendasi: Joi.array().items(Joi.object({
     ...pasanganAi, prediksi_kebutuhan: jumlahAi, saran_jumlah: jumlahAi, saran_tanggal: tanggalAi,
     rata_mingguan: desimal, lead_time_hari: jumlahAi, safety_stock: jumlahAi, penjelasan: Joi.string().allow("").max(300),
+    penjelasan_sumber: Joi.valid("gemini", "templat").optional(),
   })),
   peringatan: Joi.array().items(Joi.string()),
 });

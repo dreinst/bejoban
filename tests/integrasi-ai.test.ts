@@ -154,3 +154,18 @@ it("jawaban 422 belum_ada_penjualan menyebut alasannya, kode lain dan teks layan
     assert.equal(pesanDitolak(badan), "Layanan AI menolak data prediksi.");
   }
 });
+
+it("penjelasan_sumber opsional: gemini dan templat diterima, nilai lain ditolak", () => {
+  const asli = prediksiTiruan(badan);
+  assert.equal(bacaPrediksi(asli, versi, badan).rekomendasi[0].penjelasan_sumber, undefined);
+  for (const sumber of ["gemini", "templat"] as const) {
+    const data = structuredClone(asli);
+    data.rekomendasi[0].penjelasan_sumber = sumber;
+    assert.equal(bacaPrediksi(data, versi, badan).rekomendasi[0].penjelasan_sumber, sumber);
+  }
+  for (const sumber of ["ai", "", 1, null]) {
+    const data = structuredClone(asli);
+    Object.assign(data.rekomendasi[0], { penjelasan_sumber: sumber });
+    assert.throws(() => bacaPrediksi(data, versi, badan), GalatPrediksi);
+  }
+});

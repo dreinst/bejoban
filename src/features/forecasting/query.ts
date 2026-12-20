@@ -46,6 +46,7 @@ export type BarisRekomendasi = {
   leadTimeHari: number | null;
   safetyStock: number | null;
   penjelasanAi: string | null;
+  penjelasanSumber: string | null;
 };
 
 export type DataForecast =
@@ -144,6 +145,7 @@ export async function ambilForecasting(s: SaringanForecast): Promise<DataForecas
         leadTimeHari: r.leadTimeHari,
         safetyStock: r.safetyStock,
         penjelasanAi: r.penjelasanAi,
+        penjelasanSumber: r.penjelasanSumber,
       };
     }),
   );

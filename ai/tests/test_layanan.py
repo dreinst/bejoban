@@ -56,7 +56,7 @@ def test_jawaban_sesuai_kontrak(klien):
     assert all(0 <= b["batas_bawah"] <= b["prediksi"] <= b["batas_atas"] for b in j["prediksi"])
     for b in j["rekomendasi"]:
         assert set(b) == {"produk_kode", "cabang_kode", "prediksi_kebutuhan", "saran_jumlah", "saran_tanggal",
-                          "rata_mingguan", "lead_time_hari", "safety_stock", "penjelasan"}
+                          "rata_mingguan", "lead_time_hari", "safety_stock", "penjelasan", "penjelasan_sumber"}
         assert 0 < len(b["penjelasan"]) <= 300
         assert b["lead_time_hari"] == 5
         assert b["saran_jumlah"] == max(0, b["prediksi_kebutuhan"] + b["safety_stock"] - 4)

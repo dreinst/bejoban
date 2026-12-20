@@ -233,7 +233,9 @@ def test_layanan_memakai_kalimat_gemini_tanpa_mengubah_angka():
     ai = hitung(isi, g(p, ukuran_kelompok=60))
     assert ai["prediksi"] == templat["prediksi"] and ai["peringatan"] == templat["peringatan"]
     for a, t in zip(ai["rekomendasi"], templat["rekomendasi"]):
-        assert {k: v for k, v in a.items() if k != "penjelasan"} == {k: v for k, v in t.items() if k != "penjelasan"}
+        lain = {"penjelasan", "penjelasan_sumber"}
+        assert {k: v for k, v in a.items() if k not in lain} == {k: v for k, v in t.items() if k not in lain}
+        assert (a["penjelasan_sumber"], t["penjelasan_sumber"]) == ("gemini", "templat")
         assert a["penjelasan"] != t["penjelasan"] and 0 < len(a["penjelasan"]) <= 300
         assert f"Pesan {a['saran_jumlah']} pcs" in a["penjelasan"] or "Belum perlu pesan" in a["penjelasan"]
 
@@ -461,3 +463,18 @@ def test_penanda_fakta_lain_juga_diisi():
     assert terima(teks, PESAN) == ("Ban ini laku sekitar 2,5 pcs per minggu, stok 1 pcs habis 16 Des. Pesan 4 pcs paling "
                                    "lambat 15 Des, kiriman 5 hari.")
     assert terima("Laku {laku}, stok {stok} pcs. Belum perlu pesan, habis {habis}.", BELUM) is None  # habis null
+
+
+def test_penjelasan_sumber_menandai_kalimat_gemini_dan_templat():
+    """Butir yang kalimat Gemini-nya ditolak memakai templat dan ditandai "templat", supaya aplikasi tidak
+    memberi label "Dibuat otomatis oleh AI" pada kalimat templat."""
+    def cara(butir):
+        return [{"id": b["id"], "penjelasan": kalimat_benar(b) if b["id"] % 2 == 0 else "Pesan 4."} for b in butir]
+    isi = permintaan()
+    templat = hitung(isi)
+    ai = hitung(isi, g(Palsu(cara), ukuran_kelompok=60))
+    assert {b["penjelasan_sumber"] for b in templat["rekomendasi"]} == {"templat"}
+    sumber = [b["penjelasan_sumber"] for b in ai["rekomendasi"]]
+    assert sumber == ["gemini" if a["penjelasan"] != t["penjelasan"] else "templat"
+                      for a, t in zip(ai["rekomendasi"], templat["rekomendasi"])]
+    assert sumber.count("gemini") == (len(sumber) + 1) // 2

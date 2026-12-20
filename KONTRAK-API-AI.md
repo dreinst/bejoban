@@ -111,6 +111,7 @@ Aturan isi jawaban:
 - `prediksi_kebutuhan` adalah perkiraan terjual selama lead time.
 - `saran_tanggal` adalah hari terakhir memesan supaya stok sekarang cukup sampai kiriman datang (peluang 80 persen), dihitung dari prediksi, stok sekarang, dan lead time. Kalau stok sudah tidak cukup, nilainya hari ini menurut WIB (atau `minggu_mulai` bila hari ini tidak berada di minggu itu). `saran_jumlah` memakai peluang 95 persen; tanggal sengaja memakai peluang lebih rendah supaya tidak semua barang tampak mendesak.
 - `penjelasan` boleh kosong, paling panjang 300 karakter, dalam bahasa Indonesia.
+- `penjelasan_sumber` opsional: `"gemini"` kalau kalimatnya ditulis Gemini, `"templat"` kalau dari templat angka. Layanan lama yang tidak mengirimnya tetap diterima; aplikasi lalu tidak menampilkan label "Dibuat otomatis oleh AI".
 - Produk dengan riwayat kurang dari 8 minggu tetap diberi prediksi. Layanan boleh memakai cara sederhana (misalnya rata-rata) untuk produk ini, lalu menyebutnya di `peringatan`.
 - Kode produk atau cabang yang tidak dikenal layanan dilewati dan disebut di `peringatan` (daftar teks).
 

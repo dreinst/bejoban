@@ -180,6 +180,7 @@ def proses(p: Permintaan, versi: str, sekarang: datetime | None = None, generati
             "lead_time_hari": lead[i],
             "safety_stock": r["safety_stock"],
             "penjelasan": jelaskan(r, float(prediksi[i, 0]), s.jumlah, lead[i], hari_ini, int(panjang[i])),
+            "penjelasan_sumber": "templat",
         })
 
     if generatif is not None and generatif.penulis is not None:
@@ -197,6 +198,7 @@ def _penjelasan_generatif(jawaban, restock, prediksi, stok, lead, hari_ini, panj
     hasil, gagal = tulis_penjelasan(fakta, prioritas, generatif)
     for i, teks in hasil.items():
         jawaban["rekomendasi"][i]["penjelasan"] = teks
+        jawaban["rekomendasi"][i]["penjelasan_sumber"] = "gemini"
     pesan = pesan_peringatan(len(restock), len(hasil), gagal)
     if pesan:
         jawaban["peringatan"].append(pesan)

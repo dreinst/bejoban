@@ -68,6 +68,7 @@ async function simpan(tx: Prisma.TransactionClient, sumber: Sumber, model: Model
       prediksiKebutuhan: r.prediksi_kebutuhan, saranJumlah: r.saran_jumlah,
       saranTanggal: new Date(r.saran_tanggal), rataMingguan: r.rata_mingguan,
       leadTimeHari: r.lead_time_hari, safetyStock: r.safety_stock, penjelasanAi: r.penjelasan,
+      penjelasanSumber: r.penjelasan_sumber ?? null,
     })),
   });
 }

@@ -87,6 +87,8 @@ describe("pembaruan prediksi di MySQL", { skip: !url && "DATABASE_URL_UJI tidak 
     assert.equal(batu.find((p) => +p.minggu === +new Date(lampau[50]))?.aktual, 0);
     assert.equal(data.rekomendasi.length, 2);
     assert.ok(data.rekomendasi.every((r) => r.status === "baru" && r.penjelasanAi?.includes("Stok")));
+    // Tiruan tidak mengirim penjelasan_sumber, jadi sumbernya tidak diketahui dan label AI tidak tampil.
+    assert.ok(data.rekomendasi.every((r) => r.penjelasanSumber === null));
     assert.deepEqual(await db.rekomendasiRestock.findMany({ where: { model: { versi: "contoh-seed" } } }), lama);
   });
 
