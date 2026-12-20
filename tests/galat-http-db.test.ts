@@ -2,27 +2,29 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { PrismaClient } from "../src/generated/prisma/client";
+import { buatToken } from "../src/features/auth/token";
 import { GalatApi, tanganiRute } from "../src/lib/api";
 
 const url = process.env.DATABASE_URL_UJI;
 describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }, () => {
   let db: PrismaClient;
-  let sesi: { uid: number; cabangId: number | null } | null = null;
+  let token: string | undefined;
   const muat = createRequire(import.meta.url);
-  const idSesi = muat.resolve("../src/features/auth/sesi");
+  const idSesi = muat.resolve("next/headers");
   const asli = muat.cache[idSesi];
   let where: { aksi: string; id: { gt: number } };
   before(async () => {
     // Hanya konteks sesi Next yang diganti. Penulisan dan pelipatan memakai MySQL.
     const modul = new Module(idSesi);
-    modul.exports = { ambilSesi: async () => sesi };
+    modul.exports = { cookies: async () => ({ get: () => ({ value: token }) }) };
     modul.loaded = true;
     muat.cache[idSesi] = modul;
+    process.env.SESSION_SECRET = crypto.randomUUID();
     process.env.DATABASE_URL = url;
     db = (await import("../src/lib/db")).db;
   });
   beforeEach(async () => {
-    sesi = null;
+    token = undefined;
     const awal = await db.logAktivitas.findFirst({ orderBy: { id: "desc" } });
     where = { aksi: "galat_http", id: { gt: awal?.id ?? 0 } };
   });
@@ -82,7 +84,7 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
       throw new GalatApi(403, "DITOLAK", "Kamu tidak punya hak untuk aksi ini.");
     });
     for (const [i, akun] of [admin[0], admin[0], admin[1]].entries()) {
-      sesi = { uid: akun.id, cabangId: akun.cabangId };
+      token = await buatToken({ uid: akun.id, cabangId: akun.cabangId, peran: akun.peran });
       await rute(new Request("http://localhost/api/v1/log", {
         headers: { "x-real-ip": `192.0.2.${i + 1}` },
       }), {});

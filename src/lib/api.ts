@@ -208,9 +208,7 @@ export function tanganiRute<C>(
       if (g.status === 500) console.error(`Galat di ${req.method} ${new URL(req.url).pathname}`, e);
       if (typeof window === "undefined") {
         try {
-          const [{ catatGalatHttp }, { ambilSesi }] = await Promise.all([
-            import("@/features/log/server/catat-galat"), import("@/features/auth/sesi"),
-          ]);
+          const { catatGalatHttp, ambilSesi } = await import("@/features/log/server/catat-galat");
           const sesi = await ambilSesi();
           await catatGalatHttp({
             status: g.status, kode: g.kode, pesan: g.message, metode: req.method,
