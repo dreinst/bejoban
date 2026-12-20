@@ -17,9 +17,10 @@ import { KotakCari, PilihSaringan, pilihanKategori } from "@/features/produk/kom
 import { useDaftarKategori } from "@/features/produk/hooks";
 import { pesanGalat } from "@/lib/api-klien";
 import { useDaftarBatas, useSegarkanPeringatanRealtime, useSimpanBatas } from "../hooks";
+import { halamanProduk, halamanTersedia, produkTidakSah, type Isian } from "../isian-batas";
 import { galatIsianBatas } from "../skema";
 import type { BarisBatasDto, InputBatas } from "../tipe";
-import { KartuBatas, TabelBatas, type Isian, type KolomCabang } from "./daftar-batas";
+import { fokusIsianBatas, KartuBatas, TabelBatas, type KolomCabang } from "./daftar-batas";
 import { KELAS_TOMBOL_ORANYE_MUDA } from "./gaya";
 
 /** Satu halaman dibatasi supaya mengetik di satu isian tidak merender ulang ribuan baris sekaligus. */
@@ -42,10 +43,6 @@ function barisBerubah(data: BarisBatasDto[], isian: Isian): InputBatas[] {
     const batas = Number(teks);
     return batas === b.batas ? [] : [{ produkId: b.produkId, batas }];
   });
-}
-
-function adaIsianTidakSah(isian: Isian): boolean {
-  return Object.values(isian).some((teks) => galatIsianBatas(teks) !== null);
 }
 
 /** Kolom stok mengikuti cabang yang muncul di data, berurutan menurut id (Toko Utama lalu Karanglo). */
@@ -81,17 +78,32 @@ function Saringan(props: { filter: FilterBatas; ubah: (f: Partial<FilterBatas>) 
   );
 }
 
-function BilahSimpan(props: { jumlah: number; tidakSah: boolean; menyimpan: boolean; batal: () => void; simpan: () => void }) {
-  if (props.jumlah === 0 && !props.tidakSah) return null;
-  const keterangan = props.tidakSah ? "Perbaiki isian yang tidak valid" : `${props.jumlah} produk berubah`;
+type PropsBilahSimpan = {
+  jumlah: number;
+  jumlahTidakSah: number;
+  menyimpan: boolean;
+  lihatTidakSah: () => void;
+  batal: () => void;
+  simpan: () => void;
+};
+
+function BilahSimpan(props: PropsBilahSimpan) {
+  const adaTidakSah = props.jumlahTidakSah > 0;
+  if (props.jumlah === 0 && !adaTidakSah) return null;
   return (
-    <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-default bg-surface px-4 py-3 md:-mx-8 md:px-8">
-      <span className="text-style-body-s text-fg-muted">{keterangan}</span>
+    <div data-bilah-bawah className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-default bg-surface px-4 py-3 md:-mx-8 md:px-8">
+      {adaTidakSah ? (
+        <Button variant="link" className="h-11 px-0" onClick={props.lihatTidakSah}>
+          Lihat {props.jumlahTidakSah} isian tidak valid
+        </Button>
+      ) : (
+        <span className="text-style-body-s text-fg-muted">{props.jumlah} produk berubah</span>
+      )}
       <div className="flex gap-2">
         <Button variant="outline" className="h-11" onClick={props.batal} disabled={props.menyimpan}>
           Batalkan
         </Button>
-        <Button className="h-11" onClick={props.simpan} disabled={props.menyimpan || props.tidakSah || props.jumlah === 0}>
+        <Button className="h-11" onClick={props.simpan} disabled={props.menyimpan || adaTidakSah || props.jumlah === 0}>
           {props.menyimpan ? "Menyimpan…" : "Simpan batas"}
         </Button>
       </div>
@@ -120,7 +132,8 @@ type PropsDaftarTerlihat = {
 };
 
 function DaftarTerlihat(props: PropsDaftarTerlihat) {
-  const awal = (props.halaman - 1) * PER_HALAMAN;
+  const halaman = halamanTersedia(props.halaman, props.terlihat.length, PER_HALAMAN);
+  const awal = (halaman - 1) * PER_HALAMAN;
   const potongan = props.terlihat.slice(awal, awal + PER_HALAMAN);
   if (potongan.length === 0) {
     return <KeadaanKosong judul="Produk tidak ditemukan" keterangan="Coba kata kunci atau kategori lain." />;
@@ -132,7 +145,7 @@ function DaftarTerlihat(props: PropsDaftarTerlihat) {
       </p>
       <TabelBatas data={potongan} cabang={props.cabang} isian={props.isian} ubah={props.ubah} />
       <KartuBatas data={potongan} cabang={props.cabang} isian={props.isian} ubah={props.ubah} />
-      <NavigasiHalaman halaman={props.halaman} total={props.terlihat.length} per={PER_HALAMAN} pindah={props.pindah} />
+      <NavigasiHalaman halaman={halaman} total={props.terlihat.length} per={PER_HALAMAN} pindah={props.pindah} />
     </div>
   );
 }
@@ -142,7 +155,21 @@ function IsiBatas({ data }: { data: BarisBatasDto[] }) {
   const [isian, setIsian] = useState<Isian>({});
   const simpan = useSimpanBatas();
   const berubah = barisBerubah(data, isian);
+  const tidakSah = produkTidakSah(data, isian);
   const terlihat = data.filter((b) => cocokPencarian(b, filter));
+
+  /** Isian yang salah bisa ada di halaman lain atau tersembunyi oleh saringan; pindah ke sana lalu fokus. */
+  const lihatTidakSah = () => {
+    const produkId = tidakSah[0];
+    let halamanTujuan = halamanProduk(terlihat, produkId, PER_HALAMAN);
+    if (halamanTujuan === null) {
+      ubahFilter({ q: "", kategoriId: null });
+      halamanTujuan = halamanProduk(data, produkId, PER_HALAMAN);
+    }
+    setHalaman(halamanTujuan ?? 1);
+    // Barisnya baru ada di layar setelah React menggambar halaman tujuan.
+    requestAnimationFrame(() => fokusIsianBatas(produkId));
+  };
 
   const kirim = () => {
     simpan.mutate(berubah, {
@@ -172,7 +199,8 @@ function IsiBatas({ data }: { data: BarisBatasDto[] }) {
       />
       <BilahSimpan
         jumlah={berubah.length}
-        tidakSah={adaIsianTidakSah(isian)}
+        jumlahTidakSah={tidakSah.length}
+        lihatTidakSah={lihatTidakSah}
         menyimpan={simpan.isPending}
         batal={() => setIsian({})}
         simpan={kirim}
