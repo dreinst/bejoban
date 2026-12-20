@@ -27,6 +27,20 @@ export class GalatPrediksi extends Error {
   }
 }
 
+// Kode galat 422 dari layanan yang alasannya aman dan berguna untuk owner. Kode lain menandakan data
+// kiriman back-end yang salah, jadi cukup pesan umum.
+const ALASAN_DITOLAK: Record<string, string> = {
+  belum_ada_penjualan: "Belum ada penjualan yang tercatat.",
+  riwayat_kosong: "Belum ada penjualan yang tercatat.",
+};
+
+/** Pesan untuk jawaban 400 atau 422. Hanya kode yang dikenal yang diterjemahkan, teks layanan tidak diteruskan. */
+export function pesanDitolak(badan: unknown): string {
+  const kode = (badan as { galat?: { kode?: unknown } } | null)?.galat?.kode;
+  const alasan = typeof kode === "string" && Object.hasOwn(ALASAN_DITOLAK, kode) ? ALASAN_DITOLAK[kode] : null;
+  return alasan ? `Layanan AI menolak data prediksi. Alasan: ${alasan}` : "Layanan AI menolak data prediksi.";
+}
+
 export function tidakValid(): never {
   throw new GalatPrediksi("Jawaban layanan AI tidak sesuai kontrak. Prediksi lama tetap tersedia.");
 }

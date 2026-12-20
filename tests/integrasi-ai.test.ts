@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { modelTiruan, prediksiTiruan } from "../scripts/prediksi-tiruan";
 import { bolehKelolaForecasting } from "../src/features/auth/peran";
-import { bacaKesehatan, bacaModel, bacaPrediksi, GalatPrediksi } from "../src/features/forecasting/jawaban-ai";
+import { bacaKesehatan, bacaModel, bacaPrediksi, GalatPrediksi, pesanDitolak } from "../src/features/forecasting/jawaban-ai";
 import { isiRiwayat, kunci, mingguWib, type Permintaan } from "../src/features/forecasting/permintaan-ai";
 
 const kode = { produk_kode: "BAN-001", cabang_kode: "BTU" };
@@ -144,3 +144,13 @@ for (const [produk_kode, sebagian] of [
     }
   });
 }
+
+it("jawaban 422 belum_ada_penjualan menyebut alasannya, kode lain dan teks layanan tidak diteruskan", () => {
+  const galat = (kode: unknown, pesan = "teks bebas dari layanan") => ({ galat: { kode, pesan } });
+  const alasan = "Layanan AI menolak data prediksi. Alasan: Belum ada penjualan yang tercatat.";
+  assert.equal(pesanDitolak(galat("belum_ada_penjualan")), alasan);
+  assert.equal(pesanDitolak(galat("riwayat_kosong")), alasan);
+  for (const badan of [galat("stok_ganda"), galat("toString"), galat(1), { galat: null }, null, "bukan json"]) {
+    assert.equal(pesanDitolak(badan), "Layanan AI menolak data prediksi.");
+  }
+});
