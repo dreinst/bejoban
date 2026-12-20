@@ -17,6 +17,8 @@ export type Jawaban = {
   rekomendasi: (Pasangan & {
     prediksi_kebutuhan: number; saran_jumlah: number; saran_tanggal: string; rata_mingguan: number;
     lead_time_hari: number; safety_stock: number; penjelasan: string;
+    // Opsional: layanan lama tidak mengirimnya.
+    penjelasan_sumber?: "gemini" | "templat";
   })[];
   peringatan: string[];
 };
@@ -25,6 +27,20 @@ export class GalatPrediksi extends Error {
   constructor(pesan: string, readonly status = 502) {
     super(pesan);
   }
+}
+
+// Kode galat 422 dari layanan yang alasannya aman dan berguna untuk owner. Kode lain menandakan data
+// kiriman back-end yang salah, jadi cukup pesan umum.
+const ALASAN_DITOLAK: Record<string, string> = {
+  belum_ada_penjualan: "Belum ada penjualan yang tercatat.",
+  riwayat_kosong: "Belum ada penjualan yang tercatat.",
+};
+
+/** Pesan untuk jawaban 400 atau 422. Hanya kode yang dikenal yang diterjemahkan, teks layanan tidak diteruskan. */
+export function pesanDitolak(badan: unknown): string {
+  const kode = (badan as { galat?: { kode?: unknown } } | null)?.galat?.kode;
+  const alasan = typeof kode === "string" && Object.hasOwn(ALASAN_DITOLAK, kode) ? ALASAN_DITOLAK[kode] : null;
+  return alasan ? `Layanan AI menolak data prediksi. Alasan: ${alasan}` : "Layanan AI menolak data prediksi.";
 }
 
 export function tidakValid(): never {
@@ -60,6 +76,7 @@ const jawaban = Joi.object({
   rekomendasi: Joi.array().items(Joi.object({
     ...pasanganAi, prediksi_kebutuhan: jumlahAi, saran_jumlah: jumlahAi, saran_tanggal: tanggalAi,
     rata_mingguan: desimal, lead_time_hari: jumlahAi, safety_stock: jumlahAi, penjelasan: Joi.string().allow("").max(300),
+    penjelasan_sumber: Joi.valid("gemini", "templat").optional(),
   })),
   peringatan: Joi.array().items(Joi.string()),
 });
