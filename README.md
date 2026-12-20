@@ -213,8 +213,9 @@ npm run simulasi:stok -- --sebagai admin.karanglo.contoh --kode BAN-001 --cabang
 `prediksi_mingguan` (aktual dan prediksi per produk, cabang, dan minggu, dengan rentang 80 persen), dan
 `rekomendasi_restock` (saran pesan per cabang beserta dasar hitungnya). Kalau `model_forecast` kosong,
 halaman menampilkan keadaan "Model prediksi belum siap". Seed mengisi ketiganya dengan DATA CONTOH
-(model `contoh-seed`, ditandai `contoh = true`) supaya tampilan bisa dicoba. Kolom `penjelasan_ai` adalah
-slot "Penjelasan AI" untuk layanan AI tim.
+(model `contoh-seed`, ditandai `contoh = true`) supaya tampilan bisa dicoba. Kolom `penjelasan_ai` berisi
+penjelasan singkat dari layanan AI: kalimat Gemini, atau templat kalau Gemini tidak tersedia. Halaman
+menampilkannya di kotak "Penjelasan AI" dengan label "Dibuat otomatis oleh AI".
 
 **Tes database.** `npm test` melewati tes MySQL kecuali `DATABASE_URL_UJI` diisi database uji yang
 sudah di-migrate dan di-seed (jangan database produksi). Tes itu mencoba dua penjualan bersamaan dan
@@ -318,7 +319,7 @@ detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
 - Migration `20261203025353_forecasting_dasar_hitung` menambah tabel `model_forecast` dan
   `prediksi_mingguan`, serta kolom dasar hitung di `rekomendasi_restock` (`model_id`, `rata_mingguan`,
   `lead_time_hari`, `safety_stock`, `dibuat`, `diperbarui`). Semua kolom baru boleh kosong, jadi data
-  lama tidak rusak. Struktur ini masih bisa berubah setelah DS dan AE memutuskan.
+  lama tidak rusak. Layanan AI di `ai/` mengisi struktur ini sesuai `KONTRAK-API-AI.md` tanpa migration tambahan.
 - Migration `20261217125640_pengguna_nama` menambah kolom `pengguna.nama` VARCHAR(60) yang boleh kosong.
   Seed mengisi nama fiktif untuk tiga akun uji tanpa menimpa nama yang sudah ada.
 - Seed hanya berisi data contoh buatan (dua cabang, produk fiktif, tiga akun uji, penjualan dan
@@ -342,7 +343,7 @@ Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
 2. Database: ERD di Figma ditulis untuk PostgreSQL (`timestamptz`, `jsonb`, `uuid`), sedangkan keputusan 26 Okt adalah MySQL. Repo ini memakai MySQL, jadi tipe disesuaikan.
 3. Satuan produk (karton, lusin, pcs) ada di rancangan Aira tetapi belum ada di ERD. Perlu tabel satuan atau konversi sebelum fitur produk dikerjakan.
 4. Realtime: papan Draf 2 menyebut Socket.IO, repo ini memakai Server-Sent Events (satu arah, tanpa paket tambahan). Keduanya butuh server yang berjalan terus, jadi tetap perlu VPS, bukan Vercel serverless.
-5. Granularitas, level, dan horizon prediksi, serta target akurasi final (menunggu DS dan AE). Usulan sekarang: mingguan per produk per cabang, horizon 12 minggu, akurasi WAPE dibanding rata-rata bergerak. Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` diusulkan lewat API, rinciannya di [KONTRAK-API-AI.md](KONTRAK-API-AI.md) (menunggu persetujuan AE dan DS).
+5. Granularitas, level, dan horizon prediksi, serta target akurasi final. AE sudah memakai usulan ini di layanan `ai/`: mingguan per produk per cabang, horizon 12 minggu, rentang 80 persen, dan akurasi WAPE dibanding rata-rata bergerak 4 minggu (hasil backtest 47,7% lawan 51,8%, rinciannya di [ai/README.md](ai/README.md)). Cara model menulis ke `prediksi_mingguan` dan `rekomendasi_restock` lewat API ada di [KONTRAK-API-AI.md](KONTRAK-API-AI.md), dan poin terbukanya sudah dijawab AE. Tinggal konfirmasi DS.
 8. Dashboard owner (`/dashboard`, UC-09) menggunakan rekap laporan untuk penjualan dan mutasi per cabang. Rincian prediksi dan tindakan restock tersedia di `/forecasting`.
 9. Pengelolaan pengguna sudah ada di `/pengguna` (owner) dan `/akun` (ganti sandi sendiri). Sandi minimal 8 karakter untuk akun baru dan sandi baru; form masuk tidak membatasi panjang supaya akun lama tetap bisa masuk.
 10. Masuk memakai username karena tabel `pengguna` tidak punya kolom email, sedangkan Figma menulis email.

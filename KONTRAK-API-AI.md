@@ -1,6 +1,6 @@
 # Kontrak API layanan AI (usulan v1)
 
-Status: usulan dari FS (Andrew) untuk disepakati bersama AE (Bintang) dan DS (Hanidura, Wildan). Kalau ada yang mau diubah, ubah langsung berkas ini lewat PR supaya semua pihak membaca versi yang sama.
+Status: usulan dari FS (Andrew) untuk disepakati bersama AE (Bintang) dan DS (Hanidura, Wildan). AE sudah menyetujui dan memakai kontrak ini di layanan `ai/` (20 Des 2026), dan poin terbuka 1–3 di bawah sudah dijawab. Kalau ada yang mau diubah, ubah langsung berkas ini lewat PR supaya semua pihak membaca versi yang sama.
 
 Dokumen ini menjawab poin 5 di bagian "Perlu diputuskan tim" pada README: model mengisi tabel forecasting **lewat API**, bukan skrip Python yang menulis langsung ke MySQL.
 
