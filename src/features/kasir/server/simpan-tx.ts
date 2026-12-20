@@ -112,7 +112,9 @@ export async function simpanTransaksiTx(
   if (!potongan) throw new GalatApi(422, "VALIDASI", PESAN_DISKON_TIDAK_VALID);
   if (BigInt(potongan.diskon) > BigInt(0) && !input.diskon?.alasan.trim()) throw new GalatApi(422, "VALIDASI", "Alasan diskon wajib diisi.");
   if (potongan.total !== input.perkiraanTotal) {
-    throw new GalatApi(409, "KONFLIK", "Harga atau stok berubah. Muat ulang halaman kasir dan susun kembali keranjang.");
+    throw new GalatApi(409, "KONFLIK", "Harga atau stok berubah.", {
+      perkiraanTotal: "Perbarui harga keranjang lalu periksa totalnya sebelum menyimpan kembali.",
+    });
   }
 
   if (BigInt(potongan.diskon) > BigInt(0)) {

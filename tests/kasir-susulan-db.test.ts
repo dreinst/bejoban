@@ -113,7 +113,11 @@ describe("nota susulan atomik di MySQL", { skip: !url && "DATABASE_URL_UJI tidak
     assert.deepEqual(await hasilSebelumnya(db, sesi, cabang, kiriman[index]), notaBaru);
     assert.equal(await db.tinjauanTransaksi.count({ where: { transaksiId: notaBaru.id, jenis: "susulan" } }), 1);
     const csv = await eksporPenjualan(db, sesi, { dari: tanggalNota, sampai: tanggalNota, status: "selesai" });
-    assert.ok(csv.includes(nota.nomor));
+    const barisNota = csv.trimEnd().split("\r\n").slice(1)
+      .map((baris) => baris.split(",", 4))
+      .filter((kolom) => kolom[1] === nota.nomor);
+    assert.equal(barisNota.length, nota.detail.length);
+    assert.ok(barisNota.every((kolom) => kolom[3] === `${tanggalNota}T00:30:00+07:00`));
     await db.$transaction((tx) => voidTransaksiTx(tx, sesi, notaBaru.id, { alasan: "Uji pembatalan susulan" }));
     assert.equal((await db.stokCabang.findFirstOrThrow({ where: { produkId: barang } })).jumlah, 4);
     // Referensi nota asli tetap unik meskipun nota sistem sudah dibatalkan.

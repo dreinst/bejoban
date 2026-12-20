@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -23,7 +22,18 @@ async function Isi({ searchParams }: Props) {
   const { value: filter, error } = skemaDaftarTransaksi.validate({
     q: satu(params.q), cabangId: satu(params.cabangId) || undefined, halaman: satu(params.halaman),
   });
-  if (error || (sesi.peran === "admin" && filter.cabangId !== undefined && filter.cabangId !== sesi.cabangId)) notFound();
+  const cabangDitolak = !error && sesi.peran === "admin" && filter.cabangId !== undefined && filter.cabangId !== sesi.cabangId;
+  if (error || cabangDitolak) {
+    return (
+      <main className="flex flex-col items-start gap-6 p-4 md:p-8">
+        <KepalaHalaman
+          judul="Riwayat transaksi"
+          keterangan={cabangDitolak ? "Kamu hanya dapat melihat riwayat cabangmu." : "Filter riwayat tidak valid. Coba cari ulang dari halaman riwayat transaksi."}
+        />
+        <Link href="/kasir/transaksi" className={buttonVariants({ variant: "outline" })}>Kembali ke riwayat transaksi</Link>
+      </main>
+    );
+  }
   const [hasil, cabang] = await Promise.all([daftarTransaksi(db, sesi, filter), cabangUntukSesi(sesi)]);
   const halamanTerakhir = Math.max(1, Math.ceil(hasil.meta.total / hasil.meta.per));
   function tautan(halaman: number) {
