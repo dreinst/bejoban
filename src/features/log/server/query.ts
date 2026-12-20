@@ -4,7 +4,7 @@ import type { DetailGalatHttp } from "../galat-http";
 import type { Sesi } from "@/features/auth/peran";
 import { GalatApi } from "@/lib/api";
 import type { FilterLog } from "../skema";
-import { rincianLog } from "../format";
+import { rincianGalatHttp, rincianLog } from "../format";
 
 const skemaDetail = Joi.object<DetailGalatHttp>({
   status: Joi.number().integer().min(400).max(599),
@@ -57,7 +57,8 @@ export async function ambilLog(tx: Prisma.TransactionClient, sesi: Sesi, filter:
   const baris = catatan.map(({ detail, waktu, ...sisa }) => {
     const http = sisa.aksi === "galat_http";
     const galatHttp = http ? bacaDetailHttp(detail) : null;
-    return { ...sisa, waktu: waktu.toISOString(), galatHttp, rincian: rincianLog(http ? galatHttp : detail) };
+    const rincian = http ? rincianGalatHttp(galatHttp) : rincianLog(detail);
+    return { ...sisa, waktu: waktu.toISOString(), galatHttp, rincian };
   });
   return { baris, meta: { halaman, per, total } };
 }

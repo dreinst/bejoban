@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DetailGalatHttp } from "../src/features/log/galat-http";
 import { LayarLog } from "../src/features/log/komponen/layar-log";
-import { rincianLog } from "../src/features/log/format";
+import { rincianGalatHttp } from "../src/features/log/format";
 
 const input = {
   dari: "2026-12-01", sampai: "2026-12-20", penggunaId: "", aksi: "galat_http",
@@ -23,7 +23,7 @@ function tampil(status: number) {
       meta: { halaman: 1, total: 21, per: 20 },
       baris: [{
         id: 1, waktu: "2026-12-04T01:00:00Z", pengguna: null, aksi: "galat_http", entitas: "http",
-        galatHttp, rincian: rincianLog(galatHttp),
+        galatHttp, rincian: rincianGalatHttp(galatHttp),
       }],
     },
   }));

@@ -38,6 +38,10 @@ it("menyaring galat di MySQL sebelum menghitung dan membagi halaman", {
     const hasil = await ambilLog(tx, sesi, { ...filter, status: "502", jalur: "forecasting", penggunaId: akun.id });
     assert.equal(hasil.meta.total, 1);
     assert.deepEqual(hasil.baris[0].galatHttp, detail);
+    const rincian = hasil.baris[0].rincian;
+    assert.deepEqual(rincian[0], { label: "Pesan", nilai: detail.pesan });
+    assert.ok(rincian.some((r) => r.label === "Durasi" && r.nilai === "0 ms"));
+    assert.ok(!rincian.some((r) => r.label === "ID cabang"));
     assert.doesNotMatch(JSON.stringify(hasil), /jangan-tampilkan/);
     const kedua = await ambilLog(tx, sesi, { ...filter, halaman: 2, status: "4xx" });
     assert.deepEqual(kedua.meta, { halaman: 2, per: 20, total: 21 });
