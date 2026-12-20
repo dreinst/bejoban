@@ -7,7 +7,7 @@
  *     return responsSukses(await buatKategori(sesi, isi), undefined, 201);
  *   });
  *
- * Sengaja tanpa "server-only" dan tanpa impor modul server, supaya bisa diuji langsung dengan node:test.
+ * Sengaja tanpa "server-only" dan tanpa impor statis modul server, supaya bisa diuji langsung dengan node:test.
  */
 import Joi from "joi";
 
@@ -206,6 +206,18 @@ export function tanganiRute<C>(
     } catch (e) {
       const g = keGalatApi(e);
       if (g.status === 500) console.error(`Galat di ${req.method} ${new URL(req.url).pathname}`, e);
+      if (typeof window === "undefined") {
+        try {
+          const { catatGalatHttp } = await import("@/features/log/server/catat-galat");
+          await catatGalatHttp({
+            status: g.status, kode: g.kode, pesan: g.message, metode: req.method,
+            jalur: new URL(req.url).pathname, hulu: null, durasiMs: null,
+            penggunaId: null, cabangId: null, ip: null,
+          });
+        } catch {
+          // Modul pencatat yang gagal dimuat tidak boleh mengubah respons.
+        }
+      }
       return responsGalat(g);
     }
   };
