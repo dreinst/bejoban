@@ -208,11 +208,15 @@ export function tanganiRute<C>(
       if (g.status === 500) console.error(`Galat di ${req.method} ${new URL(req.url).pathname}`, e);
       if (typeof window === "undefined") {
         try {
-          const { catatGalatHttp } = await import("@/features/log/server/catat-galat");
+          const [{ catatGalatHttp }, { ambilSesi }] = await Promise.all([
+            import("@/features/log/server/catat-galat"), import("@/features/auth/sesi"),
+          ]);
+          const sesi = await ambilSesi();
           await catatGalatHttp({
             status: g.status, kode: g.kode, pesan: g.message, metode: req.method,
             jalur: new URL(req.url).pathname, hulu: null, durasiMs: null,
-            penggunaId: null, cabangId: null, ip: req.headers.get("x-forwarded-for")?.split(",", 1)[0].trim() || req.headers.get("x-real-ip"),
+            penggunaId: sesi?.uid ?? null, cabangId: sesi?.cabangId ?? null,
+            ip: req.headers.get("x-forwarded-for")?.split(",", 1)[0].trim() || req.headers.get("x-real-ip"),
           });
         } catch {
           // Modul pencatat yang gagal dimuat tidak boleh mengubah respons.
