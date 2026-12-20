@@ -1,5 +1,5 @@
 import "server-only";
-import { bacaKesehatan, bacaModel, GalatPrediksi, tidakValid } from "./jawaban-ai";
+import { bacaKesehatan, bacaModel, GalatPrediksi, pesanDitolak, tidakValid } from "./jawaban-ai";
 import type { Permintaan } from "./permintaan-ai";
 
 async function panggil(jalur: string, badan?: Permintaan): Promise<unknown> {
@@ -14,7 +14,9 @@ async function panggil(jalur: string, badan?: Permintaan): Promise<unknown> {
       signal: batas, cache: "no-store", redirect: "error",
     });
     if (res.status === 401) throw new GalatPrediksi("Kunci layanan AI ditolak. Periksa AI_API_KEY.");
-    if (res.status === 400 || res.status === 422) throw new GalatPrediksi("Layanan AI menolak data prediksi.");
+    if (res.status === 400 || res.status === 422) {
+      throw new GalatPrediksi(pesanDitolak(await res.json().catch(() => null)));
+    }
     if (res.status !== 200) throw new GalatPrediksi("Layanan AI sedang bermasalah. Coba lagi nanti.");
     return await res.json();
   } catch (e) {

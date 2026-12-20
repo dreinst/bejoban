@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Layanan AI berbahasa Python. `uv sync` membuat ai/.venv berisi berkas JS pihak ketiga.
+    "ai/**",
   ]),
 ]);
 
