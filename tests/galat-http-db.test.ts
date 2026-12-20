@@ -95,4 +95,23 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
     assert.deepEqual(detail.map((d) => d.cabangId), admin.map((a) => a.cabangId));
     assert.deepEqual(detail.map((d) => d.jumlah), [2, 1]);
   });
+
+  it("menghapus isian dinamis dan menyimpan paling banyak 200 karakter pesan aman", async () => {
+    for (const [i, pesan] of [
+      "Satuan rahasia ditambahkan dua kali",
+      "Stok tidak cukup: tersedia 20, diminta 98765",
+      "Gagal menghubungi http://internal/rahasia",
+      "A".repeat(250),
+    ].entries()) {
+      const rute = tanganiRute(async () => { throw new GalatApi(409, "KONFLIK", pesan); });
+      const res = await rute(new Request("http://localhost/api/v1/produk/42/satuan", {
+        method: "POST", headers: { "x-real-ip": `192.0.2.${i + 1}` }, body: "rahasia",
+      }), {});
+      assert.equal((await res.json()).error.pesan, pesan);
+    }
+    const baris = await db.logAktivitas.findMany({ where, orderBy: { id: "asc" } });
+    assert.equal(baris.length, 4);
+    assert.doesNotMatch(JSON.stringify(baris), /rahasia|98765|internal/);
+    assert.equal((baris[3].detail as Record<string, unknown>).pesan, "A".repeat(200));
+  });
 });

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
-import { after, beforeEach, it } from "node:test";
+import { after, beforeEach, it, mock } from "node:test";
 import type { MasukanGalatHttp } from "../src/features/log/galat-http";
-import { tanganiRute } from "../src/lib/api";
+import { pantauRute, tanganiRute } from "../src/lib/api";
 
 const muat = createRequire(import.meta.url);
 const asli = new Map<string, NodeJS.Module | undefined>();
@@ -18,10 +18,11 @@ function ganti(jalur: string, isi: object) {
 let sesi: { uid: number; peran: "owner"; cabangId: null } | null;
 const catatan: MasukanGalatHttp[] = [];
 ganti("../src/features/auth/sesi", { ambilSesi: async () => sesi });
-ganti("../src/features/log/server/catat-galat", {
+const pencatat = {
   ambilSesi: async () => sesi,
-  catatGalatHttp: async (input: MasukanGalatHttp) => { catatan.push(input); },
-});
+  catatGalatHttp: mock.fn(async (input: MasukanGalatHttp) => { catatan.push(input); }),
+};
+ganti("../src/features/log/server/catat-galat", pencatat);
 ganti("../src/lib/db", { db: {} });
 ganti("../src/features/stok/query", { ambilRincianProduk: async () => null });
 ganti("../src/features/stok/siaran", { dengarStok: () => () => {} });
@@ -115,4 +116,24 @@ it("tanganiRute mencatat respons langsung tanpa membaca isinya", async () => {
   }
   assert.equal(catatan.length, 6);
   assert.doesNotMatch(JSON.stringify(catatan), /rahasia/);
+});
+
+it("pembungkus meneruskan lemparan semula dan hanya mencatat satu 500 yang aman", async () => {
+  const galat = new Error("rahasia");
+  const rute = pantauRute(async () => { throw galat; });
+  await assert.rejects(rute(stok()), (e) => e === galat);
+  assert.deepEqual(catatan.map((r) => r.status), [500]);
+  assert.doesNotMatch(JSON.stringify(catatan), /rahasia/);
+});
+
+it("respons asli tetap terkirim saat pencatat melempar atau menggantung", { timeout: 2000 }, async () => {
+  const gagal = pencatat.catatGalatHttp.mock;
+  gagal.resetCalls();
+  gagal.mockImplementationOnce(async () => { throw new Error("gagal"); });
+  const res = new Response("tetap", { status: 503 });
+  const rute = tanganiRute(async () => res);
+  assert.equal(await rute(stok(), {}), res);
+  gagal.mockImplementationOnce(() => new Promise<void>(() => {}));
+  assert.equal(await rute(stok(), {}), res);
+  assert.equal(gagal.callCount(), 2);
 });
