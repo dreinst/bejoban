@@ -437,14 +437,16 @@ function DrawerRekomendasi({ r, hariIni, onTutup }: { r: BarisRekomendasi; hariI
             <div className="flex flex-wrap items-center gap-2">
               <Ikon nama="info" />
               <h3 className="text-style-body-m-strong">Penjelasan AI</h3>
-              <Badge nada="garis">Diisi oleh layanan AI tim</Badge>
+              <Badge nada="garis">Dibuat otomatis oleh AI</Badge>
             </div>
             <p className="text-style-body-m">
               {r.penjelasanAi ?? "Belum ada penjelasan untuk rekomendasi ini."}
             </p>
-            <p className="text-[11px] text-fg-muted">
-              Slot milik layanan AI tim (AE). Opsional di scope MVP. Tanpa API AI eksternal, jadi sumber teks perlu dicek dulu.
-            </p>
+            {r.penjelasanAi ? (
+              <p className="text-[11px] text-fg-muted">
+                Ini saran, bukan keputusan. Cek lagi angka di atas sebelum memesan.
+              </p>
+            ) : null}
           </section>
         </div>
 

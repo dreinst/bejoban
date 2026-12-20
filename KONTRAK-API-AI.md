@@ -109,7 +109,7 @@ Aturan isi jawaban:
 - `prediksi` berisi tepat `horizon_minggu` baris untuk setiap pasangan produk dan cabang di `stok`. `batas_bawah` dan `batas_atas` adalah rentang 80 persen, yang tampil sebagai pita di grafik.
 - `rekomendasi` berisi satu baris untuk setiap pasangan produk dan cabang. `saran_jumlah` boleh `0`, artinya belum perlu pesan. Halaman menampilkannya sebagai prioritas rendah.
 - `prediksi_kebutuhan` adalah perkiraan terjual selama lead time.
-- `saran_tanggal` adalah batas terakhir memesan supaya stok tidak turun di bawah `safety_stock`, dihitung dari stok sekarang dan lead time.
+- `saran_tanggal` adalah hari terakhir memesan supaya stok sekarang cukup sampai kiriman datang (peluang 80 persen), dihitung dari prediksi, stok sekarang, dan lead time. Kalau stok sudah tidak cukup, nilainya hari ini menurut WIB (atau `minggu_mulai` bila hari ini tidak berada di minggu itu). `saran_jumlah` memakai peluang 95 persen; tanggal sengaja memakai peluang lebih rendah supaya tidak semua barang tampak mendesak.
 - `penjelasan` boleh kosong, paling panjang 300 karakter, dalam bahasa Indonesia.
 - Produk dengan riwayat kurang dari 8 minggu tetap diberi prediksi. Layanan boleh memakai cara sederhana (misalnya rata-rata) untuk produk ini, lalu menyebutnya di `peringatan`.
 - Kode produk atau cabang yang tidak dikenal layanan dilewati dan disebut di `peringatan` (daftar teks).
@@ -134,7 +134,7 @@ Rekomendasi dari versi model sebelumnya tidak dihapus. Halaman selalu memakai ve
 
 ## Masih perlu disepakati
 
-1. Horizon 12 minggu dan rentang 80 persen. Keduanya usulan lama dari README dan sudah dipakai halaman.
-2. Tempat melatih model: dilatih ulang di layanan setiap `POST /v1/prediksi`, atau dilatih terpisah lalu berkas modelnya ikut masuk image. Usulan FS: dilatih terpisah, karena server hanya punya 1 vCPU.
-3. Isi `penjelasan`: dibuat dari templat angka, atau lewat model generatif. Checklist Gen AI meminta satu fitur generatif, sedangkan keputusan tim 23 Oktober memilih tanpa API AI eksternal. Perlu satu keputusan sebelum layanan dibuat.
+1. Horizon 12 minggu dan rentang 80 persen. Keduanya usulan lama dari README dan sudah dipakai halaman. Layanan AE di `ai/` memakai keduanya.
+2. Tempat melatih model: dilatih ulang di layanan setiap `POST /v1/prediksi`, atau dilatih terpisah lalu berkas modelnya ikut masuk image. Usulan FS: dilatih terpisah, karena server hanya punya 1 vCPU. Usulan AE: pemilihan model dan setelannya dilakukan terpisah lewat backtest, lalu `versi_model` tetap selama satu rilis (`ai/asah_ai/model_terpasang.json`). Laju jual tiap produk dihitung ulang dari `riwayat` di setiap `POST /v1/prediksi`. Hitungannya ringan: 0,5–1,1 detik untuk 666 pasangan × 52 minggu dengan batas 1 vCPU.
+3. Isi `penjelasan`: dibuat dari templat angka, atau lewat model generatif. Checklist Gen AI meminta satu fitur generatif, sedangkan keputusan tim 23 Oktober memilih tanpa API AI eksternal. Disepakati 20 Desember: `penjelasan` ditulis Gemini API (prompt terstruktur dengan contoh few-shot) dari angka yang sudah dihitung model, jadi model prediksi tetap dilatih sendiri. Kalau `GEMINI_API_KEY` kosong, Gemini lambat, kuota habis, atau kalimatnya tidak lolos pemeriksaan, layanan memakai templat dan menyebut alasannya di `peringatan`. Bentuk jawaban tidak berubah. Dengan Gemini, `POST /v1/prediksi` paling lama sekitar 50 detik, di bawah batas 120 detik. Arahan 23 Oktober tetap berlaku untuk model prediksi.
 4. Data yang dibutuhkan dashboard owner (Susanta dan Hanidura) selain ketiga tabel ini. Usulan FS: dashboard membaca tabel yang sama, dan kalau butuh angka baru, field-nya ditambahkan ke kontrak ini.

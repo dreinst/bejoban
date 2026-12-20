@@ -547,7 +547,7 @@ model RekomendasiRestock {
   prediksiKebutuhan Int               @map("prediksi_kebutuhan") // menunggu DS dan AE
   saranJumlah       Int               @map("saran_jumlah") // menunggu DS dan AE
   saranTanggal      DateTime          @map("saran_tanggal") @db.Date // menunggu DS dan AE
-  penjelasanAi      String?           @map("penjelasan_ai") @db.Text // menunggu DS dan AE, tanpa API AI eksternal
+  penjelasanAi      String?           @map("penjelasan_ai") @db.Text // dari layanan AI: kalimat Gemini, atau templat kalau Gemini gagal
   status            StatusRekomendasi @default(baru)
   // Tambahan migration forecasting_dasar_hitung: dasar hitung yang ditampilkan di rincian rekomendasi.
   modelId           Int?              @map("model_id") // keluaran model mana

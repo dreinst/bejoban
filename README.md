@@ -4,9 +4,9 @@ Aplikasi web kasir dan inventaris multi-cabang untuk Bejo Ban (Toko Utama Kota B
 Capstone Program Asah 2026, tim A26-CS233.
 
 Yang sudah jalan: masuk dan hak akses per peran, stok lintas cabang real-time dengan rincian batch FIFO,
-kasir penjualan barang dan jasa, dan halaman forecasting dan restock untuk owner (angkanya masih data contoh
-sampai model DS dan AE siap). Kasir mencari barang per cabang dan jasa, menghitung keranjang, menyimpan nota,
-dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
+kasir penjualan barang dan jasa, dan halaman forecasting dan restock untuk owner. Angkanya masih data contoh
+sampai layanan AI di `ai/` dijalankan di server. Kasir mencari barang per cabang dan jasa, menghitung keranjang,
+menyimpan nota, dan mengurangi stok barang secara FIFO. Riwayat dan detail nota ada di `/kasir/transaksi`; admin hanya melihat
 transaksi cabangnya, owner semua cabang. Harga jasa memakai harga acuan master dan tidak mengurangi stok.
 Kasir mendukung diskon per nota (persentase atau nominal rupiah) dengan alasan, serta void seluruh nota yang
 mengembalikan stok ke batch asal. Keduanya dicatat ke antrean tinjauan owner. Riwayat menyediakan ekspor CSV
@@ -34,7 +34,8 @@ menjalankan aplikasi. Migrasi `20261214150000_nota_susulan` menambah metadata da
 per cabang tanpa menghapus data lama. Rincian format CSV dan batas nota susulan ada di
 `resume_progress/susanta/4-ekspor-susulan.md`.
 
-Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Tanpa API AI eksternal.
+Stack: Next.js 16 (App Router, TypeScript), Tailwind CSS 4, Prisma 7 dengan MySQL 8. Layanan AI di `ai/`
+(Python, FastAPI): model prediksi dilatih sendiri oleh tim, penjelasan restock ditulis Gemini API dengan cadangan templat.
 
 ## Setup dari nol
 
@@ -117,6 +118,7 @@ src/lib/              db.ts (klien Prisma), area.ts (daftar area), format.ts (ru
 tests/                tes node:test (npm test)
 scripts/              simulasi-stok.ts
 docker/, docker-compose.yml   MySQL lokal
+ai/                   layanan AI (FastAPI, Python): prediksi mingguan dan rekomendasi restock, lihat ai/README.md
 ```
 
 Tema ada di `src/app/globals.css` (token dari Figma, mode Light dan Dark lewat class `dark` di `<html>`).
@@ -145,6 +147,7 @@ FigJam dan section "Fitur Aira" di Figma, untuk disepakati tim.
 | Masuk dan hak akses | `/masuk` | `features/auth` | UC-01, UC-12 (pengguna) | Andrew |
 | Stok lintas cabang real-time | `/stok` | `features/stok` | UC-02 | Andrew |
 | Forecasting dan restock | `/forecasting` | `features/forecasting` | UC-11 | Andrew |
+| Layanan AI (model prediksi dan restock) | – | `ai/` | UC-11 | Bintang (AE) |
 | Dashboard owner | `/dashboard` | `features/dashboard` | UC-09 | Susanta (FS), Hanidura (DS) |
 | Produk dan satuan | `/produk` | `features/produk` | UC-12 (master produk) | Aira (usulan) |
 | Kategori | `/kategori` | `features/produk` | UC-12 (kategori) | Aira (usulan) |
@@ -244,8 +247,10 @@ memeriksa jawaban dengan Joi, lalu menyimpan hasil dalam satu transaksi. Halaman
 tetap membaca hasil terakhir di database saat layanan tidak tersedia.
 
 **Uji lokal FS** memakai tiruan dengan rata-rata bergerak empat minggu, rentang sederhana dan
-metrik contoh. Layanan asli beserta image Docker masih menunggu AE (Bintang). Dataset bersih,
-fitur dan evaluasi WAPE terhadap baseline masih menunggu DS (Hanidura dan Wildan).
+metrik contoh. Layanan asli ada di folder `ai/` (model Poisson musiman, FastAPI, `Dockerfile` di port 8000).
+Kolom `penjelasan` tiap rekomendasi ditulis Gemini API kalau container `asah-ai` diberi env `GEMINI_API_KEY`.
+Kalau Gemini lambat atau kuotanya habis, layanan tetap menjawab dengan penjelasan templat dan menyebut
+alasannya di `peringatan`. Cara menjalankan, perbandingan model, dan hasil uji ada di [`ai/README.md`](ai/README.md).
 
 1. Setelah setup, gunakan MySQL lokal khusus uji yang sudah diisi seed. Isi `AI_URL=http://127.0.0.1:8021`
    di `.env`. Buat dua nilai acak berbeda untuk `AI_API_KEY` dan `JADWAL_KUNCI` dengan cara yang sama
@@ -263,6 +268,12 @@ Jika port 8021 dipakai sistem, isi `AI_TIRUAN_PORT=18021` dan `AI_URL=http://127
 di `.env`, lalu jalankan ulang tiruan dan aplikasi. Tiruan bisa berjalan langsung tanpa container.
 Untuk menguji jawaban dengan kolom tambahan, jalankan `AI_TIRUAN_TAMBAHAN=1 npx tsx scripts/layanan-ai-tiruan.ts`.
 Untuk layanan AE di jaringan internal gunakan `AI_URL=http://asah-ai:8000`.
+
+Untuk mencoba layanan asli di lokal, jalankan `uv sync` lalu
+`AI_API_KEY=<nilai AI_API_KEY di .env> uv run uvicorn --factory asah_ai.api:buat_app --port 8000` di folder `ai/`,
+lalu isi `AI_URL=http://127.0.0.1:8000` di `.env`. Butuh [uv](https://docs.astral.sh/uv/) dan Python 3.12 atau 3.13.
+Tambahkan `GEMINI_API_KEY=<kunci dari Google AI Studio>` di depan perintah itu untuk mencoba penjelasan Gemini.
+Kunci Gemini hanya untuk container `asah-ai`, bukan untuk `.env` aplikasi Next.js, dan tidak boleh masuk GitHub.
 
 Riwayat mencakup 52 minggu penuh sebelum Senin berjalan WIB. Penjualan contoh seed hanya mengubah
 stok. Tanpa nota selesai pada rentang itu, angka aktual dan prediksi tiruan bernilai nol.
@@ -318,7 +329,9 @@ detail_opname, transfer_stok, rekomendasi_restock, log_aktivitas, kalender.
 - [26 Okt] Next.js fullstack, Tailwind, MySQL. Fitur dibagi rata ke tiga FS. Database lewat migration di GitHub.
 - [4 Nov] Harga jual per batch tanggal masuk (FIFO): stok lama tetap harga lama, batch baru memakai harga baru. Ubah harga batch butuh persetujuan owner.
 - [4 Nov] Diskon add-on per nota: transaksi tetap jalan, owner menerima notifikasi untuk ditinjau. Fitur forecasting ditetapkan DS dan AE sebelum FS mengunci struktur data.
-- Tanpa API AI eksternal (arahan AMA 23 Okt). Model dilatih sendiri oleh tim.
+- Tanpa API AI eksternal untuk model prediksi (arahan AMA 23 Okt). Model dilatih sendiri oleh tim.
+- [20 Des] Penjelasan rekomendasi restock memakai Gemini API, sesuai main quest Gen AI (fitur generatif dengan
+  API proprietary). Gemini hanya merangkai angka model menjadi kalimat; kalau gagal, dipakai templat.
 - Peran: DS membersihkan dan menganalisis data, AE mengolah model.
 
 Hal yang belum diputuskan dan perlu disepakati tim ada di bagian berikut.
