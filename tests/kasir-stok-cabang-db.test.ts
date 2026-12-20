@@ -17,7 +17,8 @@ it("membatasi pembaruan stok keranjang ke maksimal 20 ID produk yang berbeda", (
   const denganJumlah = skemaCariKasir.validate({ produkId: ["12", "15"], jumlah: ["3", "1"] });
   assert.ifError(denganJumlah.error);
   assert.deepEqual(denganJumlah.value.jumlah, [3, 1]);
-  assert.ok(skemaCariKasir.validate({ jumlah: [3] }).error);
+  assert.equal(skemaCariKasir.validate({ jumlah: [3] }).error?.message, "Jumlah hanya dapat dikirim bersama daftar produk keranjang.");
+  assert.equal(skemaCariKasir.validate({ produkId: [12], q: "ban" }).error?.message, "Gunakan pencarian kata atau daftar produk keranjang, tidak keduanya.");
   assert.ok(skemaCariKasir.validate({ produkId: [12, 15], jumlah: [3] }).error);
   assert.ok(skemaCariKasir.validate({ produkId: [12], jumlah: [0] }).error);
 });

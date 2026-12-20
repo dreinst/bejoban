@@ -33,6 +33,9 @@ export const skemaCariKasir = Joi.object<FilterCariKasir>({
     return h.message({ custom: "Setiap produk keranjang harus punya satu jumlah." });
   }
   return filter;
+}).messages({
+  "object.oxor": "Gunakan pencarian kata atau daftar produk keranjang, tidak keduanya.",
+  "object.with": "Jumlah hanya dapat dikirim bersama daftar produk keranjang.",
 });
 
 export type FilterTransaksi = { cabangId?: number; q?: string; halaman: number };
