@@ -99,12 +99,15 @@ describe("dashboard owner di MySQL", { skip: !url && "DATABASE_URL_UJI tidak dii
         { ...dasar, dibuat: terbaru, status: "dipesan", saranTanggal: new Date("2026-12-12Z"), saranJumlah: 10 },
         { ...dasar, dibuat: terbaru, status: "diketahui", saranTanggal: new Date("2026-12-16Z"), saranJumlah: 8 },
         { ...dasar, dibuat: terbaru, status: "baru", saranTanggal: new Date("2026-12-14Z"), saranJumlah: 6 },
+        { ...dasar, dibuat: terbaru, status: "baru", saranTanggal: new Date("2026-12-18Z"), saranJumlah: 11 },
+        { ...dasar, dibuat: terbaru, status: "baru", saranTanggal: new Date("2026-12-20Z"), saranJumlah: 15 },
         { ...dasar, dibuat: terbaru, status: "baru", saranTanggal: new Date("2026-12-13Z"), saranJumlah: 0 },
       ] });
       const dashboard = await ambilDashboard(tx, sesi);
       assert.equal(dashboard.restock?.contoh, true);
       assert.equal(dashboard.restock?.dibuat.toISOString(), terbaru.toISOString());
-      assert.deepEqual(dashboard.restock?.saran.map((s) => s.saranJumlah), [6, 8]);
+      assert.deepEqual(dashboard.restock?.saran.map((s) => s.saranJumlah), [6, 8, 11]);
+      assert.equal(dashboard.restock?.jumlahLainnya, 1);
       throw batal;
     }), (e) => e === batal);
   });

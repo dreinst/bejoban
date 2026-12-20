@@ -1,6 +1,6 @@
 "use client";
 
-import { format, parseISO } from "date-fns";
+import { format, isSameYear, parseISO } from "date-fns";
 import { id as lokalTanggal } from "date-fns/locale";
 import { CalendarIcon, XIcon } from "lucide-react";
 import { useState, type Ref } from "react";
@@ -113,10 +113,17 @@ function keRentang(nilai: RentangTanggal): DateRange | undefined {
   return { from: parseISO(nilai.dari), to: keTanggal(nilai.sampai) };
 }
 
+/** Tahun awal tidak diulang bila sama dengan tahun akhir ("30 Nov s.d. 5 Des 2026"), supaya label muat di tombol. */
+function tampilAwalRentang(nilai: RentangTanggal): string {
+  const awal = parseISO(nilai.dari);
+  if (!isSameYear(awal, parseISO(nilai.sampai))) return tampil(nilai.dari);
+  return format(awal, "d MMM", { locale: lokalTanggal });
+}
+
 function labelRentang(nilai: RentangTanggal): string | null {
   if (!nilai.dari) return null;
   if (!nilai.sampai || nilai.sampai === nilai.dari) return tampil(nilai.dari);
-  return `${tampil(nilai.dari)} – ${tampil(nilai.sampai)}`;
+  return `${tampilAwalRentang(nilai)} s.d. ${tampil(nilai.sampai)}`;
 }
 
 type PropsRentang = { nilai: RentangTanggal; ubah: (nilai: RentangTanggal) => void; className?: string };

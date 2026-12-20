@@ -88,7 +88,16 @@ function namaCabangTerpilih(cabang: PilihanCabang[], cabangId: number | undefine
   return cabang.find((c) => c.id === cabangId)?.nama ?? "";
 }
 
-export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
+/**
+ * Next.js menyimpan halaman yang ditinggalkan (cacheComponents), jadi isian lama muncul lagi saat form dibuka
+ * kembali. Setelah tersimpan, key baru membuat form dari nol; reset() menyisakan kolom angka yang salah terbaca.
+ */
+export function FormBarangMasuk(props: Props) {
+  const [urutan, setUrutan] = useState(0);
+  return <IsiFormBarangMasuk key={urutan} {...props} saatTersimpan={() => setUrutan((n) => n + 1)} />;
+}
+
+function IsiFormBarangMasuk({ peran, cabang, produkAwal, saatTersimpan }: Props & { saatTersimpan: () => void }) {
   const router = useRouter();
   const simpan = useSimpanBarangMasuk();
   const [ringkasan, setRingkasan] = useState<InputBarangMasuk | null>(null);
@@ -112,11 +121,13 @@ export function FormBarangMasuk({ peran, cabang, produkAwal }: Props) {
     try {
       const hasil = await simpan.mutateAsync(ringkasan);
       toast.add({ title: "Barang masuk tersimpan", description: hasil.nomor, type: "success" });
+      saatTersimpan();
       router.push(`/barang-masuk/${hasil.id}`);
     } catch (galat) {
       setRingkasan(null);
       const kolom = kolomGalat(fields.length);
       setGalatUmum(terapkanGalatServer(galat, kolom, (k, pesan) => form.setError(k, { message: pesan })));
+    } finally {
       sedangMenyimpan.current = false;
     }
   };
@@ -211,7 +222,7 @@ function BilahTotal({ peran }: { peran: PeranHarga }) {
   const produk = useBanyakProdukBaris(idProdukTerisi(baris));
   const total = hitungTotal(baris, produk, peran);
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+    <div data-bilah-bawah className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
       <div className="flex items-end justify-between gap-4 sm:justify-start sm:gap-8" aria-live="polite">
         <span className="flex flex-col">
           <span className="text-style-caption text-fg-muted">

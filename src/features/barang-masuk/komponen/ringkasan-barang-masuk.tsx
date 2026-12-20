@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeftIcon, CheckIcon, StoreIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { angka } from "@/lib/format";
@@ -101,10 +102,16 @@ export function RingkasanBarangMasuk({ nilai, peran, namaCabang, menyimpan, kemb
     produk: produk.get(b.produkId),
     info: infoBaris(b, produk.get(b.produkId), peran),
   }));
+  const bagian = useRef<HTMLElement>(null);
+  // Ringkasan menggantikan form di halaman yang sama, jadi posisi gulir lama (di bawah form) harus dipindah ke awalnya.
+  // Kurung kurawal wajib: di Chrome baru scrollIntoView mengembalikan Promise, yang dikira React fungsi pembersih.
+  useEffect(() => {
+    bagian.current?.scrollIntoView({ block: "start" });
+  }, []);
   const jumlahPengajuan = daftar.filter((d) => d.info.perluPersetujuan).length;
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 md:p-6" aria-labelledby="judul-ringkasan">
+    <section ref={bagian} className="flex scroll-mt-18 flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 md:p-6" aria-labelledby="judul-ringkasan">
       <KepalaRingkasan nilai={nilai} namaCabang={namaCabang} />
       <ul className="flex flex-col divide-y divide-border-default border-y border-border-default">
         {daftar.map((d, indeks) => (
