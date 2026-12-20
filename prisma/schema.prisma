@@ -682,15 +682,16 @@ model TinjauanTransaksi {
 
 model LogAktivitas {
   id         Int      @id @default(autoincrement())
-  penggunaId Int      @map("pengguna_id")
+  penggunaId Int?     @map("pengguna_id")
   aksi       String   @db.VarChar(60)
   entitas    String   @db.VarChar(40)
   detail     Json?
   waktu      DateTime @default(now()) @db.DateTime(3)
 
-  pengguna Pengguna @relation(fields: [penggunaId], references: [id])
+  pengguna Pengguna? @relation(fields: [penggunaId], references: [id], onDelete: Restrict)
 
   @@index([penggunaId, waktu])
+  @@index([aksi, waktu])
   @@map("log_aktivitas")
 }
 
