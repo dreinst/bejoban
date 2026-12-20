@@ -12,7 +12,7 @@ REST API (FastAPI) sesuai `KONTRAK-API-AI.md`.
 3. [Data](#data)
 4. [Preprocessing](#preprocessing)
 5. [Model: Poisson musiman](#model-poisson-musiman)
-6. [Perbandingan model](#perbandingan-model), termasuk [model anggota tim DS](#perbandingan-dengan-model-anggota-tim-ds)
+6. [Perbandingan model](#perbandingan-model), termasuk [model anggota tim DS](#perbandingan-dengan-model-anggota-tim-ds) dan [model tim DS untuk side quest DS](#model-tim-data-science-untuk-side-quest-ds)
 7. [Pengujian pada data yang disisihkan](#pengujian-pada-data-yang-disisihkan)
 8. [Penyetelan dan pengaruhnya](#penyetelan-dan-pengaruhnya)
 9. [Keseimbangan data](#keseimbangan-data)
@@ -88,10 +88,12 @@ angka model, supaya pemilik yang tidak terbiasa dengan istilah stok tetap paham 
 
 ## Data
 
-**Sumber:** volume penjualan per produk berasal dari laporan penjualan asli Bejo Ban. Pembagian per minggu, per
-cabang, dan pola musimnya disusun oleh tim Data Science capstone A26-CS233 dari laporan tersebut.
-Data ini tidak disimpan di repo karena berisi data asli toko. Saat aplikasi berjalan, back-end mengirim data
-yang sama bentuknya lewat `POST /v1/prediksi`.
+**Sumber:** data latih adalah **data semi-sintetis** dari tim Data Science capstone A26-CS233. Produk dan jumlah
+terjualnya berasal dari laporan penjualan asli Bejo Ban (`raw-data/` di repo DS). Yang dibuat tim DS hanya
+**tanggal** (penjualan disebar ke minggu-minggu, termasuk pola musim hujan November–Maret) dan **kode cabang**
+(BTU atau KRG), supaya bentuknya sesuai kontrak API. Berkasnya ada di `data-clean/` repo DS
+`muchammadwr/capstone-project-bejoban` dan tidak disalin ke repo ini, karena berasal dari data penjualan toko. Saat aplikasi berjalan, back-end mengirim data
+sungguhan dengan bentuk yang sama lewat `POST /v1/prediksi`.
 
 | Berkas | Isi | Ukuran |
 |---|---|---|
@@ -181,7 +183,7 @@ di setiap permintaan. Versi baru muncul hanya kalau backtest dijalankan ulang da
 ## Perbandingan model
 
 Sepuluh kandidat diuji dengan cara dan metrik yang sama: enam disusun AE, dan empat meniru metode tim Data Science
-(notebook dan `model_output/` di repo DS `capstone-project-bejoban`). Hasil lengkapnya ada di
+(notebook dan `model_output/` versi awal buatan Wildan di repo DS `capstone-project-bejoban`). Hasil lengkapnya ada di
 `laporan/hasil_backtest.md`, dan bisa diulang dengan `uv run python -m asah_ai.backtest --data ../data --keluar laporan`.
 
 | Model | Cara kerja |
@@ -281,7 +283,7 @@ Rata-rata bergerak meremehkan penjualan sekitar 22% saat musim ramai mulai, kare
 Kalau dipakai untuk memesan, stok ban laris akan kurang tepat di bulan paling ramai. Model yang memakai musim
 berada dalam selisih 0,3 poin satu sama lain.
 
-**Uji ketahanan.** Data yang asli hanya satu, jadi keempat skenario berikut dibuat dari data penjualan tetapi
+**Uji ketahanan.** Data latih hanya satu set, jadi keempat skenario berikut dibuat dari data penjualan tetapi
 sengaja dibuat berbeda: penjualan lebih bergejolak, ada tren naik atau turun per ban, musim yang berbeda tiap ban,
 dan stok yang sering kosong. WAPE mingguan:
 
@@ -298,7 +300,7 @@ dan stok yang sering kosong. WAPE mingguan:
 | Rata-rata 13 minggu | 49,2 | 68,1 | 47,8 | 50,2 | 59,3 | 54,9 |
 | Rata-rata 4 minggu (baseline) | 51,8 | 71,4 | 48,9 | 52,1 | 62,2 | 57,3 |
 
-Begitu data tidak lagi seperti data asli, keunggulan metode DS hilang. Poisson musiman dan SBA tetap di urutan
+Begitu data berbeda dari data latih DS, keunggulan metode DS hilang. Poisson musiman dan SBA tetap di urutan
 teratas.
 
 ### Perbandingan dengan model anggota tim DS
@@ -321,21 +323,21 @@ angkanya bisa dibandingkan langsung:
 | Model | Dibuat oleh | Tempat | Cara kerja | Hasil menurut notebook sendiri |
 |---|---|---|---|---|
 | **Poisson musiman** (dipasang di layanan) | Bintang (AE) | `ai/asah_ai/model.py` | laju jual per produk dan cabang dengan penyusutan ke rata-rata, dikali faktor musim hujan Nov–Mar | backtest di atas: WAPE 47,7 dan total 12 minggu 15,9 |
-| SARIMA / Prophet / LightGBM total + porsi | tim Data Science | `model_output/` di repo DS | meramal total penjualan semua ban, lalu dibagi ke tiap ban menurut porsi historisnya | MAE total harian pada data kasir lama, tidak bisa dibandingkan langsung |
+| SARIMA / Prophet / LightGBM total + porsi | Wildan (DS), versi awal 16 Des | `model_output/` di repo DS (dihapus 18 Des) | meramal total penjualan semua ban, lalu dibagi ke tiap ban menurut porsi historisnya | MAE total harian pada data kasir lama, tidak bisa dibandingkan langsung |
 | LightGBM pooled kuantil (P10, P50, P90) | Wildan (DS) | `notebook-wildan/` di repo DS | satu model LightGBM untuk semua deret, fitur `lag_1`, `lag_2`, `roll_mean_4`, `roll_mean_8`, musim, dan atribut produk; P50 dipakai sebagai ramalan | WAPE 46,4%, ramalan 1 minggu ke depan |
-| Hibrida Prophet + Croston (`prediksi_stok.ipynb`) | Dayat (DS) | notebook Colab Dayat | deret dibagi menurut pola permintaan: Prophet untuk deret *smooth*, Croston/SBA untuk deret *intermittent*, LightGBM global Tweedie (*direct multi-horizon*) untuk deret tanpa riwayat | WAPE 48,7 dan total 12 minggu 17,6 (2 titik × 12 minggu) |
-| Hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`) | Dayat (DS) | notebook Colab Dayat | segmentasi SBC, lalu campuran tetap: *smooth* = 0,6 Prophet + 0,4 LightGBM, sisanya = 0,7 LightGBM + 0,3 SBA | WAPE 46,4 lawan baseline 47,2 (uji 2 minggu, ramalan 1 minggu ke depan) |
+| Hibrida Prophet + Croston (`prediksi_stok.ipynb`) | Hanidura (DS) | notebook Colab Hanidura | deret dibagi menurut pola permintaan: Prophet untuk deret *smooth*, Croston/SBA untuk deret *intermittent*, LightGBM global Tweedie (*direct multi-horizon*) untuk deret tanpa riwayat | WAPE 48,7 dan total 12 minggu 17,6 (2 titik × 12 minggu) |
+| Hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`) | Hanidura (DS) | notebook Colab Hanidura | segmentasi SBC, lalu campuran tetap: *smooth* = 0,6 Prophet + 0,4 LightGBM, sisanya = 0,7 LightGBM + 0,3 SBA | WAPE 46,4 lawan baseline 47,2 (uji 2 minggu, ramalan 1 minggu ke depan) |
 
 **Hasil dengan cara uji yang sama** (5 titik × 12 minggu; rentang 95% selisih WAPE terhadap Poisson musiman
 dihitung dengan bootstrap per produk, positif berarti lebih buruk):
 
 | Model | Pembuat | WAPE mingguan (%) | WAPE total 12 minggu (%) | Bias (%) | Rentang 95% selisih |
 |---|---|---|---|---|---|
-| Prophet total + porsi | tim DS (`model_output`) | 47,5 | 15,9 | −0,7 | −0,24 s.d. −0,11 |
+| Prophet total + porsi | Wildan, versi awal (`model_output`) | 47,5 | 15,9 | −0,7 | −0,24 s.d. −0,11 |
 | **Poisson musiman** | **Bintang (AE)** | **47,7** | **15,9** | +0,6 | – |
-| LightGBM global Tweedie | Dayat | 49,1 | 20,2 | −6,4 | 0,82 s.d. 2,02 |
-| Hibrida Prophet + Croston (model final) | Dayat | 49,6 | 18,6 | +3,6 | 1,60 s.d. 2,26 |
-| Croston/SBA | Dayat | 49,7 | 21,2 | −9,5 | 1,58 s.d. 2,62 |
+| LightGBM global Tweedie | Hanidura | 49,1 | 20,2 | −6,4 | 0,82 s.d. 2,02 |
+| Hibrida Prophet + Croston (model final) | Hanidura | 49,6 | 18,6 | +3,6 | 1,60 s.d. 2,26 |
+| Croston/SBA | Hanidura | 49,7 | 21,2 | −9,5 | 1,58 s.d. 2,62 |
 | LightGBM pooled P50 | Wildan | 50,0 | 33,4 | −27,2 | 0,84 s.d. 3,53 |
 | Rata-rata 4 minggu (baseline) | – | 51,8 | 27,4 | −2,7 | 3,61 s.d. 4,64 |
 | Batas kira-kira di data ini (laju sebenarnya diketahui) | – | ≈46,7 | ≈12,1 | – | – |
@@ -363,7 +365,7 @@ cara ujinya sendiri ada di bawah.
   memperbaiki bias dan total 12 minggu, tetapi WAPE mingguannya lebih buruk, jadi tidak ada varian LightGBM yang
   menyusul Poisson musiman di data ini.
 
-**Model Dayat 1: hibrida Prophet + Croston (`prediksi_stok.ipynb`)**
+**Model Hanidura 1: hibrida Prophet + Croston (`prediksi_stok.ipynb`)**
 
 - Dengan konfigurasi asli notebook (titik minggu ke-28 dan 40), urutannya sama dengan uji 5 titik: Poisson 47,1,
   hibrida 48,8, Croston 48,8, LightGBM 49,1, baseline 51,4. Angka hibrida, Croston, LightGBM, dan baseline sama
@@ -380,7 +382,7 @@ cara ujinya sendiri ada di bawah.
 - Yang patut ditiru dari notebook ini: backtest 12 minggu dari beberapa titik, evaluasi per segmen dan per
   horizon, uji produk baru, dan rentang 80% yang cakupannya tepat.
 
-**Model Dayat 2: hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`)**
+**Model Hanidura 2: hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`)**
 
 Notebook ini hanya meramal minggu depan, sedangkan kontrak API meminta 12 minggu. Dengan cara ujinya sendiri (latih
 sampai minggu ke-49, uji minggu ke-50 dan 51, lag dari data aktual):
@@ -388,9 +390,9 @@ sampai minggu ke-49, uji minggu ke-50 dan 51, lag dari data aktual):
 | Model | Pembuat | WAPE (%) | Bias (%) |
 |---|---|---|---|
 | Rata-rata 4 minggu bergulir (baseline notebook) | – | 47,2 | −5,4 |
-| SBA alfa 0,15 | Dayat | 47,3 | −24,7 |
-| LightGBM global | Dayat | 48,9 | −1,3 |
-| Hibrida *blending* (model final) | Dayat | 46,3 | −9,1 |
+| SBA alfa 0,15 | Hanidura | 47,3 | −24,7 |
+| LightGBM global | Hanidura | 48,9 | −1,3 |
+| Hibrida *blending* (model final) | Hanidura | 46,3 | −9,1 |
 | **Poisson musiman** | **Bintang (AE)** | **42,6** | −5,3 |
 
 Uji 2 minggu sangat dipengaruhi kebetulan: pada jendela 2 minggu lain (minggu ke-28 sampai 51), WAPE Poisson
@@ -402,7 +404,7 @@ belum diuji, dan segmen SBC dihitung dari seluruh data termasuk minggu uji.
 
 - Poisson musiman dan metode top-down `model_output` DS seimbang: selisih WAPE mingguan 0,17 poin dan WAPE total
   12 minggu sama. Alasan memilih Poisson musiman ditulis di atas.
-- Model notebook Wildan dan Dayat lebih buruk dengan selisih yang meyakinkan (rentang 95% tidak memuat nol). Untuk
+- Model notebook Wildan dan Hanidura lebih buruk dengan selisih yang meyakinkan (rentang 95% tidak memuat nol). Untuk
   total 12 minggu, yang dipakai menghitung jumlah pesanan, selisihnya 2,7 sampai 17,5 poin.
 - **WAPE mingguan perlu dibaca bersama bias.** Model yang sering menebak terlalu rendah tampak bagus di WAPE
   mingguan, tetapi membuat jumlah pesanan kurang.
@@ -411,6 +413,70 @@ belum diuji, dan segmen SBC dihitung dari seluruh data termasuk minggu uji.
   (koefisien variasi 3,7% di musim hujan dan 2,6% di musim kemarau), dan setelah musim dikeluarkan sebarannya hampir
   persis Poisson (rasio ragam terhadap rata-rata 0,975, autokorelasi lag-1 −0,02). Bentuk data ini memang cocok
   untuk Poisson musiman, jadi perbandingan perlu diulang setelah aplikasi mengumpulkan transaksi sungguhan.
+
+### Model tim Data Science untuk side quest DS
+
+Bagian ini merangkum model buatan anggota tim Data Science menurut butir side quest DS "Model Prediksi untuk Fitur
+Aplikasi" dan "Penyediaan Data untuk Model AI". Isinya diambil dari notebook dan README masing-masing anggota,
+ditambah hasil uji ulang di atas. Notebook dan berkas modelnya ada di repo DS `muchammadwr/capstone-project-bejoban`
+dan di folder model tim di Google Drive.
+
+**Model yang dibuat**
+
+| Pembuat | Model | Jenis tugas | Horizon | Keluaran |
+|---|---|---|---|---|
+| Muchammad Wildan Alkautsar (DS), ds809b6y1039 | LightGBM pooled kuantil (`lgbm_pooled_p10/p50/p90.pkl`) | forecasting mingguan per ban dan cabang | 12 minggu (rekursif) | prediksi P50, rentang P10–P90, rekomendasi restock |
+| Muchammad Wildan Alkautsar (DS), versi awal 16 Des | SARIMA, Prophet, dan LightGBM untuk total penjualan ban, lalu dibagi menurut porsi (`model_output/`) | forecasting total harian | 30 hari | ramalan total dan rekomendasi stok per ban |
+| Hanidura Ayatulloh (DS), ds006b6y0710 | Hibrida per segmen: Prophet (*smooth*), Croston/SBA (*intermittent*), LightGBM global Tweedie *direct multi-horizon* (tanpa riwayat) | forecasting mingguan per ban dan cabang | 12 minggu | prediksi, rentang 80%, rekomendasi restock |
+| Hanidura Ayatulloh (DS), ds006b6y0710 | Hibrida *blending* hybrid-v2: segmentasi SBC, *smooth* = 0,6 Prophet + 0,4 LightGBM, sisanya = 0,7 LightGBM + 0,3 SBA | forecasting mingguan per ban dan cabang | 1 minggu | prediksi dan rentang 80% |
+
+**Feature engineering dan pengaruhnya**
+
+- **Wildan:** `lag_1`, `lag_2`, `roll_mean_4`, `roll_mean_8` (digeser 1 minggu supaya tidak bocor), `bulan`,
+  `minggu_ke`, `is_musim_hujan` (Nov–Mar), `cabang_kode`, `merek_grup` (8 merek teratas + lainnya), `kategori`,
+  serta `lebar`, `profil`, dan `ring` yang diparsing dari teks ukuran. `produk_kode` sengaja tidak dipakai supaya
+  model bisa meramal produk baru dari atributnya. Fitur yang paling banyak dipakai model: `roll_mean_8`,
+  `roll_mean_4`, dan `lebar`; `is_musim_hujan` paling jarang dipakai. Notebook belum menguji pengaruh tiap fitur
+  dengan membuangnya satu per satu.
+- **Hanidura:** atribut kategori, merek teratas, ring, dan cabang; horizon dijadikan fitur sehingga satu LightGBM
+  melayani 12 minggu. Hybrid-v2 menambah `roll_std_4`, `nonzero_rate_4`, `weeks_since_last_sale`, rata-rata penjualan
+  produk sejenis (`peer_cat_ring_lag1`), `week_of_year`, `month`, dan `musim_hujan`. Notebook pertama juga menyetel
+  alfa Croston dan jenis tren Prophet (linear atau datar).
+- **Temuan dari uji ulang:** fitur musim hujan di notebook Hanidura mencakup Oktober, padahal Oktober di data
+  termasuk musim sepi, sehingga Prophet kelebihan 5–12% di minggu yang memuat Oktober. Pada model Wildan, fitur lag
+  membuat ramalan 12 minggu turun tiap minggu (dari 82% menjadi 63% penjualan aktual), karena median ramalan
+  dimasukkan lagi sebagai lag.
+
+**Pengujian pada data yang disisihkan dan pencegahan kebocoran**
+
+| Model | Pembagian data | Hasil menurut notebook | Catatan kebocoran |
+|---|---|---|---|
+| LightGBM kuantil (Wildan) | berbasis waktu: latih sampai 14 Sep 2026 (25.974 baris), uji 12 minggu berikutnya (7.992 baris) | WAPE 46,4 lawan baseline 49,9, cakupan P10–P90 87,4% | lag dan rata-rata bergerak digeser; tetapi lag di data uji memakai penjualan aktual, jadi ini ramalan 1 minggu ke depan |
+| Hibrida Prophet + Croston (Hanidura) | *rolling origin* 2 titik × 12 minggu (uji 29 Jun–14 Sep dan 21 Sep–7 Des 2026) | WAPE total 12 minggu 17,6 lawan baseline 26,9 | segmentasi dihitung ulang dari data sebelum tiap titik; alfa Croston dan tren Prophet dipilih dari periode uji itu sendiri (disebut di notebook) |
+| Hybrid-v2 (Hanidura) | 2 minggu terakhir sebagai data uji | WAPE 46,3 lawan baseline 47,2 | segmen SBC dihitung dari seluruh data, termasuk minggu uji |
+
+Hasil dengan cara uji yang sama untuk semua model (5 titik × 12 minggu) ada di tabel "Hasil dengan cara uji yang
+sama" di atas.
+
+**Perbandingan dan keterbatasan**
+
+- Urutan dengan cara uji yang sama: Poisson musiman 47,7; hibrida Hanidura 49,6; LightGBM P50 Wildan 50,0;
+  baseline 51,8 (WAPE mingguan). Metode total + porsi versi awal Wildan 47,5, seimbang dengan Poisson musiman.
+- LightGBM P50 Wildan meremehkan total kebutuhan (bias −27,2%), karena median ban yang jarang laku bernilai 0.
+- Croston/SBA di model Hanidura meramal datar tanpa musim, sehingga kurang sampai 15% saat masuk musim hujan.
+- Hybrid-v2 hanya meramal 1 minggu ke depan, sedangkan kontrak API meminta 12 minggu, dan bobot campurannya belum
+  diuji.
+- Semua model dilatih dari data semi-sintetis: tanggal dan kode cabangnya dibuat tim DS (lihat bagian Data).
+
+**Integrasi dan penyediaan data**
+
+- Prediksi yang tampil di aplikasi berasal dari Poisson musiman (AE). Model DS tidak dipasang di layanan. Model DS
+  dijalankan ulang dan dibandingkan dengan cara uji yang sama, dan hasil perbandingan itu menjadi dasar memilih
+  model layanan.
+- Data latih tim DS dipakai langsung oleh layanan untuk backtest dan pengujian. `data-clean/contoh_request_prediksi.json`
+  milik DS sudah berbentuk permintaan `POST /v1/prediksi` sesuai kontrak (333 produk, 666 stok, 34.632 baris riwayat),
+  sehingga layanan bisa diuji dengan data lengkap tanpa mengubah format.
+- Penjelasan isi setiap berkas data ada di tabel bagian [Data](#data) dan di README notebook Wildan.
 
 ## Pengujian pada data yang disisihkan
 
@@ -536,7 +602,10 @@ Rekomendasi dihitung dari prediksi, stok sekarang, batas minimum, dan lead time 
 - **`saran_tanggal`:** hari terakhir memesan supaya stok cukup sampai kiriman datang, dengan peluang 80%. Tanggal
   dan jumlah sengaja memakai peluang berbeda. Kalau tanggal juga memakai 95%, hampir semua ban akan terlihat
   mendesak hari ini.
-- **`batas_minimum`** dari pemilik selalu dihormati kalau nilainya lebih dari nol.
+- **`batas_minimum`** dari pemilik selalu dihormati kalau nilainya lebih dari nol. Kalau jumlah pesan ditentukan
+  batas minimum (bukan perkiraan penjualan), penjelasan wajib menyebutnya, misalnya *"Hampir tidak pernah laku.
+  Stok 2 pcs cukup untuk beberapa bulan. Pesan 1 pcs hari ini supaya stok tidak turun di bawah batas minimum
+  2 pcs."* Tanpa kalimat terakhir itu, saran pesan terlihat bertentangan dengan penjelasannya.
 - **`penjelasan`:** kalimat pendek (≤ 300 karakter) yang menyebut laju jual, kapan stok habis, dan kapan harus
   memesan. Ditulis Gemini (bagian berikut). Kalau Gemini tidak tersedia, dipakai templat
   (`jelaskan` di `restock.py`), misalnya: *"Diperkirakan laku sekitar 2,5 pcs per minggu. Stok 2 pcs diperkirakan
@@ -567,13 +636,16 @@ perbandingan di bawah. Model bisa diganti lewat env `GEMINI_MODEL`.
 
 **Prompt terstruktur** (`SISTEM`, `CONTOH`, `SKEMA` di `generatif.py`):
 
-1. *Instruksi sistem* menjelaskan arti setiap fakta dan 7 aturan menulis: bahasa Indonesia sehari-hari, paling
+1. *Instruksi sistem* menjelaskan arti setiap fakta dan 9 aturan menulis: bahasa Indonesia sehari-hari, paling
    panjang 220 karakter, selalu menyebut laku dan stok, hanya memakai angka dari fakta (laju "1 pcs tiap 3 minggu"
    tidak boleh diubah ke desimal), wajib menyebut jumlah dan tenggat kalau perlu pesan, wajib bilang "belum perlu
-   pesan" kalau saran 0, menyebut riwayat pendek, dan tanpa merek atau markdown.
-2. *Contoh few-shot*: dua pasang contoh masukan dan jawaban berisi lima rekomendasi: pesan hari ini, pesan nanti,
+   pesan" kalau saran 0, menyebut riwayat pendek, tanpa merek atau markdown, menyebut batas minimum kalau itu
+   alasan memesan, dan **tidak menulis angka stok, jumlah pesan, dan batas minimum**, melainkan penanda `{stok}`,
+   `{saran}`, dan `{batas}`.
+2. *Contoh few-shot*: tiga pasang contoh masukan dan jawaban berisi enam rekomendasi: pesan hari ini, pesan nanti,
    belum perlu pesan, stok kosong yang hampir tidak pernah laku, stok kosong dengan riwayat pendek, musim hujan,
-   dan barang yang jarang laku. Tes memastikan setiap contoh lolos pemeriksaan yang sama.
+   barang yang jarang laku, dan pesanan karena batas minimum. Jawaban contoh memakai penanda, dan tes memastikan
+   setiap contoh lolos pemeriksaan yang sama.
 3. *Skema JSON* untuk jawaban: `{"hasil": [{"id", "penjelasan"}]}`, satu butir untuk setiap rekomendasi.
 
 Contoh fakta yang dikirim untuk satu rekomendasi:
@@ -583,10 +655,20 @@ Contoh fakta yang dikirim untuk satu rekomendasi:
  "pesan_paling_lambat": "15 Des", "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai"}
 ```
 
-**Pemeriksaan setiap kalimat** (`periksa`). Kalimat ditolak dan diganti templat kalau:
+**Penanda angka** (`isi_penanda`). Gemini menulis misalnya *"stok tinggal {stok} pcs. Pesan {saran} pcs hari ini"*,
+lalu kode yang mengisi angkanya dari fakta. Angka stok, jumlah pesan, dan batas minimum dengan begitu selalu datang
+dari model, bukan dari Gemini. Kalimat ditolak kalau masih memuat angka mentah selain laju jual, tanggal, lama kirim,
+dan riwayat (angka yang memang disalin dari fakta), atau memakai penanda yang tidak dikenal. Penanda fakta lain
+(`{laku}`, `{habis}`, `{tenggat}`, `{lead}`, `{riwayat}`) juga diterima dan diisi dari fakta.
+
+**Pemeriksaan setiap kalimat** (`periksa`, setelah penanda diisi). Kalimat ditolak dan diganti templat kalau:
 
 - panjangnya di luar 20–300 karakter, memuat markdown, tautan, atau kata bahasa Inggris;
 - memuat angka yang tidak ada di fakta, misalnya angka yang dibulatkan, dihitung ulang, atau tahun;
+- angka ada di fakta tetapi di tempat yang salah, sebagai lapis kedua: angka pertama setelah kata "stok" atau
+  "sisa" harus sama dengan stok, dan angka pertama setelah kata "pesan" harus sama dengan jumlah pesan (tanggal dan
+  lama hari dilewati). Jadi penanda yang tertukar, *"Stok masih {saran} pcs, pesan {stok} pcs"*, juga ditolak;
+- pesanan ditentukan batas minimum tetapi kalimatnya tidak menyebut batas minimum dan angkanya;
 - perlu pesan tetapi tidak menyebut jumlah pesan dan tenggatnya, atau malah bilang belum perlu pesan;
 - tidak perlu pesan tetapi tidak bilang belum perlu pesan;
 - riwayatnya masih pendek tetapi kalimatnya tidak menyebut bahwa angkanya masih kasar.
@@ -640,8 +722,24 @@ Prompt juga diperbaiki dari hasil uji. Pada prompt pertama (`penjelasan-v1`), 3.
 666 (97,6–99,1%). Kalimat yang ditolak hampir semuanya karena tiga hal: laju "1 pcs tiap 3 minggu" diubah sendiri
 menjadi "0,3 pcs per minggu", stok kosong dengan riwayat pendek tidak menyebut angkanya masih kasar, dan barang yang
 tidak perlu dipesan hanya dijawab "Belum perlu pesan.". Ketiganya ditambahkan ke aturan dan contoh few-shot
-(`penjelasan-v2`), lalu hasilnya menjadi 666 dari 666 pada tiga putaran berturut-turut. Angka rekomendasi selalu sama persis dengan mode templat, dan
-perhitungan ulang dalam satu masa layanan tidak memanggil Gemini lagi (cache).
+(`penjelasan-v2`), lalu hasilnya menjadi 666 dari 666 pada tiga putaran berturut-turut.
+
+Review FS pada PR #32 menemukan dua celah, dan keduanya sudah ditutup:
+
+1. **Angka yang tertukar lolos.** Untuk stok 2 dan saran 6, kalimat *"Stok masih 6 pcs, pesan 2 pcs"* diterima,
+   karena kedua angka memang ada di fakta. Percobaan pertama (`penjelasan-v3`) memeriksa angka setelah kata "stok"
+   dan "pesan". Cara ini menolak contoh itu, tetapi masih bisa diakali (*"6 pcs stok tersisa, 2 pcs perlu
+   dipesan"*) dan menolak kalimat yang benar (*"Stok kosong dengan penjualan 0,5 pcs per minggu"*), sehingga hanya
+   611 dari 666 lolos. Sesuai usulan FS, `penjelasan-v4` memakai penanda angka. Gemini sempat ikut mengarang
+   `{laku}` (546 dari 666), jadi penanda untuk fakta lain juga diterima. Hasil akhirnya **666 dari 666**: semua
+   jumlah pesan (655) dan semua stok yang bukan nol (517) ditulis dengan penanda.
+2. **Batas minimum tidak disebut.** Barang yang hampir tidak pernah laku bisa mendapat saran "pesan 1 pcs" tanpa
+   alasan, karena jumlahnya ditentukan batas minimum. Sekarang `restock.py` menandai saran seperti ini, templat
+   menyebut batasnya, dan fakta untuk Gemini berisi `batas_minimum`. Di data DS ada 4 rekomendasi seperti ini, dan
+   keempatnya menyebut batas minimum, baik di templat maupun di kalimat Gemini.
+
+Angka rekomendasi selalu sama persis dengan mode templat, dan perhitungan ulang dalam satu masa layanan tidak
+memanggil Gemini lagi (cache).
 
 Contoh kalimat yang lolos:
 
@@ -698,7 +796,8 @@ menjadi pesan berbahasa Indonesia, dan prediksi lama tetap tampil:
 
 | Kejadian | Yang dilihat pemilik |
 |---|---|
-| Data belum bisa diproses, misalnya aplikasi baru tanpa penjualan (`400`/`422`) | "Prediksi gagal diperbarui – Layanan AI menolak data prediksi." |
+| Aplikasi baru tanpa penjualan (`422`, kode `belum_ada_penjualan` atau `riwayat_kosong`) | "Layanan AI menolak data prediksi. Alasan: Belum ada penjualan yang tercatat." |
+| Data lain yang tidak bisa diproses (`400`/`422`) | "Layanan AI menolak data prediksi." |
 | `AI_URL` atau `AI_API_KEY` belum diatur di aplikasi | "Alamat atau kunci layanan AI belum diatur." |
 | Kunci layanan salah (`401`) | "Kunci layanan AI ditolak. Periksa AI_API_KEY." |
 | Layanan galat (`500`) | "Layanan AI sedang bermasalah. Coba lagi nanti." |
@@ -708,15 +807,16 @@ menjadi pesan berbahasa Indonesia, dan prediksi lama tetap tampil:
 | Gemini lambat, kuota habis, atau galat | tidak ada pesan galat: rekomendasi tetap tersimpan dengan penjelasan templat, dan alasannya dicatat di log back-end lewat `peringatan` |
 
 Kegagalan Gemini sengaja tidak ditampilkan sebagai galat, karena angka rekomendasinya tetap benar dan pemilik tetap
-mendapat penjelasan. Untuk aplikasi yang baru mulai, pesan "menolak data" masih umum; menampilkan `galat.pesan` dari
-layanan ("Belum ada penjualan…") sudah diusulkan ke FS.
+mendapat penjelasan. Back-end hanya menerjemahkan kode galat yang dikenal (`pesanDitolak` di `jawaban-ai.ts`); teks
+dari layanan tidak diteruskan ke pengguna.
 
 **Uji menyeluruh** (Colab: MySQL 8, aplikasi Next.js dari branch ini, layanan AI, dan Gemini
 sungguhan):
 
 - Typecheck, lint, dan `npm test` aplikasi lulus (370 tes, termasuk tes MySQL). Build produksi lulus.
 - Aplikasi baru tanpa penjualan: tombol **Perbarui prediksi** menampilkan *"Prediksi gagal diperbarui – Layanan AI
-  menolak data prediksi."* dalam beberapa detik, tanpa merusak halaman.
+  menolak data prediksi."* dalam beberapa detik, tanpa merusak halaman. (Uji ini sebelum commit FS `5b560c2`;
+  sekarang pesannya ditambah *"Alasan: Belum ada penjualan yang tercatat."*)
 - Setelah 20 minggu transaksi uji: tombol yang sama selesai dalam 7 detik. 18 dari 18 rekomendasi di tabel
   `rekomendasi_restock` berisi kalimat Gemini, dan kotak **Penjelasan AI** di rincian rekomendasi menampilkannya.
 - Pemicu jadwal (`/api/forecasting/perbarui`) menjawab 200 dalam 1–2 detik karena kalimat diambil dari cache, dan
@@ -811,7 +911,7 @@ Uji di container dengan batas 1 vCPU dan data lengkap (666 pasangan × 52 minggu
 **Pengembangan:**
 
 ```bash
-uv run pytest                                                # 113 tes, tanpa memanggil Gemini sungguhan
+uv run pytest                                                # 137 tes, tanpa memanggil Gemini sungguhan
 uv run python -m asah_ai.backtest --data ../data --keluar laporan  # 5–11 menit, juga memperbarui versi model
 ```
 
@@ -819,9 +919,10 @@ Di macOS, LightGBM (hanya untuk backtest, tidak ikut ke image) butuh `brew insta
 
 ## Batasan
 
-- Pola mingguan dan per cabang di data latih disusun tim DS dari laporan penjualan, bukan catatan transaksi harian.
-  Hasil backtest menunjukkan model mana yang paling cocok untuk data ini, tetapi perlu diuji ulang setelah aplikasi
-  mengumpulkan 12–26 minggu transaksi sungguhan.
+- Jumlah penjualan di data latih asli, tetapi tanggal dan kode cabangnya dibuat tim DS. Artinya pola mingguan,
+  pola musim, dan pembagian per cabang belum tentu sama dengan transaksi sebenarnya. Hasil backtest menunjukkan
+  model mana yang paling cocok untuk data ini, tetapi perlu diuji ulang setelah aplikasi mengumpulkan 12–26 minggu
+  transaksi sungguhan.
 - Riwayat baru 52 minggu, jadi musim ramai baru terlihat satu kali. Asumsi Nov–Mar perlu dipastikan ke pemilik
   toko. Asumsi ini bisa diubah di `BULAN_RAMAI` (`asah_ai/model.py`).
 - Penjualan yang hilang karena stok kosong tidak tercatat. Untuk ban yang sering kosong, prediksinya cenderung
@@ -860,7 +961,7 @@ Di macOS, LightGBM (hanya untuk backtest, tidak ikut ke image) butuh `brew insta
 | LightGBM | kandidat pembanding (hanya backtest) | https://lightgbm.readthedocs.io |
 | statsmodels (SARIMAX), Prophet | meniru metode DS sebagai kandidat pembanding (hanya backtest) | https://www.statsmodels.org, https://facebook.github.io/prophet |
 | Notebook dan `model_output/` tim DS | metode pembanding SARIMA, Prophet, LightGBM total + porsi | repo `muchammadwr/capstone-project-bejoban` |
-| Notebook Wildan (`notebook-wildan`) dan notebook Dayat (`prediksi_stok.ipynb`, `model_prediksi_stok_hybrid-v2.ipynb`) | model pembanding dari anggota tim DS, diuji ulang dengan cara uji layanan | repo `muchammadwr/capstone-project-bejoban` dan notebook Colab Dayat (dibagikan di tim, tidak disalin ke repo ini) |
+| Notebook Wildan (`notebook-wildan`) dan notebook Hanidura (`prediksi_stok.ipynb`, `model_prediksi_stok_hybrid-v2.ipynb`) | model pembanding dari anggota tim DS, diuji ulang dengan cara uji layanan | repo `muchammadwr/capstone-project-bejoban` dan notebook Colab Hanidura (dibagikan di tim, tidak disalin ke repo ini) |
 | scikit-learn | tidak dipanggil langsung; di macOS menyediakan libomp untuk LightGBM (hanya backtest) | https://scikit-learn.org |
 | pytest, HTTPX | pengujian | https://docs.pytest.org, https://www.python-httpx.org |
 | uv | pengelola paket dan lockfile | https://docs.astral.sh/uv |
@@ -885,7 +986,7 @@ ai/
 │   └── backtest.py    perbandingan model, menulis laporan/ dan model_terpasang.json
 ├── laporan/           hasil_backtest.md dan .csv (dibuat otomatis)
 ├── contoh/            contoh permintaan tanpa data toko
-├── tests/             113 tes
+├── tests/             137 tes
 ├── Dockerfile
 └── pyproject.toml, uv.lock
 ```

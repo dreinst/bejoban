@@ -16,7 +16,7 @@ dijalankan di server; menjalankan container `asah-ai` adalah bagian FS sesuai ko
 | `penjelasan` dari Gemini API: prompt terstruktur dengan few-shot, pemeriksaan angka, batas waktu 45 detik, berhenti saat kuota habis, cadangan templat | `ai/asah_ai/generatif.py` |
 | API `GET /v1/kesehatan`, `GET /v1/model`, `POST /v1/prediksi`, Swagger di `/docs` | `ai/asah_ai/api.py`, `layanan.py` |
 | Backtest 10 kandidat (5 titik × 12 minggu) | `ai/asah_ai/backtest.py`, hasil di `ai/laporan/` |
-| Tes (113), termasuk Gemini tiruan yang lambat, kuota habis, galat, dan mengarang angka | `ai/tests/` |
+| Tes (137), termasuk Gemini tiruan yang lambat, kuota habis, galat, dan mengarang angka | `ai/tests/` |
 | Image Docker, port 8000, butuh env `AI_API_KEY`, opsional `GEMINI_API_KEY` | `ai/Dockerfile` |
 
 Uji Gemini sungguhan pada data DS: 666 dari 666 rekomendasi mendapat kalimat Gemini (tiga putaran berturut-turut,
