@@ -3,7 +3,7 @@ import Module, { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { buatToken } from "../src/features/auth/token";
-import { GalatApi, tanganiRute } from "../src/lib/api";
+import { GalatApi, responsGalat, tanganiRute } from "../src/lib/api";
 
 const url = process.env.DATABASE_URL_UJI;
 describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak diisi" }, () => {
@@ -113,5 +113,37 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
     assert.equal(baris.length, 4);
     assert.doesNotMatch(JSON.stringify(baris), /rahasia|98765|internal/);
     assert.equal((baris[3].detail as Record<string, unknown>).pesan, "A".repeat(200));
+  });
+
+  it("memisahkan metode, jalur dan status serta menjaga metadata responsGalat", async () => {
+    const panggil = async (metode: string, jalur: string, status: number) => {
+      const galat = new GalatApi(status, "GALAT", "Layanan sedang sibuk.");
+      const rute = tanganiRute(async () => responsGalat(galat));
+      await rute(new Request("http://localhost" + jalur, { method: metode }), {});
+    };
+    await panggil("GET", "/api/v1/opname/8/item/9", 429);
+    await panggil("GET", "/api/v1/opname/11/item/42", 429);
+    await panggil("POST", "/api/v1/opname/8/item/9", 429);
+    await panggil("GET", "/api/v1/opname/8/item/9", 503);
+    await panggil("GET", "/api/v1/harga/pengajuan/ringkasan", 429);
+    const baris = await db.logAktivitas.findMany({ where, orderBy: { id: "asc" } });
+    const detail = baris.map((r) => r.detail as Record<string, unknown>);
+    assert.deepEqual(detail.map((d) => [d.metode, d.jalur, d.status, d.jumlah]), [
+      ["GET", "/api/v1/opname/:id/item/:id", 429, 2],
+      ["POST", "/api/v1/opname/:id/item/:id", 429, 1],
+      ["GET", "/api/v1/opname/:id/item/:id", 503, 1],
+      ["GET", "/api/v1/harga/pengajuan/ringkasan", 429, 1],
+    ]);
+    assert.ok(detail.every((d) => d.pesan === "Layanan sedang sibuk."));
+  });
+
+  it("mencatat sesi sebagai anonim jika peran token berbeda dari akun", async () => {
+    const admin = await db.pengguna.findFirstOrThrow({ where: { peran: "admin" } });
+    token = await buatToken({ uid: admin.id, peran: "owner", cabangId: null });
+    const rute = tanganiRute(async () => { throw new GalatApi(401, "BELUM_MASUK", "Sesi berakhir"); });
+    await rute(new Request("http://localhost/api/v1/produk"), {});
+    const catatan = await db.logAktivitas.findFirstOrThrow({ where });
+    assert.equal(catatan.penggunaId, null);
+    assert.equal((catatan.detail as Record<string, unknown>).cabangId, null);
   });
 });
