@@ -29,6 +29,9 @@ function normalkanJalur(jalur: string) {
 
 /** Beberapa pesan publik menyebut nilai formulir atau data internal. Buang bagian itu. */
 function pesanAman(pesan: string) {
+  if (pesan === "Layanan AI tidak menjawab dalam 120 detik." ||
+      pesan === "Layanan AI menolak data prediksi. Alasan: Belum ada penjualan yang tercatat." ||
+      pesan === "Kunci layanan AI ditolak. Periksa AI_API_KEY.") return pesan;
   if (pesan.startsWith("Satuan ") && pesan.endsWith(" ditambahkan dua kali")) return "Satuan ditambahkan dua kali.";
   if (pesan.startsWith("Stok tidak cukup:")) return "Stok tidak cukup.";
   if (pesan.startsWith("Stok tidak konsisten,")) return "Stok tidak konsisten, hubungi owner.";

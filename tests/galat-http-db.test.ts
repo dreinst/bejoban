@@ -146,4 +146,20 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
     assert.equal(catatan.penggunaId, null);
     assert.equal((catatan.detail as Record<string, unknown>).cabangId, null);
   });
+
+  it("mempertahankan pesan aman yang disusun klien saat hulu menolak atau melewati batas waktu", async () => {
+    const { catatGalatHttp } = await import("../src/features/log/server/catat-galat");
+    const pesan = [
+      "Layanan AI menolak data prediksi. Alasan: Belum ada penjualan yang tercatat.",
+      "Layanan AI tidak menjawab dalam 120 detik.",
+    ];
+    for (const [i, teks] of pesan.entries()) {
+      await catatGalatHttp({
+        status: i ? 504 : 502, kode: "GALAT", metode: "POST", jalur: "/api/forecasting/perbarui",
+        pesan: teks, hulu: "layanan-ai", durasiMs: 120000, penggunaId: null, cabangId: null, ip: null,
+      });
+    }
+    const baris = await db.logAktivitas.findMany({ where, orderBy: { id: "asc" } });
+    assert.deepEqual(baris.map((r) => (r.detail as Record<string, unknown>).pesan), pesan);
+  });
 });

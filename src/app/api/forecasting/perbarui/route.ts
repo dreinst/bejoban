@@ -1,4 +1,4 @@
-import { pantauRute } from "@/lib/api";
+import { pantauRute, tandaiGalat } from "@/lib/api";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ringkasanPembaruan } from "@/features/forecasting/jejak";
 import { jalankanPembaruan } from "@/features/forecasting/pembaruan-server";
@@ -16,5 +16,7 @@ export const POST = pantauRute(async (req: Request) => {
   const ringkasan = ringkasanPembaruan(hasil);
   const durasiMs = Math.round(performance.now() - mulai);
   console.log(JSON.stringify({ pemicu: "jadwal", ...ringkasan, durasiMs }));
-  return Response.json({ ...hasil, ...ringkasan }, { status: ringkasan.status });
+  const isi = hasil.ok ? hasil : { ok: hasil.ok, pesan: hasil.pesan };
+  const respons = Response.json({ ...isi, ...ringkasan }, { status: ringkasan.status });
+  return hasil.ok ? respons : tandaiGalat(respons, hasil);
 });
