@@ -15,15 +15,17 @@ async function panggil(jalur: string, badan?: Permintaan): Promise<unknown> {
     });
     if (res.status === 401) throw new GalatPrediksi("Kunci layanan AI ditolak. Periksa AI_API_KEY.");
     if (res.status === 400 || res.status === 422) {
-      throw new GalatPrediksi(pesanDitolak(await res.json().catch(() => null)));
+      const isi = await res.json().catch(() => null);
+      if (batas.aborted) throw batas.reason;
+      throw new GalatPrediksi(pesanDitolak(isi));
     }
     if (res.status !== 200) throw new GalatPrediksi("Layanan AI sedang bermasalah. Coba lagi nanti.");
     return await res.json();
   } catch (e) {
     if (e instanceof GalatPrediksi) throw e;
-    if (batas.aborted) throw new GalatPrediksi("Layanan AI tidak menjawab dalam 120 detik.", 504);
+    if (batas.aborted || (e instanceof Error && e.name === "TimeoutError")) throw new GalatPrediksi("Layanan AI tidak menjawab dalam 120 detik.", 504);
     if (e instanceof SyntaxError) tidakValid();
-    throw new GalatPrediksi("Layanan AI tidak dapat dihubungi. Coba lagi nanti.", 503);
+    throw new GalatPrediksi("Layanan AI tidak dapat dihubungi. Coba lagi nanti.", 502);
   }
 }
 

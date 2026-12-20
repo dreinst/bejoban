@@ -10,6 +10,7 @@
  * Sengaja tanpa "server-only" dan tanpa impor statis modul server, supaya bisa diuji langsung dengan node:test.
  */
 import Joi from "joi";
+import type { DetailGalatHttp } from "@/features/log/galat-http";
 
 export type KodeGalat =
   | "FORMAT"
@@ -43,15 +44,20 @@ export function responsSukses<T>(data: T, meta?: Meta, status = 200): Response {
 }
 
 // Simpan metadata di luar respons agar audit tidak membaca atau menggandakan aliran.
-const galatRespons = new WeakMap<Response, GalatApi>();
+type InfoGalat = Pick<DetailGalatHttp, "pesan"> & Partial<Pick<DetailGalatHttp, "kode" | "hulu" | "durasiMs">>;
+const galatRespons = new WeakMap<Response, InfoGalat>();
+
+export function tandaiGalat(respons: Response, info: InfoGalat) {
+  galatRespons.set(respons, info);
+  return respons;
+}
 
 export function responsGalat(g: GalatApi): Response {
   const respons = Response.json(
     { error: { kode: g.kode, pesan: g.message, ...(g.detail ? { detail: g.detail } : {}) } },
     { status: g.status, headers: TANPA_CACHE },
   );
-  galatRespons.set(respons, g);
-  return respons;
+  return tandaiGalat(respons, { kode: g.kode, pesan: g.message });
 }
 
 /** Isi body JSON. JSON rusak menjadi 400 FORMAT. */
@@ -213,21 +219,22 @@ function galatLangsung(status: number, jalur: string): GalatApi {
   }
 }
 
-async function catatRespons(req: Request, status: number, galat?: GalatApi) {
+async function catatRespons(req: Request, status: number, galat?: InfoGalat) {
   if (typeof window !== "undefined") return;
   const { catatGalatHttp, ambilSesi } = await import("@/features/log/server/catat-galat");
   const jalur = new URL(req.url).pathname;
-  const g = galat ?? galatLangsung(status, jalur);
+  const g = galatLangsung(status, jalur);
   const sesi = await ambilSesi();
   await catatGalatHttp({
-    status, kode: g.kode, pesan: g.message, metode: req.method, jalur, hulu: null, durasiMs: null,
+    status, kode: galat?.kode ?? g.kode, pesan: galat?.pesan ?? g.message, metode: req.method, jalur,
+    hulu: galat?.hulu ?? null, durasiMs: galat?.durasiMs ?? null,
     penggunaId: sesi?.uid ?? null, cabangId: sesi?.cabangId ?? null,
     ip: req.headers.get("x-forwarded-for")?.split(",", 1)[0].trim() || req.headers.get("x-real-ip"),
   });
 }
 
 /** Batasi juga waktu muat modul dan pemeriksaan sesi. */
-async function cobaCatat(req: Request, status: number, galat?: GalatApi) {
+async function cobaCatat(req: Request, status: number, galat?: InfoGalat) {
   let pewaktu: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
