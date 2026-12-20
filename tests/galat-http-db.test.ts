@@ -35,4 +35,28 @@ describe("Audit galat HTTP di MySQL", { skip: !url && "DATABASE_URL_UJI tidak di
       jumlah: 1, idPermintaan: detail.idPermintaan, cabangId: null,
     });
   });
+
+  it("melipat permintaan serentak selama 60 detik untuk IP dan jalur yang sama", async (t) => {
+    const awal = await db.logAktivitas.findFirst({ orderBy: { id: "desc" } });
+    const where = { aksi: "galat_http", id: { gt: awal?.id ?? 0 } };
+    t.after(async () => { await db.logAktivitas.deleteMany({ where }); });
+    const rute = tanganiRute(async () => {
+      throw new GalatApi(404, "TIDAK_DITEMUKAN", "Nota tidak ditemukan.");
+    });
+    const kirim = (id: string, ip = "192.0.2.1") =>
+      rute(new Request(`http://localhost/api/v1/kasir/transaksi/${id}?kunci=rahasia`,
+        { headers: { "x-forwarded-for": ip } }), {});
+    await Promise.all(Array.from({ length: 12 }, (_, i) => kirim(String(i + 1))));
+    await kirim("rahasia", "192.0.2.2");
+    const baris = await db.logAktivitas.findMany({ where, orderBy: { id: "asc" } });
+    assert.equal(baris.length, 2);
+    const detail = baris.map((r) => r.detail as Record<string, unknown>);
+    assert.deepEqual(detail.map((r) => r.jumlah), [12, 1]);
+    assert.ok(detail.every((r) => r.jalur === "/api/v1/kasir/transaksi/:id"));
+    assert.doesNotMatch(JSON.stringify(detail), /rahasia|192\.0\.2/);
+    const sekarang = Date.now();
+    t.mock.method(Date, "now", () => sekarang + 60_001);
+    await kirim("13");
+    assert.equal(await db.logAktivitas.count({ where }), 3);
+  });
 });

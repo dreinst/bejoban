@@ -212,7 +212,7 @@ export function tanganiRute<C>(
           await catatGalatHttp({
             status: g.status, kode: g.kode, pesan: g.message, metode: req.method,
             jalur: new URL(req.url).pathname, hulu: null, durasiMs: null,
-            penggunaId: null, cabangId: null, ip: null,
+            penggunaId: null, cabangId: null, ip: req.headers.get("x-forwarded-for")?.split(",", 1)[0].trim() || req.headers.get("x-real-ip"),
           });
         } catch {
           // Modul pencatat yang gagal dimuat tidak boleh mengubah respons.
