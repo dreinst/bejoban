@@ -66,7 +66,7 @@ export function DialogKeputusan({ p }: { p: PengajuanDetailDto }) {
   return (
     <>
       {/* Di HP menempel di bawah layar supaya keputusan tetap terjangkau setelah menggulir detail. */}
-      <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border-default bg-surface p-4 md:static md:mx-0 md:justify-end md:border-0 md:bg-transparent md:p-0">
+      <div data-bilah-bawah className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border-default bg-surface p-4 md:static md:mx-0 md:justify-end md:border-0 md:bg-transparent md:p-0">
         <Button variant="outline" className="h-11 flex-1 md:flex-none" onClick={() => buka("tolak")}>
           <XIcon aria-hidden />
           Tolak

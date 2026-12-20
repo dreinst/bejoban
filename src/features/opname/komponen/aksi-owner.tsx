@@ -54,7 +54,7 @@ function KotakGalat({ galat }: { galat: Galat | null }) {
 function BilahAksi({ opname, buka }: { opname: OpnameDetailDto; buka: (d: Dialog) => void }) {
   const r = opname.ringkasan;
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+    <div data-bilah-bawah className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
       <span className="flex flex-col">
         <span className="text-style-caption text-fg-muted">
           {angka(r.jumlahProduk)} produk · {angka(r.jumlahBerselisih)} berselisih

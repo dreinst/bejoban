@@ -75,7 +75,7 @@ type PropsBilah = { k: Kemajuan; sibuk: boolean; menyimpan: boolean; mengirim: b
 /** Tombol simpan dan kirim menempel di bawah layar, karena baris opname bisa ratusan. */
 function BilahDraf({ k, sibuk, menyimpan, mengirim, simpan, kirim }: PropsBilah) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
+    <div data-bilah-bawah className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-border-default bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:mx-0 md:rounded-lg md:border">
       <span className="flex flex-col" aria-live="polite">
         <span className="text-style-caption text-fg-muted">
           {angka(k.produk)} produk · {angka(k.berselisih)} berselisih

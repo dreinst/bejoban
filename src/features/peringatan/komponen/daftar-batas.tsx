@@ -13,12 +13,20 @@ import {
 } from "@/components/ui/table";
 import { statusCabang, type StatusStok } from "@/features/stok/status";
 import { cn } from "@/lib/utils";
+import type { Isian } from "../isian-batas";
 import { BATAS_TERBESAR, galatIsianBatas } from "../skema";
 import type { BarisBatasDto, StokCabangLainDto } from "../tipe";
 import { labelStatus } from "./tingkat";
 
-export type Isian = Record<number, string>;
 export type KolomCabang = { cabangId: number; nama: string };
+
+/** Fokus ke isian satu produk. Tabel dan kartu sama-sama ada di halaman; yang tersembunyi dilewati. */
+export function fokusIsianBatas(produkId: number): void {
+  const semua = document.querySelectorAll<HTMLInputElement>(`[data-isian-batas="${produkId}"]`);
+  const terlihat = [...semua].find((el) => el.offsetParent !== null);
+  terlihat?.scrollIntoView({ block: "center" });
+  terlihat?.focus({ preventScroll: true });
+}
 
 type PropsDaftar = {
   data: BarisBatasDto[];
@@ -121,6 +129,7 @@ function IsianBatas({
   return (
     <div className="flex flex-col gap-1">
       <Input
+        data-isian-batas={baris.produkId}
         type="number"
         inputMode="numeric"
         min={0}

@@ -83,7 +83,7 @@ function BarisSaringan(props: {
       />
       <SaringanProduk produkId={props.saringan.produkId} ubah={(produkId) => props.ubah({ produkId })} />
       <div className="grid gap-3 sm:grid-cols-2 md:flex">
-        <PilihRentangTanggal nilai={props.saringan} ubah={props.ubah} className="md:w-56" />
+        <PilihRentangTanggal nilai={props.saringan} ubah={props.ubah} className="md:w-72" />
         {props.cabang ? (
           <PilihSaringan
             label="Cabang"
