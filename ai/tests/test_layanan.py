@@ -217,8 +217,13 @@ def test_kuantil_bergejolak_lebih_lebar():
     assert kuantil(0.95, 10.0, 3.0) > kuantil(0.95, 10.0, 1.0)
 
 
-def test_dokumentasi_swagger_bisa_dibuka_dan_meminta_kunci(klien):
-    assert klien.get("/docs").status_code == 200
+def test_dokumentasi_swagger_mati_kecuali_dinyalakan(klien, monkeypatch):
+    # Bawaan mati, karena /docs dan /openapi.json tidak meminta kunci.
+    for alamat in ("/docs", "/openapi.json", "/redoc"):
+        assert klien.get(alamat).status_code == 404
+    monkeypatch.setenv("AI_DOKUMENTASI", "1")
+    klien = TestClient(buat_app("rahasia", INFO), raise_server_exceptions=False)
+    assert klien.get("/docs").status_code == 200 and klien.get("/redoc").status_code == 404
     skema = klien.get("/openapi.json").json()
     assert skema["components"]["securitySchemes"]["APIKeyHeader"]["name"] == "X-Api-Key"
     assert "examples" in skema["components"]["schemas"]["Permintaan"]

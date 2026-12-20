@@ -27,9 +27,16 @@ def galat(status: int, kode: str, pesan: str) -> JSONResponse:
     return JSONResponse({"galat": {"kode": kode, "pesan": pesan}}, status_code=status)
 
 
-def buat_app(kunci: str | None = None, info: dict | None = None, generatif: Generatif | None = None) -> FastAPI:
-    """`generatif` kosong berarti dibaca dari env GEMINI_* (lihat generatif.py)."""
+def buat_app(kunci: str | None = None, info: dict | None = None, generatif: Generatif | None = None,
+             dokumentasi: bool | None = None) -> FastAPI:
+    """`generatif` kosong berarti dibaca dari env GEMINI_* (lihat generatif.py).
+
+    Swagger (/docs) dan /openapi.json tidak memakai kunci, jadi hanya dibuka kalau `dokumentasi` True atau env
+    AI_DOKUMENTASI=1. Pakai untuk mencoba di lokal; di server biarkan mati.
+    """
     kunci = kunci or os.environ.get("AI_API_KEY")
+    if dokumentasi is None:
+        dokumentasi = os.environ.get("AI_DOKUMENTASI", "").strip() == "1"
     if not kunci:
         raise RuntimeError("Isi env AI_API_KEY sebelum menjalankan layanan.")
     info = info or baca_info()
@@ -45,6 +52,9 @@ def buat_app(kunci: str | None = None, info: dict | None = None, generatif: Gene
         description="Prediksi penjualan mingguan dan rekomendasi restock Bejo Ban. Tekan Authorize dan isi "
                     "kunci dari env AI_API_KEY sebelum mencoba. versi_model sama di ketiga alamat selama satu rilis.",
         dependencies=[Depends(wajib_kunci)],
+        docs_url="/docs" if dokumentasi else None,
+        openapi_url="/openapi.json" if dokumentasi else None,
+        redoc_url=None,
         responses={401: {"description": "Kunci tidak ada atau salah", **GALAT},
                    500: {"description": "Layanan gagal", **GALAT}},
     )

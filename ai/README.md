@@ -848,7 +848,7 @@ Kontraknya ada di `KONTRAK-API-AI.md`. Semua alamat membutuhkan header `X-Api-Ke
 | `GET` | `/v1/kesehatan` | cek layanan hidup, beserta versi model terpasang |
 | `POST` | `/v1/prediksi` | menghitung prediksi mingguan dan rekomendasi restock |
 | `GET` | `/v1/model` | info model terpasang dan metrik evaluasinya, tersedia sejak container menyala |
-| `GET` | `/docs` | dokumentasi Swagger yang bisa langsung dicoba: tekan **Authorize**, isi kunci, lalu **Try it out** |
+| `GET` | `/docs` | dokumentasi Swagger yang bisa langsung dicoba: tekan **Authorize**, isi kunci, lalu **Try it out**. Hanya ada kalau env `AI_DOKUMENTASI=1`, karena halaman ini dan `/openapi.json` tidak meminta kunci. Nyalakan di lokal saja |
 
 Kode galat selalu berbentuk `{"galat": {"kode": "...", "pesan": "..."}}`:
 
@@ -879,14 +879,15 @@ Dengan [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync
-AI_API_KEY=kunci-lokal GEMINI_API_KEY=kunci-gemini uv run uvicorn --factory asah_ai.api:buat_app --port 8000
+AI_API_KEY=kunci-lokal AI_DOKUMENTASI=1 GEMINI_API_KEY=kunci-gemini uv run uvicorn --factory asah_ai.api:buat_app --port 8000
 ```
 
-Dengan Docker (container mendengarkan di port 8000):
+Dengan Docker (container mendengarkan di port 8000; port dibuka hanya untuk 127.0.0.1 supaya tidak terbuka ke
+jaringan, back-end di jaringan Docker memakai `http://asah-ai:8000`):
 
 ```bash
 docker build -t asah-ai .
-docker run --rm -p 8000:8000 -e AI_API_KEY=kunci-lokal -e GEMINI_API_KEY=kunci-gemini asah-ai
+docker run --rm -p 127.0.0.1:8000:8000 -e AI_API_KEY=kunci-lokal -e GEMINI_API_KEY=kunci-gemini asah-ai
 ```
 
 `GEMINI_API_KEY` dibuat gratis di [Google AI Studio](https://aistudio.google.com/apikey). Tanpa kunci ini layanan
