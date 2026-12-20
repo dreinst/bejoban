@@ -62,7 +62,7 @@ export function LayarLog({ input, pilihan, daftar, galat }: Props) {
         <p className="text-style-body-s text-fg-muted">Maksimal 366 hari sejak tanggal awal. Isi status atau sebagian jalur untuk mencari galat HTTP saja.</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit">Tampilkan aktivitas</Button>
-          <Link href="/log" className={buttonVariants({ variant: "outline" })}>Atur ulang</Link>
+          <a href="/log" className={buttonVariants({ variant: "outline" })}>Atur ulang</a>
         </div>
       </form>
     </section>
