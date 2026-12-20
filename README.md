@@ -237,6 +237,30 @@ set -a && . ./.env && set +a && export DATABASE_URL="$DATABASE_URL_UJI" && \
 Setelah menarik migration baru dari `main`, jalankan lagi `prisma migrate deploy` ke `asah_uji` supaya
 strukturnya tidak tertinggal. Sesuaikan sandi dan port bila `.env` kamu berbeda dari bawaan `docker-compose.yml`.
 
+### Cara kerja pencatatan galat HTTP
+
+Jalankan `npm run db:generate` dan `npm run db:deploy` sebelum menjalankan aplikasi.
+Migrasi `20261220113000_galat_http` mengizinkan `log_aktivitas.pengguna_id` kosong dan
+menambah indeks pada `aksi` dan `waktu`. Akun dan riwayat lama tetap utuh.
+
+Rute API v1 memakai `tanganiRute`. Rute stok dan forecasting yang memiliki format respons
+sendiri memakai `pantauRute`. Keduanya mencatat respons awal berstatus 400 ke atas,
+termasuk galat saat membuka API log. Pencatat menulis langsung ke MySQL dengan aksi
+`galat_http` dan entitas `http`. Pencatatan yang gagal atau melebihi waktu tunggu 500 ms
+tidak mengubah respons. Galat yang dibuat oleh proksi atau kerangka kerja sebelum rute
+dijalankan dan putusnya aliran stok setelah respons 200 berada di luar pencatatan ini.
+
+Galat dengan pengguna, metode, jalur dan status yang sama selama 60 detik sejak kejadian
+pertama menambah `jumlah` pada catatan pertama. Pengguna anonim dibedakan lewat sidik IP
+di memori. Atur proksi tepercaya agar menimpa `X-Forwarded-For` atau `X-Real-IP`.
+Jika IP tidak tersedia, permintaan anonim dikelompokkan bersama. Setiap proses menyimpan
+hingga 4.096 kelompok. Proses lain, pemuatan ulang server atau penggusuran kelompok
+terlama dapat menghasilkan baris terpisah.
+
+Rincian menyimpan ID permintaan pertama, jalur dengan ID diganti `:id`, pesan aman hingga
+200 karakter, serta cabang dari sesi jika ada. Pencatat tidak menyalin isi permintaan,
+kueri, header, cookie, rincian validasi, alamat IP atau respons mentah layanan hulu.
+
 ### Menelusuri galat HTTP di log aktivitas
 
 Sebagai Owner, buka `/log`, pilih **Galat HTTP** pada kolom **Aktivitas**, lalu tekan
