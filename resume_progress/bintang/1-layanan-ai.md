@@ -16,7 +16,7 @@ dijalankan di server; menjalankan container `asah-ai` adalah bagian FS sesuai ko
 | `penjelasan` dari Gemini API: prompt terstruktur dengan few-shot, pemeriksaan angka, batas waktu 45 detik, berhenti saat kuota habis, cadangan templat | `ai/asah_ai/generatif.py` |
 | API `GET /v1/kesehatan`, `GET /v1/model`, `POST /v1/prediksi`, Swagger di `/docs` | `ai/asah_ai/api.py`, `layanan.py` |
 | Backtest 10 kandidat (5 titik × 12 minggu) | `ai/asah_ai/backtest.py`, hasil di `ai/laporan/` |
-| Tes (137), termasuk Gemini tiruan yang lambat, kuota habis, galat, dan mengarang angka | `ai/tests/` |
+| Tes (175), termasuk Gemini tiruan yang lambat, kuota habis, galat, dan mengarang angka | `ai/tests/` |
 | Image Docker, port 8000, butuh env `AI_API_KEY`, opsional `GEMINI_API_KEY` | `ai/Dockerfile` |
 
 Uji Gemini sungguhan pada data DS: 666 dari 666 rekomendasi mendapat kalimat Gemini (tiga putaran berturut-turut,
@@ -25,7 +25,7 @@ Uji menyeluruh di Colab (MySQL, aplikasi dari branch ini, layanan AI, Gemini): t
 18 dari 18 rekomendasi tersimpan dengan kalimat Gemini, `npm test` 370 lulus, build lulus.
 
 Hasil backtest: WAPE mingguan 47,7% lawan baseline rata-rata 4 minggu 51,8%. Galat total 12 minggu 15,9%
-lawan 27,4%. Rincian dan alasan pemilihan model ada di `ai/README.md`.
+lawan 27,4%. Rincian dan alasan pemilihan model ada di README inti, bagian "Layanan AI".
 
 ## Jawaban untuk pertanyaan di `andrew/3-integrasi-ai.md`
 
