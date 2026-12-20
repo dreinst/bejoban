@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
-import type { DetailGalatHttp, MasukanGalatHttp } from "../galat-http";
-
 import { bacaToken, NAMA_COOKIE } from "@/features/auth/token";
 import { alasanTolakAkun, sesiMasihSesuai } from "@/features/auth/peran";
+import type { DetailGalatHttp, MasukanGalatHttp } from "../galat-http";
 
+/** Samakan pemeriksaan dengan sesi aplikasi tanpa membawa modul halaman ke komponen klien. */
 export async function ambilSesi() {
   const { cookies } = await import("next/headers");
   const token = await bacaToken((await cookies()).get(NAMA_COOKIE)?.value);
@@ -21,10 +21,22 @@ type Lipatan = { sampai: number; id: number | Promise<number> };
 const lipatan = new Map<string, Lipatan>();
 
 /** Segmen id yang salah format pun tidak boleh memuat isian mentah di log. */
-export function normalkanJalur(jalur: string) {
+function normalkanJalur(jalur: string) {
   return jalur.split(/[?#]/, 1)[0].replace(/\/$/, "")
     .replace(/\/(barang-masuk|transaksi|kategori|opname|item|pengguna|produk|satuan|pengajuan|tinjauan)\/(?!ringkasan(?:\/|$)|kode-berikutnya(?:\/|$))[^/]+/g, "/$1/:id")
     .replace(/\/(?:\d+|[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})(?=\/|$)/gi, "/:id");
+}
+
+/** Beberapa pesan publik menyebut nilai formulir atau data internal. Buang bagian itu. */
+function pesanAman(pesan: string) {
+  if (pesan.startsWith("Satuan ") && pesan.endsWith(" ditambahkan dua kali")) return "Satuan ditambahkan dua kali.";
+  if (pesan.startsWith("Stok tidak cukup:")) return "Stok tidak cukup.";
+  if (pesan.startsWith("Stok tidak konsisten,")) return "Stok tidak konsisten, hubungi owner.";
+  if (pesan.startsWith("Cabang ini masih punya opname terbuka")) return "Cabang ini masih punya opname terbuka.";
+  if (/\d|[:=?\r\n]|bearer\s|cookie|api[-_]key|token\s/i.test(pesan)) {
+    return "Permintaan tidak dapat diproses.";
+  }
+  return Array.from(pesan).slice(0, 200).join("");
 }
 
 async function simpan(input: MasukanGalatHttp) {
@@ -50,7 +62,7 @@ async function simpan(input: MasukanGalatHttp) {
   }
 
   const detail: DetailGalatHttp = {
-    status, kode, metode, jalur, pesan: Array.from(pesan).slice(0, 200).join(""),
+    status, kode, metode, jalur, pesan: pesanAman(pesan),
     hulu, durasiMs, cabangId, jumlah: 1, idPermintaan: crypto.randomUUID(),
   };
   // Bagikan hasil INSERT sebelum menunggu supaya permintaan serentak menambah baris yang sama.
