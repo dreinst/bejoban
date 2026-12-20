@@ -38,12 +38,17 @@ it("menyaring galat di MySQL sebelum menghitung dan membagi halaman", {
     const hasil = await ambilLog(tx, sesi, { ...filter, status: "502", jalur: "forecasting", penggunaId: akun.id });
     assert.equal(hasil.meta.total, 1);
     assert.deepEqual(hasil.baris[0].galatHttp, detail);
+    const rincian = hasil.baris[0].rincian;
+    assert.deepEqual(rincian[0], { label: "Pesan", nilai: detail.pesan });
+    assert.ok(rincian.some((r) => r.label === "Durasi" && r.nilai === "0 ms"));
+    assert.ok(!rincian.some((r) => r.label === "ID cabang"));
     assert.doesNotMatch(JSON.stringify(hasil), /jangan-tampilkan/);
     const kedua = await ambilLog(tx, sesi, { ...filter, halaman: 2, status: "4xx" });
     assert.deepEqual(kedua.meta, { halaman: 2, per: 20, total: 21 });
     assert.equal(kedua.baris[0].galatHttp?.status, 499);
     assert.equal((await ambilLog(tx, sesi, { ...filter, status: "5xx" })).meta.total, 3);
     assert.equal((await ambilLog(tx, sesi, { ...filter, jalur: "perbarui" })).meta.total, 2);
+    assert.equal((await ambilLog(tx, sesi, { ...filter, jalur: "perb_rui" })).meta.total, 0);
     assert.equal((await ambilLog(tx, sesi, { ...filter, aksi: "galat_http" })).meta.total, 24);
     const anonim = await ambilLog(tx, sesi, { ...filter, jalur: "/api/v1/log" });
     assert.equal(anonim.meta.total, 1);

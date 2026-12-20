@@ -4,7 +4,7 @@ import type { DetailGalatHttp } from "../galat-http";
 import type { Sesi } from "@/features/auth/peran";
 import { GalatApi } from "@/lib/api";
 import type { FilterLog } from "../skema";
-import { rincianLog } from "../format";
+import { rincianGalatHttp, rincianLog } from "../format";
 
 const skemaDetail = Joi.object<DetailGalatHttp>({
   status: Joi.number().integer().min(400).max(599),
@@ -39,7 +39,8 @@ export async function ambilLog(tx: Prisma.TransactionClient, sesi: Sesi, filter:
     const batas = status.endsWith("xx") ? { gte: awal, lt: awal + 100 } : { equals: Number(status) };
     syarat.push({ detail: { path: "$.status", ...batas } });
   }
-  if (jalur) syarat.push({ detail: { path: "$.jalur", string_contains: jalur } });
+  // MySQL memakai LIKE untuk string_contains. Garis bawah pada jalur harus cocok secara harfiah.
+  if (jalur) syarat.push({ detail: { path: "$.jalur", string_contains: jalur.replaceAll("_", "\\_") } });
   const where: Prisma.LogAktivitasWhereInput = {
     waktu: { gte: new Date(`${filter.dari}T00:00:00+07:00`), lte: new Date(`${filter.sampai}T23:59:59.999+07:00`) },
     penggunaId: filter.penggunaId,
@@ -56,7 +57,8 @@ export async function ambilLog(tx: Prisma.TransactionClient, sesi: Sesi, filter:
   const baris = catatan.map(({ detail, waktu, ...sisa }) => {
     const http = sisa.aksi === "galat_http";
     const galatHttp = http ? bacaDetailHttp(detail) : null;
-    return { ...sisa, waktu: waktu.toISOString(), galatHttp, rincian: rincianLog(http ? galatHttp : detail) };
+    const rincian = http ? rincianGalatHttp(galatHttp) : rincianLog(detail);
+    return { ...sisa, waktu: waktu.toISOString(), galatHttp, rincian };
   });
   return { baris, meta: { halaman, per, total } };
 }
