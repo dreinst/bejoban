@@ -1,6 +1,7 @@
 // Siaran perubahan stok lewat Server-Sent Events. Semua peran yang sudah masuk menerima perubahan kedua cabang,
 // karena admin dan owner sama-sama boleh melihat stok lintas cabang. Akun dicek ulang ke database setiap detak;
 // kalau dinonaktifkan atau berganti peran dan cabang, koneksi diputus dan sambungan ulang melewati cek sesi dari awal.
+import { pantauRute } from "@/lib/api";
 import { ambilSesi } from "@/features/auth/sesi";
 import { dengarStok } from "@/features/stok/siaran";
 import { db } from "@/lib/db";
@@ -8,7 +9,7 @@ import { bolehTerima, dengarEvent, ruangSesi } from "@/lib/realtime";
 
 const DETAK_MS = 15_000;
 
-export async function GET(req: Request) {
+export const GET = pantauRute(async (req: Request) => {
   const sesi = await ambilSesi();
   if (!sesi) {
     return Response.json({ galat: "Sesi berakhir" }, { status: 401, headers: { "Cache-Control": "no-store" } });
@@ -76,4 +77,4 @@ export async function GET(req: Request) {
       "X-Accel-Buffering": "no",
     },
   });
-}
+});
