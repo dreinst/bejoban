@@ -7,21 +7,64 @@ REST API (FastAPI) sesuai `KONTRAK-API-AI.md`.
 
 ## Daftar isi
 
-1. [Masalah yang diselesaikan](#masalah-yang-diselesaikan)
-2. [Data](#data)
-3. [Preprocessing](#preprocessing)
-4. [Model: Poisson musiman](#model-poisson-musiman)
-5. [Perbandingan model](#perbandingan-model)
-6. [Pengujian pada data yang disisihkan](#pengujian-pada-data-yang-disisihkan)
-7. [Penyetelan dan pengaruhnya](#penyetelan-dan-pengaruhnya)
-8. [Keseimbangan data](#keseimbangan-data)
-9. [Rekomendasi restock](#rekomendasi-restock)
-10. [Penjelasan dengan AI generatif](#penjelasan-dengan-ai-generatif)
-11. [REST API](#rest-api)
-12. [Menjalankan](#menjalankan)
-13. [Batasan](#batasan)
-14. [Library dan sumber](#library-dan-sumber)
-15. [Struktur folder](#struktur-folder)
+1. [Pemenuhan checklist Gen AI](#pemenuhan-checklist-gen-ai)
+2. [Masalah yang diselesaikan](#masalah-yang-diselesaikan)
+3. [Data](#data)
+4. [Preprocessing](#preprocessing)
+5. [Model: Poisson musiman](#model-poisson-musiman)
+6. [Perbandingan model](#perbandingan-model), termasuk [model anggota tim DS](#perbandingan-dengan-model-anggota-tim-ds)
+7. [Pengujian pada data yang disisihkan](#pengujian-pada-data-yang-disisihkan)
+8. [Penyetelan dan pengaruhnya](#penyetelan-dan-pengaruhnya)
+9. [Keseimbangan data](#keseimbangan-data)
+10. [Rekomendasi restock](#rekomendasi-restock)
+11. [Penjelasan dengan AI generatif](#penjelasan-dengan-ai-generatif)
+12. [Integrasi dengan aplikasi BejoStock](#integrasi-dengan-aplikasi-bejostock)
+13. [REST API](#rest-api)
+14. [Menjalankan](#menjalankan)
+15. [Batasan](#batasan)
+16. [Library dan sumber](#library-dan-sumber)
+17. [Struktur folder](#struktur-folder)
+
+## Pemenuhan checklist Gen AI
+
+Setiap butir checklist Gen AI (AE) dan bagian README yang menjawabnya, mengikuti kelompok di checklist.
+
+**Main quest**
+
+| Butir | Status | Bagian README |
+|---|---|---|
+| Menjelaskan permasalahan yang diselesaikan model | Selesai | [Masalah yang diselesaikan](#masalah-yang-diselesaikan) |
+| Membangun model AI yang disesuaikan dengan data dari tim Data Science | Selesai | [Data](#data), [Model: Poisson musiman](#model-poisson-musiman) |
+| Menerapkan tahapan preprocessing sebelum data dipakai model | Selesai | [Preprocessing](#preprocessing) |
+| Mencantumkan sumber setiap data, dataset, dan library | Selesai | [Data](#data), [Library dan sumber](#library-dan-sumber) |
+| Membangun fitur tambahan AI generatif dengan API model proprietary | Selesai (Gemini API) | [Penjelasan dengan AI generatif](#penjelasan-dengan-ai-generatif) |
+| Membandingkan minimal 2 model dengan metrik sama, tabel, dan alasan pemilihan | Selesai | [Perbandingan model](#perbandingan-model) |
+| REST API FastAPI bersama FS yang bisa diakses back-end secara online | Kode selesai dan diuji bersama aplikasi; online setelah container `asah-ai` dijalankan di server tim | [REST API](#rest-api), [Integrasi dengan aplikasi BejoStock](#integrasi-dengan-aplikasi-bejostock) |
+
+**Side quest: Pengembangan Model AI**
+
+| Butir | Status | Bagian README |
+|---|---|---|
+| Memeriksa keseimbangan data antarkelas dan menanganinya jika tidak seimbang | Selesai | [Keseimbangan data](#keseimbangan-data) |
+| Teknik peningkatan kinerja (augmentasi atau penyetelan hyperparameter) dan pengaruhnya | Selesai | [Penyetelan dan pengaruhnya](#penyetelan-dan-pengaruhnya) |
+| Menguji model dengan data uji yang disisihkan dan metrik yang sesuai | Selesai | [Pengujian pada data yang disisihkan](#pengujian-pada-data-yang-disisihkan) |
+| Melatih model tambahan, misalnya klasifikasi sentimen ulasan | Tidak dikerjakan | Toko tidak mengumpulkan ulasan pelanggan, jadi tidak ada data untuk melatihnya |
+
+**Side quest: Fitur AI Generatif dan Model Pendukung**
+
+| Butir | Status | Bagian README |
+|---|---|---|
+| Menyusun prompt terstruktur (templat, few-shot) agar hasil konsisten dengan gaya bahasa usaha | Selesai | [Penjelasan dengan AI generatif](#penjelasan-dengan-ai-generatif) |
+| Sistem RAG, klasifikasi intent, dan chatbot yang menolak pertanyaan di luar konteks (diuji 10 pertanyaan) | Tidak dikerjakan | BejoStock adalah aplikasi stok dan kasir tanpa fitur chatbot. Gemini hanya menerima fakta angka dari layanan, bukan pertanyaan bebas dari pengguna |
+
+**Side quest: Penyajian dan Integrasi Model**
+
+| Butir | Status | Bagian README |
+|---|---|---|
+| Menyepakati kontrak API dengan FS sebelum pengembangan | Selesai | [REST API](#rest-api) |
+| Menangani input tidak valid dan kegagalan layanan AI, termasuk API generatif lambat atau kuota habis, dengan pesan yang jelas | Selesai | [Preprocessing](#preprocessing), [Penjelasan dengan AI generatif](#penjelasan-dengan-ai-generatif), [Integrasi dengan aplikasi BejoStock](#integrasi-dengan-aplikasi-bejostock) |
+| Menyediakan dokumentasi API yang bisa dicoba (Swagger/OpenAPI) | Selesai | [REST API](#rest-api) |
+| Integrasi ke Telegram atau WhatsApp | Tidak dikerjakan | Hasil dipakai pemilik dan staf di aplikasi web BejoStock |
 
 ## Masalah yang diselesaikan
 
@@ -258,6 +301,117 @@ dan stok yang sering kosong. WAPE mingguan:
 Begitu data tidak lagi seperti data asli, keunggulan metode DS hilang. Poisson musiman dan SBA tetap di urutan
 teratas.
 
+### Perbandingan dengan model anggota tim DS
+
+Selain metode di `model_output/` (tabel di atas), setiap anggota tim Data Science juga membuat model di notebook
+masing-masing. Semua model itu diuji ulang di Google Colab dengan cara yang sama dengan backtest layanan, supaya
+angkanya bisa dibandingkan langsung:
+
+- **Data sama persis:** `data-clean/` dari repo DS `muchammadwr/capstone-project-bejoban` (SHA-256 keempat berkas
+  identik dengan data backtest ini).
+- **Cara uji sama:** 5 titik waktu (minggu ke-24, 28, 32, 36, 40). Dari setiap titik diramal 12 minggu ke depan,
+  dan model dilatih ulang hanya dari data sebelum titik itu.
+- **Kode notebook dijalankan apa adanya.** Yang diubah hanya cara memuat data (dan daftar titik untuk uji 5 titik).
+  Notebook dan skrip uji ulangnya milik masing-masing anggota, jadi tidak disalin ke repo ini.
+- **Sudah dicek setia:** dengan konfigurasi asli setiap notebook, angka yang keluar sama dengan angka yang
+  dilaporkan notebook itu sendiri.
+
+**Siapa membuat apa**
+
+| Model | Dibuat oleh | Tempat | Cara kerja | Hasil menurut notebook sendiri |
+|---|---|---|---|---|
+| **Poisson musiman** (dipasang di layanan) | Bintang (AE) | `ai/asah_ai/model.py` | laju jual per produk dan cabang dengan penyusutan ke rata-rata, dikali faktor musim hujan Nov–Mar | backtest di atas: WAPE 47,7 dan total 12 minggu 15,9 |
+| SARIMA / Prophet / LightGBM total + porsi | tim Data Science | `model_output/` di repo DS | meramal total penjualan semua ban, lalu dibagi ke tiap ban menurut porsi historisnya | MAE total harian pada data kasir lama, tidak bisa dibandingkan langsung |
+| LightGBM pooled kuantil (P10, P50, P90) | Wildan (DS) | `notebook-wildan/` di repo DS | satu model LightGBM untuk semua deret, fitur `lag_1`, `lag_2`, `roll_mean_4`, `roll_mean_8`, musim, dan atribut produk; P50 dipakai sebagai ramalan | WAPE 46,4%, ramalan 1 minggu ke depan |
+| Hibrida Prophet + Croston (`prediksi_stok.ipynb`) | Dayat (DS) | notebook Colab Dayat | deret dibagi menurut pola permintaan: Prophet untuk deret *smooth*, Croston/SBA untuk deret *intermittent*, LightGBM global Tweedie (*direct multi-horizon*) untuk deret tanpa riwayat | WAPE 48,7 dan total 12 minggu 17,6 (2 titik × 12 minggu) |
+| Hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`) | Dayat (DS) | notebook Colab Dayat | segmentasi SBC, lalu campuran tetap: *smooth* = 0,6 Prophet + 0,4 LightGBM, sisanya = 0,7 LightGBM + 0,3 SBA | WAPE 46,4 lawan baseline 47,2 (uji 2 minggu, ramalan 1 minggu ke depan) |
+
+**Hasil dengan cara uji yang sama** (5 titik × 12 minggu; rentang 95% selisih WAPE terhadap Poisson musiman
+dihitung dengan bootstrap per produk, positif berarti lebih buruk):
+
+| Model | Pembuat | WAPE mingguan (%) | WAPE total 12 minggu (%) | Bias (%) | Rentang 95% selisih |
+|---|---|---|---|---|---|
+| Prophet total + porsi | tim DS (`model_output`) | 47,5 | 15,9 | −0,7 | −0,24 s.d. −0,11 |
+| **Poisson musiman** | **Bintang (AE)** | **47,7** | **15,9** | +0,6 | – |
+| LightGBM global Tweedie | Dayat | 49,1 | 20,2 | −6,4 | 0,82 s.d. 2,02 |
+| Hibrida Prophet + Croston (model final) | Dayat | 49,6 | 18,6 | +3,6 | 1,60 s.d. 2,26 |
+| Croston/SBA | Dayat | 49,7 | 21,2 | −9,5 | 1,58 s.d. 2,62 |
+| LightGBM pooled P50 | Wildan | 50,0 | 33,4 | −27,2 | 0,84 s.d. 3,53 |
+| Rata-rata 4 minggu (baseline) | – | 51,8 | 27,4 | −2,7 | 3,61 s.d. 4,64 |
+| Batas kira-kira di data ini (laju sebenarnya diketahui) | – | ≈46,7 | ≈12,1 | – | – |
+
+Hibrida *blending* (hybrid-v2) tidak ada di tabel ini karena hanya bisa meramal 1 minggu ke depan. Hasilnya dengan
+cara ujinya sendiri ada di bawah.
+
+**Model Wildan: LightGBM pooled kuantil**
+
+- Angka 46,4% di notebook berasal dari ramalan **1 minggu ke depan**: fitur lag di data uji dihitung dari penjualan
+  aktual minggu sebelumnya. Layanan harus meramal 12 minggu sekaligus tanpa tahu penjualan di tengah jalan, jadi
+  angka itu tidak bisa dibandingkan langsung dengan backtest 12 minggu.
+- Dengan cara uji notebook itu sendiri (latih sampai minggu ke-39, uji minggu ke-40 sampai 51, 1 minggu ke depan):
+  LightGBM P50 46,4 dengan bias −19,2%, Poisson musiman 45,4 dengan bias −0,2%, baseline rata-rata 4 minggu 49,9.
+  Angka LightGBM dan baseline sama persis dengan notebook, dan cakupan P10–P90 juga sama (87,4%).
+- P50 adalah **median**. Untuk ban yang laku kurang dari 1 per minggu, mediannya 0, sehingga 51% ramalan 12 minggu
+  bernilai tepat 0. Menebak 0 menurunkan WAPE mingguan tetapi membuat total kebutuhan kurang. Poisson musiman yang
+  dipaksa menebak median juga "membaik" ke 43,9, tetapi biasnya menjadi −10,7%, jadi cara ini tidak dipakai.
+- Saat meramal 12 minggu secara rekursif, median dimasukkan lagi sebagai lag, sehingga ramalan turun tiap minggu:
+  dari 82% penjualan aktual di minggu ke-1 sampai 63% di minggu ke-12. Poisson musiman tetap di 98–104%. Pola yang
+  sama terlihat di `prediksi_mingguan_ban.csv` DS: total ramalan turun dari 1.310 ban per minggu (14 Des 2026) ke
+  1.105 (1 Mar 2027), padahal rata-rata musim hujan di data 1.412.
+- Varian yang juga dicoba dengan cara uji 12 minggu: LightGBM P50 dengan cadangan per ukuran ring untuk deret nol
+  (WAPE 50,5, total 33,8) dan LightGBM dengan objektif Poisson (WAPE 52,2, total 24,1, bias −4,6%). Objektif Poisson
+  memperbaiki bias dan total 12 minggu, tetapi WAPE mingguannya lebih buruk, jadi tidak ada varian LightGBM yang
+  menyusul Poisson musiman di data ini.
+
+**Model Dayat 1: hibrida Prophet + Croston (`prediksi_stok.ipynb`)**
+
+- Dengan konfigurasi asli notebook (titik minggu ke-28 dan 40), urutannya sama dengan uji 5 titik: Poisson 47,1,
+  hibrida 48,8, Croston 48,8, LightGBM 49,1, baseline 51,4. Angka hibrida, Croston, LightGBM, dan baseline sama
+  dengan yang dilaporkan notebook.
+- Per segmen yang dibuat notebook (WAPE mingguan / total 12 minggu): di segmen *smooth* hibrida 37,1 / 14,3,
+  LightGBM 36,7 / 16,0, Poisson musiman 34,9 / 11,6; di segmen *intermittent* hibrida 106,7 / 37,9, LightGBM
+  105,4 / 39,4, Poisson musiman 105,8 / 35,3.
+- Cakupan rentang 80% hibrida 81,6%, sudah tepat. Rentang Poisson di layanan dikalibrasi ke sekitar 81%.
+- Penyebab selisih yang ditemukan: musim hujan diset Oktober–Maret, padahal Oktober di data termasuk musim sepi
+  (sekitar 1.106 ban per minggu lawan 1.410 di Nov–Mar), sehingga Prophet kelebihan 5–12% di minggu yang memuat
+  Oktober; Croston meramal datar tanpa musim, sehingga kurang sampai 15% saat masuk musim hujan; alfa Croston dan
+  jenis tren Prophet dipilih dari periode uji itu sendiri (notebook sudah menyebut ini sedikit optimistis); dan
+  LightGBM memberi ramalan positif untuk deret yang tidak pernah laku.
+- Yang patut ditiru dari notebook ini: backtest 12 minggu dari beberapa titik, evaluasi per segmen dan per
+  horizon, uji produk baru, dan rentang 80% yang cakupannya tepat.
+
+**Model Dayat 2: hibrida *blending* (`model_prediksi_stok_hybrid-v2.ipynb`)**
+
+Notebook ini hanya meramal minggu depan, sedangkan kontrak API meminta 12 minggu. Dengan cara ujinya sendiri (latih
+sampai minggu ke-49, uji minggu ke-50 dan 51, lag dari data aktual):
+
+| Model | Pembuat | WAPE (%) | Bias (%) |
+|---|---|---|---|
+| Rata-rata 4 minggu bergulir (baseline notebook) | – | 47,2 | −5,4 |
+| SBA alfa 0,15 | Dayat | 47,3 | −24,7 |
+| LightGBM global | Dayat | 48,9 | −1,3 |
+| Hibrida *blending* (model final) | Dayat | 46,3 | −9,1 |
+| **Poisson musiman** | **Bintang (AE)** | **42,6** | −5,3 |
+
+Uji 2 minggu sangat dipengaruhi kebetulan: pada jendela 2 minggu lain (minggu ke-28 sampai 51), WAPE Poisson
+musiman berkisar 42,2 sampai 50,4 dan selalu lebih baik dari rata-rata 4 minggu. Catatan lain: SBA memakai
+`p_eff = max(p_hat, nol_di_akhir + 1)` sehingga ramalannya kurang sekitar 25%, bobot campuran 0,6/0,4 dan 0,7/0,3
+belum diuji, dan segmen SBC dihitung dari seluruh data termasuk minggu uji.
+
+**Kesimpulan perbandingan**
+
+- Poisson musiman dan metode top-down `model_output` DS seimbang: selisih WAPE mingguan 0,17 poin dan WAPE total
+  12 minggu sama. Alasan memilih Poisson musiman ditulis di atas.
+- Model notebook Wildan dan Dayat lebih buruk dengan selisih yang meyakinkan (rentang 95% tidak memuat nol). Untuk
+  total 12 minggu, yang dipakai menghitung jumlah pesanan, selisihnya 2,7 sampai 17,5 poin.
+- **WAPE mingguan perlu dibaca bersama bias.** Model yang sering menebak terlalu rendah tampak bagus di WAPE
+  mingguan, tetapi membuat jumlah pesanan kurang.
+- Semua model sudah dekat dengan batas kira-kira di data ini (≈46,7). Batas ini dihitung dengan memberi tahu laju
+  sebenarnya tiap deret (ditaksir dari seluruh 52 minggu). Total penjualan semua ban per minggu hampir tetap
+  (koefisien variasi 3,7% di musim hujan dan 2,6% di musim kemarau), dan setelah musim dikeluarkan sebarannya hampir
+  persis Poisson (rasio ragam terhadap rata-rata 0,975, autokorelasi lag-1 −0,02). Bentuk data ini memang cocok
+  untuk Poisson musiman, jadi perbandingan perlu diulang setelah aplikasi mengumpulkan transaksi sungguhan.
+
 ## Pengujian pada data yang disisihkan
 
 Pengujian memakai backtest dengan titik awal bergulir (*rolling origin*):
@@ -269,7 +423,9 @@ Pengujian memakai backtest dengan titik awal bergulir (*rolling origin*):
 - Fungsi model hanya menerima matriks riwayat sampai titik prediksi, jadi data masa depan tidak bisa bocor
   (`asah_ai/model.py`).
 
-Metriknya sesuai jenis tugas, yaitu peramalan jumlah:
+Metriknya sesuai jenis tugas, yaitu peramalan jumlah. F1-score (klasifikasi) dan precision@k (rekomendasi) tidak
+cocok di sini. MAPE juga tidak dipakai sebagai metrik utama karena tidak terdefinisi di minggu tanpa penjualan, jadi
+dipakai WAPE, WAPE total 12 minggu, bias, dan cakupan rentang:
 
 | Uji | Hasil Poisson musiman |
 |---|---|
@@ -347,8 +503,18 @@ perbandingannya adil: setiap model diuji dengan setelan terbaiknya.
 
 ## Keseimbangan data
 
-Tugas ini peramalan jumlah, bukan klasifikasi, jadi tidak ada kelas yang perlu diseimbangkan. Padanannya adalah
-banyaknya minggu tanpa penjualan (47,6%) dan banyaknya ban yang jarang laku. Ini ditangani tanpa oversampling
+Tugas ini peramalan jumlah, bukan klasifikasi, jadi tidak ada label kelas. Yang diperiksa adalah padanannya:
+seberapa timpang sebaran data antarkelompok di dataset DS.
+
+| Kelompok | Jumlah | Porsi |
+|---|---|---|
+| Minggu tanpa penjualan | 16.489 dari 34.632 baris | 47,6% |
+| Pasangan ban-cabang laku ≥ 2 per minggu | 162 dari 666 | 24,3% |
+| Pasangan laku 0,5–2 per minggu | 214 dari 666 | 32,1% |
+| Pasangan laku < 0,5 per minggu | 290 dari 666 | 43,5% |
+| Penjualan cabang BTU : KRG | 69,8% : 30,2% | – |
+
+Datanya memang timpang: hampir separuh minggu bernilai nol dan ban jarang laku paling banyak. Ini ditangani tanpa oversampling
 atau undersampling, karena keduanya akan mengubah volume penjualan yang justru ingin diprediksi:
 
 - Sebaran Poisson memodelkan minggu nol secara wajar, jadi minggu nol tidak perlu dibuang atau diberi bobot khusus.
@@ -493,7 +659,59 @@ Catatan jujur dari uji ini:
   mengaitkan musim hujan secara longgar, misalnya *"habis 7 Jan karena musim hujan"*. Kalimat seperti ini tetap benar
   angkanya, jadi dibiarkan.
 
-**Uji menyeluruh dengan aplikasi** (Colab: MySQL 8, aplikasi Next.js dari branch ini, layanan AI, dan Gemini
+## Integrasi dengan aplikasi BejoStock
+
+**Alur di aplikasi.** Prediksi diperbarui saat pemilik menekan **Perbarui prediksi** di halaman Forecasting, atau
+otomatis lewat jadwal mingguan `POST /api/forecasting/perbarui` (contoh crontab Senin pukul 02.00 WIB ada di README
+aplikasi; jadwal ini dipasang di server tim).
+
+```
+halaman Forecasting / jadwal Senin
+        │
+        ▼
+back-end Next.js ── ambil riwayat 52 minggu, stok, dan produk dari MySQL
+        │
+        ├── GET  /v1/kesehatan  ┐
+        ├── GET  /v1/model      ├── layanan AI (container asah-ai) ──▶ Gemini API (hanya fakta angka)
+        └── POST /v1/prediksi   ┘
+        │
+        ▼
+validasi jawaban dengan Joi (jawaban-ai.ts), lalu simpan:
+  model_forecast       versi model dan metrik (WAPE, MAPE, baseline)
+  prediksi_mingguan    prediksi tiap minggu beserta batas bawah dan atas rentang 80%
+  rekomendasi_restock  saran jumlah, tenggat, dan penjelasan_ai
+        │
+        ▼
+halaman Forecasting: grafik, tabel rekomendasi, dan rincian dengan kotak "Penjelasan AI"
+```
+
+- Gemini dipanggil oleh layanan AI di server, tidak pernah dari browser. `GEMINI_API_KEY` hanya ada di env
+  container `asah-ai`; aplikasi Next.js tidak membutuhkannya.
+- Penjelasan disimpan bersama rekomendasinya di kolom `penjelasan_ai`, jadi riwayat hasil AI generatif tetap ada
+  walau prediksi diperbarui minggu berikutnya.
+- Di rincian rekomendasi, kotak **Penjelasan AI** diberi label *"Dibuat otomatis oleh AI"* dan catatan *"Ini saran,
+  bukan keputusan. Cek lagi angka di atas sebelum memesan."*, supaya pemilik tahu kalimatnya dibuat mesin dan tetap
+  memeriksa angkanya.
+
+**Pesan yang dilihat pengguna.** Back-end (`src/features/forecasting/layanan-ai.ts`) mengubah setiap kegagalan
+menjadi pesan berbahasa Indonesia, dan prediksi lama tetap tampil:
+
+| Kejadian | Yang dilihat pemilik |
+|---|---|
+| Data belum bisa diproses, misalnya aplikasi baru tanpa penjualan (`400`/`422`) | "Prediksi gagal diperbarui – Layanan AI menolak data prediksi." |
+| `AI_URL` atau `AI_API_KEY` belum diatur di aplikasi | "Alamat atau kunci layanan AI belum diatur." |
+| Kunci layanan salah (`401`) | "Kunci layanan AI ditolak. Periksa AI_API_KEY." |
+| Layanan galat (`500`) | "Layanan AI sedang bermasalah. Coba lagi nanti." |
+| Layanan mati atau tidak terhubung | "Layanan AI tidak dapat dihubungi. Coba lagi nanti." |
+| Layanan tidak menjawab dalam 120 detik | "Layanan AI tidak menjawab dalam 120 detik." |
+| Jawaban tidak sesuai kontrak | "Jawaban layanan AI tidak sesuai kontrak. Prediksi lama tetap tersedia." |
+| Gemini lambat, kuota habis, atau galat | tidak ada pesan galat: rekomendasi tetap tersimpan dengan penjelasan templat, dan alasannya dicatat di log back-end lewat `peringatan` |
+
+Kegagalan Gemini sengaja tidak ditampilkan sebagai galat, karena angka rekomendasinya tetap benar dan pemilik tetap
+mendapat penjelasan. Untuk aplikasi yang baru mulai, pesan "menolak data" masih umum; menampilkan `galat.pesan` dari
+layanan ("Belum ada penjualan…") sudah diusulkan ke FS.
+
+**Uji menyeluruh** (Colab: MySQL 8, aplikasi Next.js dari branch ini, layanan AI, dan Gemini
 sungguhan):
 
 - Typecheck, lint, dan `npm test` aplikasi lulus (370 tes, termasuk tes MySQL). Build produksi lulus.
@@ -507,6 +725,20 @@ sungguhan):
   hari ini + floor(stok / laju harian)).
 
 ## REST API
+
+**Kesepakatan kontrak dengan FS.** Kontrak ditulis lebih dulu oleh FS (Andrew) sebagai usulan v1 di
+`KONTRAK-API-AI.md` (11 Des 2026), lalu layanan ini dibangun mengikuti kontrak itu: alamat, format permintaan dan
+jawaban, header kunci, dan kode galat. Poin yang masih terbuka dijawab AE di kontrak yang sama:
+
+1. Horizon 12 minggu dan rentang 80% dipakai apa adanya.
+2. Tempat melatih model: pemilihan model dan setelan dilakukan terpisah lewat backtest, dan `versi_model` tetap
+   selama satu rilis. Laju jual tiap ban dihitung ulang dari riwayat di setiap permintaan karena ringan
+   (0,5–1,1 detik dengan 1 vCPU).
+3. Isi `penjelasan`: disepakati tim 20 Des 2026 ditulis Gemini API dengan templat sebagai cadangan. Bentuk jawaban
+   tidak berubah.
+
+Kecocokan dengan kontrak diuji dua kali: oleh tes otomatis di repo ini, dan dengan validator Joi milik back-end
+(`jawaban-ai.ts`) dalam 5 skenario data.
 
 Kontraknya ada di `KONTRAK-API-AI.md`. Semua alamat membutuhkan header `X-Api-Key` yang isinya sama dengan env
 `AI_API_KEY`. Ini kunci bersama antara back-end dan layanan ini, bukan kunci API layanan AI pihak luar.
@@ -631,6 +863,7 @@ Tes dan backtest juga bisa dijalankan di Google Colab tanpa memasang apa pun di 
 | LightGBM | kandidat pembanding (hanya backtest) | https://lightgbm.readthedocs.io |
 | statsmodels (SARIMAX), Prophet | meniru metode DS sebagai kandidat pembanding (hanya backtest) | https://www.statsmodels.org, https://facebook.github.io/prophet |
 | Notebook dan `model_output/` tim DS | metode pembanding SARIMA, Prophet, LightGBM total + porsi | repo `muchammadwr/capstone-project-bejoban` |
+| Notebook Wildan (`notebook-wildan`) dan notebook Dayat (`prediksi_stok.ipynb`, `model_prediksi_stok_hybrid-v2.ipynb`) | model pembanding dari anggota tim DS, diuji ulang dengan cara uji layanan | repo `muchammadwr/capstone-project-bejoban` dan notebook Colab Dayat (dibagikan di tim, tidak disalin ke repo ini) |
 | scikit-learn | tidak dipanggil langsung; di macOS menyediakan libomp untuk LightGBM (hanya backtest) | https://scikit-learn.org |
 | pytest, HTTPX | pengujian | https://docs.pytest.org, https://www.python-httpx.org |
 | uv | pengelola paket dan lockfile | https://docs.astral.sh/uv |
@@ -655,6 +888,7 @@ ai/
 │   ├── data.py        membaca CSV untuk backtest
 │   └── backtest.py    perbandingan model, menulis laporan/ dan model_terpasang.json
 ├── laporan/           hasil_backtest.md dan .csv (dibuat otomatis)
+├── colab/             notebook untuk menjalankan tes dan uji Gemini di Google Colab
 ├── contoh/            contoh permintaan tanpa data toko
 ├── tests/             115 tes
 ├── Dockerfile
