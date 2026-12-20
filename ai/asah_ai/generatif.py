@@ -4,9 +4,13 @@ Alur:
 1. Model Poisson musiman menghitung prediksi dan restock seperti biasa. Angkanya tidak berubah.
 2. Fakta tiap rekomendasi (angka dan tanggal yang sudah jadi) dikirim ke Gemini berkelompok, memakai
    prompt terstruktur: aturan di SISTEM, contoh few-shot di CONTOH, dan skema JSON untuk jawabannya.
-3. Setiap kalimat dari Gemini diperiksa oleh `periksa`: panjang, tidak memuat angka di luar fakta,
-   dan menyebut isi wajib (jumlah pesan dan tenggat, atau bahwa belum perlu pesan).
-4. Kalau Gemini tidak diatur, lambat, kuotanya habis, galat, atau kalimatnya tidak lolos pemeriksaan,
+3. Gemini tidak menulis angka stok, jumlah pesan, dan batas minimum. Ia menulis penanda {stok}, {saran}, dan
+   {batas}, lalu `isi_penanda` yang mengisi angkanya. Kalimat yang masih memuat angka mentah selain laju jual,
+   tanggal, lama kirim, dan riwayat ditolak, supaya angka stok dan angka pesan tidak bisa tertukar.
+4. Kalimat yang sudah diisi diperiksa oleh `periksa`: panjang, tidak memuat angka di luar fakta, angka setelah kata
+   "stok" dan "pesan" sesuai, dan menyebut isi wajib (jumlah pesan dan tenggat, atau bahwa belum perlu pesan, serta
+   batas minimum kalau itu alasan memesan).
+5. Kalau Gemini tidak diatur, lambat, kuotanya habis, galat, atau kalimatnya tidak lolos pemeriksaan,
    rekomendasi itu tetap memakai penjelasan templat dari restock.py, dan alasannya ditulis di `peringatan`.
 
 Yang dikirim ke Gemini hanya angka dan tanggal, tanpa kode produk, merek, harga, atau data pelanggan,
@@ -26,11 +30,11 @@ from datetime import date
 from typing import Protocol
 
 from .model import BULAN_RAMAI
-from .restock import kalimat_laku, tanggal_pendek
+from .restock import BULAN, kalimat_laku, tanggal_pendek
 
 log = logging.getLogger("asah_ai.generatif")
 
-VERSI_PROMPT = "penjelasan-v2"
+VERSI_PROMPT = "penjelasan-v4"
 MODEL_BAWAAN = "gemini-3.1-flash-lite"   # punya tier gratis; bisa diganti lewat env GEMINI_MODEL
 PANJANG_MIN, PANJANG_MAKS = 20, 300      # batas atas dari kontrak (penjelasan <= 300 karakter)
 BATAS_DETIK_BAWAAN = 45.0                # back-end menunggu 120 detik untuk seluruh POST /v1/prediksi
@@ -51,6 +55,8 @@ Masukan berupa daftar JSON. Setiap butir berisi fakta yang sudah dihitung oleh m
 - lead_time_hari: lama kiriman datang dalam hari.
 - musim: musim saat ini menurut model.
 - riwayat_minggu: hanya ada kalau riwayat penjualan masih pendek.
+- batas_minimum: hanya ada kalau saran_jumlah ditentukan oleh batas minimum stok yang diatur toko, bukan oleh
+  perkiraan penjualan.
 
 Aturan menulis:
 1. Bahasa Indonesia sehari-hari yang sopan dan jelas, 1 sampai 2 kalimat, paling panjang 220 karakter.
@@ -58,16 +64,22 @@ Aturan menulis:
 2. Pakai hanya angka dan tanggal yang ada di fakta, tulis persis seperti di fakta. Jangan menghitung,
    membulatkan, atau menambah angka baru. Salin laku apa adanya: "1 pcs tiap 3 minggu" jangan diubah
    menjadi desimal seperti 0,3 pcs per minggu.
-3. Kalau saran_jumlah lebih dari 0, sebut jumlahnya dan pesan_paling_lambat.
+3. Kalau saran_jumlah lebih dari 0, sebut jumlah pesan dengan penanda {saran} dan sebut pesan_paling_lambat.
 4. Kalau saran_jumlah 0, katakan belum perlu pesan.
 5. Boleh menyebut musim hujan sebagai alasan penjualan lebih ramai kalau musim berisi musim hujan.
 6. Kalau ada riwayat_minggu, sebut bahwa riwayatnya masih pendek sehingga angkanya masih kasar, termasuk saat
    stok kosong.
 7. Jangan menyebut merek, harga, atau nama orang. Jangan memakai format markdown.
+8. Kalau ada batas_minimum, katakan bahwa pesanan itu untuk menjaga batas minimum stok dan tulis angkanya dengan
+   penanda {batas}. Jangan memberi alasan lain seperti penjualan ramai.
+9. Jangan menulis angka stok, saran_jumlah, atau batas_minimum. Tulis penanda {stok}, {saran}, dan {batas} di
+   tempatnya, misalnya "stok tinggal {stok} pcs" dan "pesan {saran} pcs"; program yang mengisi angkanya. Angka laku,
+   tanggal, lead_time_hari, dan riwayat_minggu ditulis persis seperti di fakta, atau dengan penanda {laku},
+   {habis}, {tenggat}, {lead}, dan {riwayat}.
 
 Jawab dengan JSON {"hasil": [{"id": ..., "penjelasan": "..."}]} berisi tepat satu butir untuk setiap id."""
 
-# Contoh few-shot. Setiap jawaban contoh harus lolos `periksa` (dites di tests/test_generatif.py).
+# Contoh few-shot. Setiap jawaban contoh harus lolos `terima` (dites di tests/test_generatif.py).
 CONTOH = [
     ([
         {"id": 0, "laku": "sekitar 3 pcs per minggu", "stok": 2, "perkiraan_habis": "17 Des", "saran_jumlah": 6,
@@ -77,9 +89,9 @@ CONTOH = [
         {"id": 2, "laku": "hampir tidak pernah laku", "stok": 0, "perkiraan_habis": None, "saran_jumlah": 0,
          "pesan_paling_lambat": None, "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai"},
     ], [
-        {"id": 0, "penjelasan": "Musim hujan membuat ban ini laku sekitar 3 pcs per minggu, sedangkan stok tinggal 2 dan "
-                                "diperkirakan habis 17 Des. Pesan 6 pcs hari ini karena kiriman butuh 5 hari."},
-        {"id": 1, "penjelasan": "Ban ini jarang laku, sekitar 1 pcs tiap 9 minggu, dan stok 3 pcs masih cukup lama. "
+        {"id": 0, "penjelasan": "Musim hujan membuat ban ini laku sekitar 3 pcs per minggu, sedangkan stok tinggal {stok} dan "
+                                "diperkirakan habis 17 Des. Pesan {saran} pcs hari ini karena kiriman butuh 5 hari."},
+        {"id": 1, "penjelasan": "Ban ini jarang laku, sekitar 1 pcs tiap 9 minggu, dan stok {stok} pcs masih cukup lama. "
                                 "Belum perlu pesan."},
         {"id": 2, "penjelasan": "Stok sedang kosong, tetapi ban ini hampir tidak pernah laku, jadi belum perlu pesan."},
     ]),
@@ -90,10 +102,17 @@ CONTOH = [
          "pesan_paling_lambat": "hari ini", "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai",
          "riwayat_minggu": 5},
     ], [
-        {"id": 0, "penjelasan": "Laku sekitar 1,4 pcs per minggu, jadi stok 4 pcs diperkirakan habis 8 Jan. Pesan 3 pcs "
+        {"id": 0, "penjelasan": "Laku sekitar 1,4 pcs per minggu, jadi stok {stok} pcs diperkirakan habis 8 Jan. Pesan {saran} pcs "
                                 "paling lambat 29 Des. Riwayat baru 3 minggu, jadi angka ini masih kasar."},
-        {"id": 1, "penjelasan": "Stok sedang kosong dan ban ini jarang laku, sekitar 1 pcs tiap 4 minggu. Pesan 2 pcs "
+        {"id": 1, "penjelasan": "Stok sedang kosong dan ban ini jarang laku, sekitar 1 pcs tiap 4 minggu. Pesan {saran} pcs "
                                 "hari ini. Riwayat baru 5 minggu, jadi angkanya masih kasar."},
+    ]),
+    ([
+        {"id": 0, "laku": "hampir tidak pernah laku", "stok": 1, "perkiraan_habis": None, "saran_jumlah": 3,
+         "pesan_paling_lambat": "hari ini", "lead_time_hari": 5, "musim": "musim biasa", "batas_minimum": 3},
+    ], [
+        {"id": 0, "penjelasan": "Ban ini hampir tidak pernah laku, tetapi stok tinggal {stok} pcs dan batas minimum stoknya "
+                                "{batas} pcs. Pesan {saran} pcs hari ini untuk menjaga batas minimum itu."},
     ]),
 ]
 
@@ -221,6 +240,8 @@ def fakta_rekomendasi(r: dict, laju: float, stok: int, lead: int, hari_ini: date
     }
     if minggu_riwayat < riwayat_pendek:
         fakta["riwayat_minggu"] = int(minggu_riwayat)
+    if r.get("karena_minimum"):
+        fakta["batas_minimum"] = int(r["batas_minimum"])
     return fakta
 
 
@@ -229,6 +250,42 @@ _RIBUAN = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
 _TERLARANG = re.compile(r"https?://|www\.|[*#`_]{1,}|\b(?:the|and|stock|order|please|week|should)\b", re.I)
 _BELUM = ("belum perlu", "tidak perlu", "belum usah", "tidak usah", "belum saatnya")
 _KASAR = ("kasar", "pendek", "perkiraan awal", "belum akurat")
+_KLAUSA = re.compile(r"[.;:!?](?:\s+|$)|,\s+")  # koma di dalam angka (1,4) tidak memisahkan klausa
+_TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_]+")
+_SATUAN_WAKTU = {b.lower() for b in BULAN} | {"hari", "minggu", "bulan"}
+_HENTI = {"dan", "tetapi", "tapi", "sedangkan", "karena", "padahal", "namun", "jadi", "sehingga", "laku",
+          "batas", "minimum", "minimal", "kosong", "habis", "dengan", "penjualan", "terjual"}
+
+
+def _angka_setelah(teks: str, cocok, jendela: int) -> list[str]:
+    """Angka pertama setelah setiap kata kunci, dalam klausa yang sama.
+
+    Tanggal dan lama waktu (17 Des, 5 hari) dilewati. Pencarian berhenti di kata penghubung, supaya
+    "stok kosong dan laku 3 pcs" tidak membaca 3 sebagai stok.
+    """
+    hasil = []
+    for klausa in _KLAUSA.split(teks.lower()):
+        token = _TOKEN.findall(klausa)
+        for i, kata in enumerate(token):
+            if not cocok(kata, token[i + 1] if i + 1 < len(token) else ""):
+                continue
+            for j in range(i + 1, min(len(token), i + 1 + jendela)):
+                if token[j] in _HENTI:
+                    break
+                if token[j][0].isdigit():
+                    if j + 1 < len(token) and token[j + 1] in _SATUAN_WAKTU:
+                        continue
+                    hasil.append(_angka(token[j]).pop())
+                    break
+    return hasil
+
+
+def _angka_stok(teks: str) -> list[str]:
+    return _angka_setelah(teks, lambda k, lanjut: k in ("stok", "sisa", "tersisa") and lanjut not in _HENTI, 5)
+
+
+def _angka_pesan(teks: str) -> list[str]:
+    return _angka_setelah(teks, lambda k, lanjut: "pesan" in k, 7)
 
 
 def _angka(teks: str) -> set[str]:
@@ -253,6 +310,11 @@ def periksa(teks: object, fakta: dict) -> str | None:
     angka = _angka(teks)
     if not angka <= boleh:  # ada angka karangan
         return None
+    # Angka yang ada di fakta tetapi di tempat yang salah, misalnya stok dan saran tertukar.
+    if any(a != str(fakta["stok"]) for a in _angka_stok(teks)):
+        return None
+    if any(a != str(fakta["saran_jumlah"]) for a in _angka_pesan(teks)):
+        return None
     kecil = teks.lower()
     if fakta["saran_jumlah"] > 0:
         tenggat = fakta["pesan_paling_lambat"]
@@ -264,7 +326,63 @@ def periksa(teks: object, fakta: dict) -> str | None:
         return None
     if "riwayat_minggu" in fakta and not any(k in kecil for k in _KASAR):
         return None
+    if "batas_minimum" in fakta and (not ("minimum" in kecil or "minimal" in kecil)
+                                     or str(fakta["batas_minimum"]) not in angka):
+        return None
     return teks
+
+
+# Wajib untuk stok, saran, dan batas. Penanda fakta lain boleh dipakai Gemini dan juga diisi dari fakta.
+PENANDA = {"stok": "stok", "saran": "saran_jumlah", "batas": "batas_minimum", "laku": "laku",
+           "habis": "perkiraan_habis", "tenggat": "pesan_paling_lambat", "lead": "lead_time_hari",
+           "riwayat": "riwayat_minggu"}
+_PENANDA = re.compile(r"\{([^{}]*)\}")
+
+
+def _angka_mentah_yang_boleh(fakta: dict) -> list[re.Pattern]:
+    """Angka yang boleh ditulis Gemini apa adanya: laju jual, tanggal, lama kirim, dan riwayat."""
+    sebelum = r"(?<![\d,.])"
+    pola = []
+    laju = re.search(r"(\d+(?:,\d+)?) pcs per minggu", fakta["laku"])
+    if laju:
+        pola.append(sebelum + re.escape(laju.group(1)) + r"\s*(?:pcs\s*)?(?:per\s*minggu|/\s*minggu|seminggu|tiap\s*minggu)")
+    jarang = re.search(r"1 pcs tiap (\d+) minggu", fakta["laku"])
+    if jarang:
+        pola.append(sebelum + r"1\s*pcs\s*tiap\s*" + jarang.group(1) + r"\s*minggu")
+    for kunci in ("perkiraan_habis", "pesan_paling_lambat"):
+        if fakta.get(kunci) and fakta[kunci] != "hari ini":
+            pola.append(sebelum + re.escape(fakta[kunci]) + r"\b")
+    pola.append(sebelum + str(fakta["lead_time_hari"]) + r"\s*hari\b")
+    if "riwayat_minggu" in fakta:
+        pola.append(sebelum + str(fakta["riwayat_minggu"]) + r"\s*minggu\b")
+    return [re.compile(p, re.I) for p in pola]
+
+
+def isi_penanda(teks: object, fakta: dict) -> str | None:
+    """Mengisi {stok}, {saran}, dan {batas} dengan angka dari fakta.
+
+    None kalau ada penanda yang tidak dikenal, atau masih ada angka mentah selain laju jual, tanggal, lama kirim,
+    dan riwayat. Angka stok, jumlah pesan, dan batas minimum hanya boleh datang dari program.
+    """
+    if not isinstance(teks, str):
+        return None
+    nama = _PENANDA.findall(teks)
+    if any(n not in PENANDA or fakta.get(PENANDA[n]) is None for n in nama):
+        return None
+    sisa = _PENANDA.sub(" ", teks)
+    if "{" in sisa or "}" in sisa:
+        return None
+    for pola in _angka_mentah_yang_boleh(fakta):
+        sisa = pola.sub(" ", sisa)
+    if re.search(r"\d", sisa):
+        return None
+    return _PENANDA.sub(lambda m: str(fakta[PENANDA[m.group(1)]]), teks)
+
+
+def terima(teks: object, fakta: dict) -> str | None:
+    """Kalimat Gemini yang siap dipakai, atau None kalau harus memakai templat."""
+    terisi = isi_penanda(teks, fakta)
+    return None if terisi is None else periksa(terisi, fakta)
 
 
 def kunci_cache(model: str, fakta: dict) -> str:
@@ -346,7 +464,7 @@ def tulis_penjelasan(fakta: list[dict], prioritas: list[int], g: Generatif) -> t
                     if isinstance(b, dict) and isinstance(b.get("id"), int) and 0 <= b["id"] < len(kelompok):
                         per_id.setdefault(b["id"], b.get("penjelasan"))
                 for n, i in enumerate(kelompok):
-                    teks = periksa(per_id.get(n), fakta[i])
+                    teks = terima(per_id.get(n), fakta[i])
                     if teks is None:
                         gagal["ditolak"] += 1
                     else:

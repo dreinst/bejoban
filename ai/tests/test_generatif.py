@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from asah_ai import generatif as gen
 from asah_ai.api import buat_app
 from asah_ai.generatif import (CONTOH, SISTEM, Generatif, KuotaHabis, fakta_rekomendasi, generatif_dari_env,
-                               periksa, pesan_peringatan, tulis_penjelasan)
+                               isi_penanda, periksa, pesan_peringatan, terima, tulis_penjelasan)
 from asah_ai.layanan import Permintaan, proses
 from test_layanan import INFO, KUNCI, SENIN_0200_WIB, VERSI, permintaan
 
@@ -21,12 +21,12 @@ BELUM = {"laku": "jarang, sekitar 1 pcs tiap 7 minggu", "stok": 6, "perkiraan_ha
 
 
 def kalimat_benar(f: dict) -> str:
-    """Kalimat yang memenuhi semua aturan untuk fakta f, seperti jawaban Gemini yang baik."""
+    """Kalimat yang memenuhi semua aturan untuk fakta f, seperti jawaban Gemini yang baik (memakai penanda)."""
     kasar = " Riwayat masih pendek, jadi angkanya masih kasar." if "riwayat_minggu" in f else ""
     if f["saran_jumlah"]:
         kapan = f["pesan_paling_lambat"] if f["pesan_paling_lambat"] == "hari ini" else f"paling lambat {f['pesan_paling_lambat']}"
-        return f"Laku {f['laku']} dan stok tinggal {f['stok']} pcs. Pesan {f['saran_jumlah']} pcs {kapan}.{kasar}"
-    return f"Laku {f['laku']} dan stok {f['stok']} pcs masih cukup. Belum perlu pesan.{kasar}"
+        return f"Laku {f['laku']} dan stok tinggal {{stok}} pcs. Pesan {{saran}} pcs {kapan}.{kasar}"
+    return f"Laku {f['laku']} dan stok {{stok}} pcs masih cukup. Belum perlu pesan.{kasar}"
 
 
 class Palsu:
@@ -58,17 +58,18 @@ def test_contoh_few_shot_lolos_pemeriksaan_dan_mencakup_semua_jenis():
     for masukan, keluaran in CONTOH:
         assert [b["id"] for b in masukan] == [b["id"] for b in keluaran]
         for f, k in zip(masukan, keluaran):
-            assert periksa(k["penjelasan"], f) == k["penjelasan"]
+            assert terima(k["penjelasan"], f) == isi_penanda(k["penjelasan"], f) is not None
             jenis.add("pesan hari ini" if f["pesan_paling_lambat"] == "hari ini" else
                       "pesan nanti" if f["saran_jumlah"] else "belum perlu")
             jenis |= {"riwayat pendek"} if "riwayat_minggu" in f else set()
             jenis |= {"musim hujan"} if "hujan" in f["musim"] else set()
-    assert jenis == {"pesan hari ini", "pesan nanti", "belum perlu", "riwayat pendek", "musim hujan"}
+            jenis |= {"batas minimum"} if "batas_minimum" in f else set()
+    assert jenis == {"pesan hari ini", "pesan nanti", "belum perlu", "riwayat pendek", "musim hujan", "batas minimum"}
 
 
 def test_prompt_sistem_menyebut_semua_fakta_dan_aturan_utama():
     for kunci in ("laku", "stok", "perkiraan_habis", "saran_jumlah", "pesan_paling_lambat", "lead_time_hari",
-                  "musim", "riwayat_minggu"):
+                  "musim", "riwayat_minggu", "batas_minimum"):
         assert f"- {kunci}:" in SISTEM
     assert "Jangan menghitung" in SISTEM and "Bahasa Indonesia" in SISTEM and '"hasil"' in SISTEM
 
@@ -356,3 +357,107 @@ def test_contoh_few_shot_mencakup_stok_kosong_dengan_riwayat_pendek():
     assert any(b["stok"] == 0 and "riwayat_minggu" in b and b["saran_jumlah"] > 0 for b in masukan)
     assert any("tiap" in b["laku"] and b["saran_jumlah"] > 0 for b in masukan)
     assert any(b["stok"] == 0 and b["saran_jumlah"] == 0 for b in masukan)  # dulu dijawab "Belum perlu pesan." saja
+
+
+# ---------------------------------------------------------------- koreksi review FS (PR #32)
+
+TERTUKAR = PESAN | {"stok": 2, "saran_jumlah": 6, "perkiraan_habis": None, "pesan_paling_lambat": "hari ini"}
+
+
+def test_angka_stok_dan_pesan_yang_tertukar_ditolak():
+    assert periksa("Laku sekitar 2,5 pcs per minggu. Stok masih 6 pcs, pesan 2 pcs hari ini.", TERTUKAR) is None
+    assert periksa("Laku sekitar 2,5 pcs per minggu. Stok masih 2 pcs, pesan 6 pcs hari ini.", TERTUKAR)
+
+
+@pytest.mark.parametrize("teks", [
+    "Laku sekitar 2,5 pcs per minggu dan stok tinggal 1, jadi pesan paling lambat 15 Des sebanyak 4 pcs.",
+    "Sisa stok 1 pcs habis 16 Des karena laku sekitar 2,5 pcs per minggu. Pesan 4 pcs paling lambat 15 Des.",
+    "Laku sekitar 2,5 pcs per minggu, stok 1 pcs. Pesan paling lambat 15 Des, sebanyak 4 pcs, karena kiriman 5 hari.",
+])
+def test_susunan_kalimat_yang_wajar_tetap_lolos(teks):
+    assert periksa(teks, PESAN) == teks
+
+
+@pytest.mark.parametrize("teks", [
+    "Laku sekitar 2,5 pcs per minggu dan stok tinggal 4. Pesan 1 pcs paling lambat 15 Des.",
+    "Laku sekitar 2,5 pcs per minggu. Sisa 4 pcs, jadi pesan 4 pcs paling lambat 15 Des.",
+    "Stok 1 pcs habis 16 Des. Pesan paling lambat 15 Des sebanyak 1 pcs, padahal perlu 4 pcs.",
+])
+def test_angka_di_tempat_yang_salah_ditolak(teks):
+    assert periksa(teks, PESAN) is None
+
+
+MINIMUM = {"laku": "hampir tidak pernah laku", "stok": 2, "perkiraan_habis": None, "saran_jumlah": 1,
+           "pesan_paling_lambat": "hari ini", "lead_time_hari": 5, "musim": "musim biasa", "batas_minimum": 2}
+
+
+def test_saran_karena_batas_minimum_wajib_menyebut_batasnya():
+    tanpa = "Ban ini hampir tidak pernah laku dan stok 2 pcs cukup untuk beberapa bulan. Pesan 1 pcs hari ini."
+    dengan = ("Ban ini hampir tidak pernah laku, tetapi batas minimum stoknya 2 pcs. Pesan 1 pcs hari ini supaya stok "
+              "tidak turun di bawah batas minimum.")
+    assert periksa(tanpa, MINIMUM) is None
+    assert periksa(dengan, MINIMUM) == dengan
+
+
+def test_fakta_batas_minimum_hanya_dikirim_kalau_menjadi_alasan():
+    r = {"saran_jumlah": 1, "saran_tanggal": date(2026, 12, 14), "habis": None, "karena_minimum": True,
+         "batas_minimum": 2}
+    assert fakta_rekomendasi(r, 0.001, 2, 5, date(2026, 12, 14), 52)["batas_minimum"] == 2
+    assert "batas_minimum" not in fakta_rekomendasi(r | {"karena_minimum": False}, 3.0, 0, 5, date(2026, 12, 14), 52)
+
+
+def test_templat_batas_minimum_juga_lolos_pemeriksaan():
+    from asah_ai.restock import jelaskan
+    r = {"saran_jumlah": 1, "saran_tanggal": date(2026, 12, 14), "habis": None, "karena_minimum": True,
+         "batas_minimum": 2}
+    teks = jelaskan(r, 0.001, 2, 5, date(2026, 12, 14), 52)
+    assert "batas minimum 2 pcs" in teks
+    assert periksa(teks, fakta_rekomendasi(r, 0.001, 2, 5, date(2026, 12, 14), 52)) == teks
+
+
+# ---------------------------------------------------------------- penanda angka (usulan review FS)
+
+def test_penanda_diisi_angka_dari_program():
+    assert terima("Laku sekitar 2,5 pcs per minggu. Stok masih {stok} pcs, pesan {saran} pcs hari ini.", TERTUKAR) == \
+        "Laku sekitar 2,5 pcs per minggu. Stok masih 2 pcs, pesan 6 pcs hari ini."
+
+
+@pytest.mark.parametrize("teks, sebab", [
+    ("Laku sekitar 2,5 pcs per minggu. Stok masih 6 pcs, pesan 2 pcs hari ini.", "angka mentah tertukar"),
+    ("Laku sekitar 2,5 pcs per minggu. Stok masih 2 pcs, pesan 6 pcs hari ini.", "angka mentah walau benar"),
+    ("Laku sekitar 2,5 pcs per minggu, 6 pcs stok tersisa, 2 pcs perlu dipesan hari ini.", "angka sebelum kata kunci"),
+    ("Laku sekitar 2,5 pcs per minggu. Stok masih {saran} pcs, pesan {stok} pcs hari ini.", "penanda tertukar"),
+    ("Laku sekitar 2,5 pcs per minggu, stok {stok} pcs. Pesan {saran} pcs hari ini, harga {harga}.", "penanda asing"),
+    ("Laku sekitar 2,5 pcs per minggu, stok {stok} pcs. Pesan {saran} pcs hari ini, batas {batas}.", "batas tidak ada"),
+    ("Laku sekitar 2,5 pcs per minggu, stok {stok pcs. Pesan {saran} pcs hari ini.", "kurung tidak lengkap"),
+])
+def test_kalimat_tanpa_penanda_atau_penanda_salah_ditolak(teks, sebab):
+    assert terima(teks, TERTUKAR) is None, sebab
+
+
+def test_angka_laku_tanggal_lead_time_dan_riwayat_boleh_mentah():
+    f = PESAN | {"riwayat_minggu": 4}
+    teks = ("Laku 2,5 pcs/minggu dan stok {stok} pcs habis 16 Des. Pesan {saran} pcs paling lambat 15 Des karena "
+            "kiriman 5 hari. Riwayat baru 4 minggu, jadi angkanya masih kasar.")
+    assert terima(teks, f) == teks.replace("{stok}", "1").replace("{saran}", "4")
+
+
+def test_stok_kosong_dengan_laju_jual_tidak_ditolak():
+    """Uji Gemini: "Stok kosong dengan penjualan 0,5 pcs/minggu" pernah ditolak karena 0,5 dibaca sebagai stok."""
+    f = {"laku": "sekitar 0,5 pcs per minggu", "stok": 0, "perkiraan_habis": None, "saran_jumlah": 3,
+         "pesan_paling_lambat": "hari ini", "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai"}
+    teks = "Stok kosong dengan penjualan 0,5 pcs/minggu di musim hujan. Pesan {saran} pcs hari ini."
+    assert terima(teks, f) == teks.replace("{saran}", "3")
+
+
+def test_batas_minimum_ditulis_dengan_penanda():
+    teks = "Ban ini hampir tidak pernah laku, tetapi batas minimum stoknya {batas} pcs. Pesan {saran} pcs hari ini."
+    assert terima(teks, MINIMUM) == teks.replace("{batas}", "2").replace("{saran}", "1")
+    assert terima(teks.replace("{batas}", "2"), MINIMUM) is None
+
+
+def test_penanda_fakta_lain_juga_diisi():
+    teks = "Ban ini laku {laku}, stok {stok} pcs habis {habis}. Pesan {saran} pcs paling lambat {tenggat}, kiriman {lead} hari."
+    assert terima(teks, PESAN) == ("Ban ini laku sekitar 2,5 pcs per minggu, stok 1 pcs habis 16 Des. Pesan 4 pcs paling "
+                                   "lambat 15 Des, kiriman 5 hari.")
+    assert terima("Laku {laku}, stok {stok} pcs. Belum perlu pesan, habis {habis}.", BELUM) is None  # habis null

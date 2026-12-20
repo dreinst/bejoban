@@ -268,3 +268,20 @@ def test_perkiraan_habis_sama_dengan_aplikasi(stok, per_minggu):
 def test_kalimat_laku_tidak_pernah_tiap_1_minggu(laju, teks):
     from asah_ai.restock import kalimat_laku
     assert kalimat_laku(laju) == teks
+
+
+def test_saran_karena_batas_minimum_ditandai_dan_disebut_di_templat():
+    """Review FS: "Hampir tidak pernah laku. Stok 2 pcs cukup untuk beberapa bulan. Pesan 1 pcs" tanpa alasan."""
+    from asah_ai.restock import jelaskan
+    r = restock(2, laju=0.001, batas=2)
+    assert r["saran_jumlah"] > 0 and r["karena_minimum"] and r["batas_minimum"] == 2
+    teks = jelaskan(r, 0.001, 2, 5, MULAI, 52)
+    assert teks.startswith("Hampir tidak pernah laku.") and "batas minimum 2 pcs" in teks
+
+
+def test_saran_karena_penjualan_tidak_menyebut_batas_minimum():
+    from asah_ai.restock import jelaskan
+    r = restock(0, laju=7.0, batas=1)
+    assert r["saran_jumlah"] > 0 and not r["karena_minimum"]
+    assert "minimum" not in jelaskan(r, 7.0, 0, 5, MULAI, 52)
+    assert not restock(50, laju=0.001, batas=2)["karena_minimum"]  # stok cukup, tidak ada pesanan

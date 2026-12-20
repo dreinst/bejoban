@@ -29,12 +29,14 @@ def hitung_restock(prediksi, phi, stok, batas_minimum, lead, mulai: date, hari_i
     # Tanpa batas minimum, barang yang sangat jarang laku boleh kosong tanpa dianggap mendesak.
     batas = batas_minimum[:, None]
     minimum = np.where(batas > 0, np.ceil(kumulatif - 1e-9) + batas, 0)
-    target_per_hari = np.maximum(kuantil(TINGKAT_LAYANAN, kumulatif, phi), minimum)
+    layanan_per_hari = kuantil(TINGKAT_LAYANAN, kumulatif, phi)
+    target_per_hari = np.maximum(layanan_per_hari, minimum)
     tenggat_per_hari = np.maximum(kuantil(TINGKAT_TENGGAT, kumulatif, phi), minimum)
 
     hasil = []
     for i, (s, l) in enumerate(zip(stok, lead)):
         target = int(target_per_hari[i, l + JEDA_HITUNG])
+        saran = max(0, target - int(s))
         kebutuhan = min(ceil(kumulatif[i, l] - 1e-9), target)
         cukup = int((tenggat_per_hari[i, l:] <= s).sum())  # deretnya tidak pernah turun
         # Hari terakhir stok masih cukup, sama dengan perkiraanHabis di aplikasi: hari_ini + floor(stok / laju harian).
@@ -42,7 +44,11 @@ def hitung_restock(prediksi, phi, stok, batas_minimum, lead, mulai: date, hari_i
         hasil.append({
             "prediksi_kebutuhan": kebutuhan,
             "safety_stock": target - kebutuhan,
-            "saran_jumlah": max(0, target - int(s)),
+            "saran_jumlah": saran,
+            # Saran ditentukan batas minimum, bukan perkiraan penjualan. Wajib disebut di penjelasan supaya
+            # "hampir tidak pernah laku ... pesan 1 pcs" tidak terlihat bertentangan.
+            "karena_minimum": bool(saran > 0 and minimum[i, l + JEDA_HITUNG] > layanan_per_hari[i, l + JEDA_HITUNG]),
+            "batas_minimum": int(batas_minimum[i]),
             "saran_tanggal": hari_ini + timedelta(days=max(0, cukup - 1)),
             "habis": hari_ini if s <= 0 else hari_ini + timedelta(days=int(lewat[0]) - 1) if len(lewat) else None,
         })
@@ -87,6 +93,10 @@ def jelaskan(r, laju, stok, lead, hari_ini: date, minggu_riwayat: int) -> str:
         saran = "Belum perlu pesan."
     else:
         kapan = "hari ini" if r["saran_tanggal"] <= hari_ini else f"paling lambat {tanggal_pendek(r['saran_tanggal'])}"
-        saran = f"Pesan {r['saran_jumlah']} pcs {kapan}, karena kiriman butuh sekitar {lead} hari."
+        if r.get("karena_minimum"):
+            saran = (f"Pesan {r['saran_jumlah']} pcs {kapan} supaya stok tidak turun di bawah batas minimum "
+                     f"{r['batas_minimum']} pcs.")
+        else:
+            saran = f"Pesan {r['saran_jumlah']} pcs {kapan}, karena kiriman butuh sekitar {lead} hari."
     baru = f" Riwayat baru {minggu_riwayat} minggu, jadi angka ini masih kasar." if minggu_riwayat < 8 else ""
     return f"{laku} {sisa} {saran}{baru}"[:300]
