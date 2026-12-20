@@ -21,13 +21,22 @@ export const skemaNotaSusulan = Joi.object<NotaSusulan>({
   alasan: Joi.string().trim().min(3).max(100).required(),
 });
 
-export type FilterCariKasir = { cabangId?: number; q?: string; pada?: string; produkId?: number[] };
+export type FilterCariKasir = { cabangId?: number; q?: string; pada?: string; produkId?: number[]; jumlah?: number[] };
 export const skemaCariKasir = Joi.object<FilterCariKasir>({
   cabangId: Joi.number().integer().positive(),
   q: Joi.string().trim().max(80).allow(""),
   pada: waktuSusulan,
   produkId: Joi.array().items(Joi.number().integer().min(1).max(2147483647)).min(1).max(20).unique(),
-}).oxor("q", "produkId");
+  jumlah: Joi.array().items(Joi.number().integer().min(1).max(1000)).min(1).max(20),
+}).oxor("q", "produkId").with("jumlah", "produkId").custom((filter: FilterCariKasir, h) => {
+  if (filter.jumlah && filter.jumlah.length !== filter.produkId?.length) {
+    return h.message({ custom: "Setiap produk keranjang harus punya satu jumlah." });
+  }
+  return filter;
+}).messages({
+  "object.oxor": "Gunakan pencarian kata atau daftar produk keranjang, tidak keduanya.",
+  "object.with": "Jumlah hanya dapat dikirim bersama daftar produk keranjang.",
+});
 
 export type FilterTransaksi = { cabangId?: number; q?: string; halaman: number };
 export const skemaDaftarTransaksi = Joi.object<FilterTransaksi>({

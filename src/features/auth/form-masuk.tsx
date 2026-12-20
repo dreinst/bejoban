@@ -15,11 +15,11 @@ const IKON_GEMBOK =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='darkgray' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E\")";
 const KELAS_ISIAN_BERIKON = "h-11 bg-[length:18px_18px] bg-[position:12px_center] bg-no-repeat pl-10";
 
-/** Lencana servis bengkel: kunci pas abu tua di lingkaran abu muda, cincin putus-putus abu muda seperti stempel. */
+/** Lencana servis bengkel: kunci pas di lingkaran abu, cincin putus-putus abu muda seperti stempel. */
 function EmblemServis() {
   return (
     <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full border-2 border-surface-subtle">
-      <span className="grid size-12 place-items-center rounded-full bg-surface-subtle text-gray-700">
+      <span className="grid size-12 place-items-center rounded-full bg-surface-subtle text-fg-label">
         <Wrench className="size-6" strokeWidth={2.25} />
       </span>
     </span>

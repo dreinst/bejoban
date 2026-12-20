@@ -14,7 +14,7 @@ import {
 } from "../src/lib/api";
 import { formatNomor } from "../src/lib/nomor";
 import { bolehTerima, dengarEvent, kirimEvent, ruangSesi } from "../src/lib/realtime";
-import { bacaAngkaRupiah, bulatkanRupiah, formatRupiah, pisahRibuan } from "../src/lib/rupiah";
+import { apakahRupiahMinus, bacaAngkaRupiah, bulatkanRupiah, formatRupiah, pisahRibuan } from "../src/lib/rupiah";
 import { awalHariWIB, tanggalNomorWIB, tanggalWIB } from "../src/lib/waktu";
 
 // Intl memakai spasi biasa di "Rp 850.000" (kita yang menulis "Rp "), titik sebagai pemisah ribuan.
@@ -67,6 +67,11 @@ describe("isian rupiah", () => {
     // Koma dengan tiga digit sesudahnya tetap pemisah ribuan gaya Inggris.
     assert.equal(bacaAngkaRupiah("1,500"), 1500);
     assert.equal(bacaAngkaRupiah(",00"), undefined);
+  });
+
+  it("apakahRupiahMinus mengenali minus di depan, bukan garis penutup nota", () => {
+    for (const teks of ["-", "-5000", "Rp -5.000", "\u22125000"]) assert.equal(apakahRupiahMinus(teks), true, teks);
+    for (const teks of ["", "5000", "Rp1.500.000,-", "5-000"]) assert.equal(apakahRupiahMinus(teks), false, teks);
   });
 
   it("format lalu baca kembali menghasilkan angka yang sama", () => {

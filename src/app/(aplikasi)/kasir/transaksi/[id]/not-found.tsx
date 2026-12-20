@@ -2,7 +2,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { KepalaHalaman } from "@/features/produk/komponen/keadaan";
 
-/** Pesan yang sama untuk ID salah, nota tidak ada, dan nota di luar akses cabang. */
+/** Pesan detail nota untuk ID salah, nota tidak ada, dan nota di luar akses cabang. */
 export default function NotaTidakDitemukan() {
   return (
     <main className="flex flex-col items-start gap-6 p-4 md:p-8">
