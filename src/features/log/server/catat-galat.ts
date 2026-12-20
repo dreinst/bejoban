@@ -2,6 +2,21 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import type { DetailGalatHttp, MasukanGalatHttp } from "../galat-http";
 
+import { bacaToken, NAMA_COOKIE } from "@/features/auth/token";
+import { alasanTolakAkun, sesiMasihSesuai } from "@/features/auth/peran";
+
+export async function ambilSesi() {
+  const { cookies } = await import("next/headers");
+  const token = await bacaToken((await cookies()).get(NAMA_COOKIE)?.value);
+  if (token.status !== "sah") return null;
+  const { db } = await import("@/lib/db");
+  const akun = await db.pengguna.findUnique({
+    where: { id: token.isi.uid }, select: { peran: true, cabangId: true, aktif: true },
+  });
+  if (!akun || alasanTolakAkun(akun) || !sesiMasihSesuai(token.isi, akun)) return null;
+  return token.isi;
+}
+
 type Lipatan = { sampai: number; id: number | Promise<number> };
 const lipatan = new Map<string, Lipatan>();
 
