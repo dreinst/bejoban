@@ -44,6 +44,7 @@ it("menyaring galat di MySQL sebelum menghitung dan membagi halaman", {
     assert.equal(kedua.baris[0].galatHttp?.status, 499);
     assert.equal((await ambilLog(tx, sesi, { ...filter, status: "5xx" })).meta.total, 3);
     assert.equal((await ambilLog(tx, sesi, { ...filter, jalur: "perbarui" })).meta.total, 2);
+    assert.equal((await ambilLog(tx, sesi, { ...filter, jalur: "perb_rui" })).meta.total, 0);
     assert.equal((await ambilLog(tx, sesi, { ...filter, aksi: "galat_http" })).meta.total, 24);
     const anonim = await ambilLog(tx, sesi, { ...filter, jalur: "/api/v1/log" });
     assert.equal(anonim.meta.total, 1);
