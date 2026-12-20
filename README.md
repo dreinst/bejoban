@@ -237,6 +237,25 @@ set -a && . ./.env && set +a && export DATABASE_URL="$DATABASE_URL_UJI" && \
 Setelah menarik migration baru dari `main`, jalankan lagi `prisma migrate deploy` ke `asah_uji` supaya
 strukturnya tidak tertinggal. Sesuaikan sandi dan port bila `.env` kamu berbeda dari bawaan `docker-compose.yml`.
 
+### Menelusuri galat HTTP di log aktivitas
+
+Sebagai Owner, buka `/log`, pilih **Galat HTTP** pada kolom **Aktivitas**, lalu tekan
+**Tampilkan aktivitas**. Untuk mempersempit hasil, isi **Status HTTP** dengan `4xx`, `5xx`
+atau satu kode seperti `502`. Kolom **Jalur HTTP** menerima sebagian jalur, misalnya
+`forecasting` atau `transaksi/:id`. Gunakan `:id` untuk nomor yang sudah dinormalkan.
+Mengisi status atau jalur saat memilih **Semua aktivitas** juga membatasi hasil ke galat HTTP.
+
+Lencana kuning menandai 4xx dan merah menandai 5xx. Angka di samping lencana menunjukkan
+berapa kali galat terjadi dalam satu catatan. Jumlah hasil pencarian menghitung catatan.
+Kolom **Data terkait** memuat metode, jalur, serta layanan hulu dan durasi jika tersedia.
+**Tidak login** berarti catatan tidak terhubung ke akun. Buka **Lihat rincian** untuk
+membaca pesan dan ID permintaan. **Atur ulang** mengembalikan filter ke bulan berjalan.
+
+API Owner menerima filter yang sama, misalnya
+`GET /api/v1/log?dari=2026-12-01&sampai=2026-12-20&aksi=galat_http&status=5xx&jalur=forecasting`.
+Setiap baris memuat `rincian` dan `galatHttp` (objek untuk galat HTTP yang valid, selain itu
+`null`). Nilai `pengguna` dapat berupa `null`.
+
 ### Memperbarui prediksi lewat layanan AI
 
 Ikuti [kontrak usulan v1](KONTRAK-API-AI.md). Back-end mengambil data dari MySQL, memanggil layanan,
