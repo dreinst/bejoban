@@ -341,7 +341,15 @@ menghasilkan 401. Jika owner atau jadwal lain sedang memperbarui, permintaan ked
 Pembaruan lewat tombol tercatat di `log_aktivitas` dengan ID owner. Untuk tiap pemicu jadwal
 yang lolos pemeriksaan kunci, aplikasi mencetak satu baris JSON ke stdout berisi `pemicu`,
 `status`, `versi`, `jumlahKodeDilewati` dan `durasiMs`. Jadwal tidak membuat akun pengguna.
-Pencatatan jadwal di database ditunda sampai skema membolehkan `log_aktivitas.pengguna_id` kosong.
+Galat jadwal masuk ke log aktivitas dengan jalur `POST /api/forecasting/perbarui`.
+Saat Owner menekan **Perbarui prediksi**, kegagalan layanan hulu juga tercatat pada
+`POST /forecasting` dengan ID Owner. Status di log untuk tombol ini mengikuti hasil
+panggilan layanan, walaupun pengiriman hasil aksi server ke peramban berhasil.
+
+Koneksi gagal, penolakan data atau kunci, dan jawaban yang tidak sesuai kontrak
+menghasilkan 502. Batas waktu 120 detik per panggilan menghasilkan 504. Log memuat
+`hulu` bernilai `layanan-ai` dan `durasiMs` untuk rangkaian panggilan layanan tanpa
+waktu akses basis data. Konfigurasi lokal yang belum lengkap tetap menghasilkan 503.
 
 Pembaruan versi yang sama mengganti prediksi mingguan dan menambah rekomendasi berstatus `baru`.
 Rekomendasi sebelumnya beserta status pilihan owner tetap tersimpan. Halaman dan ekspor CSV

@@ -20,7 +20,9 @@ muat.cache[idPencatat] = pencatat;
 const awal = Module.prototype.require;
 const tiruan = mock.method(Module.prototype, "require", function (this: Module, nama: string) {
   if (nama === "server-only" || nama === "@/lib/db") return {};
-  if (nama === "./perbarui" && this.filename.endsWith("/forecasting/pembaruan-server.ts")) {
+  if (nama === "@/features/auth/sesi") return { wajibAksi: async () => ({ uid: 7, cabangId: null }) };
+  if (nama === "@/features/auth/log") return { catatAktivitas: async () => {} };
+  if (nama === "./perbarui") {
     return {
       perbaruiPrediksi: (_db: unknown, _url: string, panggil: typeof mintaPrediksi) =>
         panggil({ minggu_mulai: "2026-12-14", horizon_minggu: 12, produk: [], riwayat: [], stok: [] }),
@@ -29,6 +31,7 @@ const tiruan = mock.method(Module.prototype, "require", function (this: Module, 
   return awal.call(this, nama);
 });
 const { POST } = muat("../src/app/api/forecasting/perbarui/route") as typeof import("../src/app/api/forecasting/perbarui/route");
+const { perbaruiDariOwner } = muat("../src/features/forecasting/aksi") as typeof import("../src/features/forecasting/aksi");
 tiruan.mock.restore();
 
 beforeEach(() => {
@@ -72,3 +75,20 @@ for (const [sebab, status] of [
     assert.doesNotMatch(JSON.stringify({ hasil, log }), /internal|rahasia/);
   });
 }
+
+it("tombol Owner mencatat penolakan hulu atas nama pemilik tanpa menyalin alasan mentah", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    galat: { kode: "riwayat_kosong", pesan: "rahasia" },
+  }, { status: 422 }));
+  const hasil = await perbaruiDariOwner();
+  const pesan = "Layanan AI menolak data prediksi. Alasan: Belum ada penjualan yang tercatat.";
+  assert.deepEqual(hasil, { ok: false, status: 502, pesan });
+  assert.equal(catatan.length, 1);
+  assert.equal(catatan[0].penggunaId, 7);
+  assert.equal(catatan[0].status, 502);
+  assert.equal(catatan[0].jalur, "/forecasting");
+  assert.equal(catatan[0].hulu, "layanan-ai");
+  assert.equal(catatan[0].pesan, pesan);
+  assert.ok(catatan[0].durasiMs !== null);
+  assert.doesNotMatch(JSON.stringify(catatan), /rahasia/);
+});
