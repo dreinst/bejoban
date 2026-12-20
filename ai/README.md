@@ -640,8 +640,8 @@ perbandingan di bawah. Model bisa diganti lewat env `GEMINI_MODEL`.
    panjang 220 karakter, selalu menyebut laku dan stok, hanya memakai angka dari fakta (laju "1 pcs tiap 3 minggu"
    tidak boleh diubah ke desimal), wajib menyebut jumlah dan tenggat kalau perlu pesan, wajib bilang "belum perlu
    pesan" kalau saran 0, menyebut riwayat pendek, tanpa merek atau markdown, menyebut batas minimum kalau itu
-   alasan memesan, dan **tidak menulis angka stok, jumlah pesan, dan batas minimum**, melainkan penanda `{stok}`,
-   `{saran}`, dan `{batas}`.
+   alasan memesan, dan memakai penanda `{stok}`, `{saran}`, `{batas}`, `{habis}` dan `{tenggat}` untuk stok,
+   jumlah pesan, batas minimum, tanggal habis dan tenggat pesan.
 2. *Contoh few-shot*: tiga pasang contoh masukan dan jawaban berisi enam rekomendasi: pesan hari ini, pesan nanti,
    belum perlu pesan, stok kosong yang hampir tidak pernah laku, stok kosong dengan riwayat pendek, musim hujan,
    barang yang jarang laku, dan pesanan karena batas minimum. Jawaban contoh memakai penanda, dan tes memastikan
@@ -655,16 +655,17 @@ Contoh fakta yang dikirim untuk satu rekomendasi:
  "pesan_paling_lambat": "15 Des", "lead_time_hari": 5, "musim": "musim hujan, penjualan biasanya lebih ramai"}
 ```
 
-**Penanda angka** (`isi_penanda`). Gemini menulis misalnya *"stok tinggal {stok} pcs. Pesan {saran} pcs hari ini"*,
-lalu kode yang mengisi angkanya dari fakta. Angka stok, jumlah pesan, dan batas minimum dengan begitu selalu datang
-dari model, bukan dari Gemini. Kalimat ditolak kalau masih memuat angka mentah selain laju jual, tanggal, lama kirim,
-dan riwayat (angka yang memang disalin dari fakta), atau memakai penanda yang tidak dikenal. Penanda fakta lain
-(`{laku}`, `{habis}`, `{tenggat}`, `{lead}`, `{riwayat}`) juga diterima dan diisi dari fakta.
+**Penanda angka dan tanggal** (`isi_penanda`). Gemini menulis misalnya *"Stok {stok} pcs diperkirakan habis
+{habis}. Pesan {saran} pcs paling lambat {tenggat}."* Kode memeriksa peran tiap penanda sebelum mengisinya
+dari fakta. Penanda tertukar ditolak walaupun nilainya sama. Hanya angka laju jual, lama kirim dan riwayat
+yang boleh disalin langsung dari fakta. Ketiganya juga boleh ditulis sebagai `{laku}`, `{lead}` dan `{riwayat}`.
+Untuk pesanan hari ini, frasa "hari ini" juga diterima.
 
 **Pemeriksaan setiap kalimat** (`periksa`, setelah penanda diisi). Kalimat ditolak dan diganti templat kalau:
 
-- panjangnya di luar 20–300 karakter, memuat markdown, tautan, atau kata bahasa Inggris;
+- panjangnya di luar rentang 20 sampai 300 karakter, memuat markdown, tautan, atau kata bahasa Inggris;
 - memuat angka yang tidak ada di fakta, misalnya angka yang dibulatkan, dihitung ulang, atau tahun;
+- tanggal habis, tenggat atau lama kirim tidak sesuai dengan fakta masing-masing,
 - angka ada di fakta tetapi di tempat yang salah, sebagai lapis kedua: angka pertama setelah kata "stok" atau
   "sisa" harus sama dengan stok, dan angka pertama setelah kata "pesan" harus sama dengan jumlah pesan (tanggal dan
   lama hari dilewati). Jadi penanda yang tertukar, *"Stok masih {saran} pcs, pesan {stok} pcs"*, juga ditolak;
