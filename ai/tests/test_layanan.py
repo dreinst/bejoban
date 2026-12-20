@@ -284,9 +284,29 @@ def test_saran_karena_batas_minimum_ditandai_dan_disebut_di_templat():
     assert teks.startswith("Hampir tidak pernah laku.") and "batas minimum 2 pcs" in teks
 
 
-def test_saran_karena_penjualan_tidak_menyebut_batas_minimum():
+def test_saran_karena_penjualan_menyebut_minimum_saat_stok_kosong_dan_batas_aktif():
     from asah_ai.restock import jelaskan
     r = restock(0, laju=7.0, batas=1)
     assert r["saran_jumlah"] > 0 and not r["karena_minimum"]
-    assert "minimum" not in jelaskan(r, 7.0, 0, 5, MULAI, 52)
+    assert "batas minimum 1 pcs" in jelaskan(r, 7.0, 0, 5, MULAI, 52)
+    assert "minimum" not in jelaskan(restock(0), 7.0, 0, 5, MULAI, 52)
     assert not restock(50, laju=0.001, batas=2)["karena_minimum"]  # stok cukup, tidak ada pesanan
+
+
+@pytest.mark.parametrize("stok", [1, 2])
+@pytest.mark.parametrize("laju", [0.001, 7.0])
+def test_stok_di_bawah_atau_tepat_batas_minimum(stok, laju):
+    from asah_ai.restock import jelaskan
+    r = restock(stok, laju=laju, batas=2)
+    assert r["karena_minimum"] == (laju == 0.001)
+    teks = jelaskan(r, laju, stok, 5, MULAI, 52)
+    assert "cukup untuk beberapa bulan" not in teks
+    assert "batas minimum 2 pcs" in teks
+    assert f"Pesan {r['saran_jumlah']} pcs hari ini" in teks
+
+
+def test_stok_tepat_batas_tanpa_pesanan_tidak_disebut_cukup_berbulan_bulan():
+    from asah_ai.restock import jelaskan
+    r = restock(2, laju=0.0, batas=2)
+    teks = jelaskan(r, 0, 2, 5, MULAI, 52)
+    assert "Belum perlu pesan" in teks and "cukup untuk beberapa bulan" not in teks

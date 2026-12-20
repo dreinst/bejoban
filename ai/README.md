@@ -602,10 +602,10 @@ Rekomendasi dihitung dari prediksi, stok sekarang, batas minimum, dan lead time 
 - **`saran_tanggal`:** hari terakhir memesan supaya stok cukup sampai kiriman datang, dengan peluang 80%. Tanggal
   dan jumlah sengaja memakai peluang berbeda. Kalau tanggal juga memakai 95%, hampir semua ban akan terlihat
   mendesak hari ini.
-- **`batas_minimum`** dari pemilik selalu dihormati kalau nilainya lebih dari nol. Kalau jumlah pesan ditentukan
-  batas minimum (bukan perkiraan penjualan), penjelasan wajib menyebutnya, misalnya *"Hampir tidak pernah laku.
-  Stok 2 pcs cukup untuk beberapa bulan. Pesan 1 pcs hari ini supaya stok tidak turun di bawah batas minimum
-  2 pcs."* Tanpa kalimat terakhir itu, saran pesan terlihat bertentangan dengan penjelasannya.
+- **`batas_minimum`** aktif jika nilainya lebih dari nol. Penjelasan menyebut batasnya jika batas itu
+  menentukan jumlah pesan atau stok sudah sama dengan atau di bawah batas, termasuk saat perkiraan penjualan
+  menentukan jumlah pesan. Contohnya *"Hampir tidak pernah laku. Stok 2 pcs. Pesan 1 pcs hari ini untuk menjaga
+  batas minimum 2 pcs."*
 - **`penjelasan`:** kalimat pendek (≤ 300 karakter) yang menyebut laju jual, kapan stok habis, dan kapan harus
   memesan. Ditulis Gemini (bagian berikut). Kalau Gemini tidak tersedia, dipakai templat
   (`jelaskan` di `restock.py`), misalnya: *"Diperkirakan laku sekitar 2,5 pcs per minggu. Stok 2 pcs diperkirakan
@@ -669,7 +669,8 @@ Untuk pesanan hari ini, frasa "hari ini" juga diterima.
 - angka ada di fakta tetapi di tempat yang salah, sebagai lapis kedua: angka pertama setelah kata "stok" atau
   "sisa" harus sama dengan stok, dan angka pertama setelah kata "pesan" harus sama dengan jumlah pesan (tanggal dan
   lama hari dilewati). Jadi penanda yang tertukar, *"Stok masih {saran} pcs, pesan {stok} pcs"*, juga ditolak;
-- pesanan ditentukan batas minimum tetapi kalimatnya tidak menyebut batas minimum dan angkanya;
+- fakta berisi `batas_minimum` tetapi kalimat tidak menyebut batas minimum dan angkanya, atau menyatakan stok
+  cukup untuk beberapa bulan saat stok sudah sama dengan atau di bawah batas,
 - perlu pesan tetapi tidak menyebut jumlah pesan dan tenggatnya, atau malah bilang belum perlu pesan;
 - tidak perlu pesan tetapi tidak bilang belum perlu pesan;
 - riwayatnya masih pendek tetapi kalimatnya tidak menyebut bahwa angkanya masih kasar.

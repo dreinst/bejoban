@@ -29,7 +29,7 @@ from datetime import date
 from typing import Protocol
 
 from .model import BULAN_RAMAI
-from .restock import BULAN, kalimat_laku, tanggal_pendek
+from .restock import BULAN, kalimat_laku, sebut_minimum, tanggal_pendek
 
 log = logging.getLogger("asah_ai.generatif")
 
@@ -54,8 +54,7 @@ Masukan berupa daftar JSON. Setiap butir berisi fakta yang sudah dihitung oleh m
 - lead_time_hari: lama kiriman datang dalam hari.
 - musim: musim saat ini menurut model.
 - riwayat_minggu: hanya ada kalau riwayat penjualan masih pendek.
-- batas_minimum: hanya ada kalau saran_jumlah ditentukan oleh batas minimum stok yang diatur toko, bukan oleh
-  perkiraan penjualan.
+- batas_minimum: ada kalau batas menentukan jumlah pesan atau stok sudah mencapai atau di bawah batas toko.
 
 Aturan menulis:
 1. Bahasa Indonesia sehari-hari yang sopan dan jelas, 1 sampai 2 kalimat, paling panjang 220 karakter.
@@ -69,8 +68,8 @@ Aturan menulis:
 6. Kalau ada riwayat_minggu, sebut bahwa riwayatnya masih pendek sehingga angkanya masih kasar, termasuk saat
    stok kosong.
 7. Jangan menyebut merek, harga, atau nama orang. Jangan memakai format markdown.
-8. Kalau ada batas_minimum, katakan bahwa pesanan itu untuk menjaga batas minimum stok dan tulis angkanya dengan
-   penanda {batas}. Jangan memberi alasan lain seperti penjualan ramai.
+8. Kalau ada batas_minimum, sebut "batas minimum {batas} pcs". Bila perlu pesan, jelaskan bahwa pesanan
+   membantu menjaga batas minimum. Jangan katakan stok cukup untuk beberapa bulan.
 9. Jangan menulis tanggal atau angka stok, saran_jumlah, atau batas_minimum. Gunakan "stok {stok} pcs",
    "batas minimum {batas} pcs", "habis {habis}" untuk perkiraan_habis dan "pesan {saran} pcs paling lambat
    {tenggat}" untuk pesan_paling_lambat (tanpa "paling lambat" bila hari ini). Untuk laku, lama kirim dan
@@ -239,7 +238,7 @@ def fakta_rekomendasi(r: dict, laju: float, stok: int, lead: int, hari_ini: date
     }
     if minggu_riwayat < riwayat_pendek:
         fakta["riwayat_minggu"] = int(minggu_riwayat)
-    if r.get("karena_minimum"):
+    if sebut_minimum(r, stok):
         fakta["batas_minimum"] = int(r["batas_minimum"])
     return fakta
 
@@ -354,9 +353,11 @@ def periksa(teks: object, fakta: dict) -> str | None:
         return None
     if "riwayat_minggu" in fakta and not any(k in kecil for k in _KASAR):
         return None
-    if "batas_minimum" in fakta and (not ("minimum" in kecil or "minimal" in kecil)
-                                     or str(fakta["batas_minimum"]) not in angka):
-        return None
+    if "batas_minimum" in fakta:
+        if "minimum" not in kecil or str(fakta["batas_minimum"]) not in angka:
+            return None
+        if fakta["stok"] <= fakta["batas_minimum"] and "cukup untuk beberapa bulan" in kecil:
+            return None
     return teks
 
 

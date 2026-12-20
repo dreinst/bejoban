@@ -75,6 +75,12 @@ def kalimat_laku(laju: float) -> str:
     return "hampir tidak pernah laku"
 
 
+def sebut_minimum(r: dict, stok: int) -> bool:
+    """Batas aktif juga penting saat stok sudah mencapainya dan prediksi menentukan jumlah pesan."""
+    batas = r.get("batas_minimum", 0)
+    return bool(r.get("karena_minimum") or (batas > 0 and stok <= batas))
+
+
 def jelaskan(r, laju, stok, lead, hari_ini: date, minggu_riwayat: int) -> str:
     """Penjelasan templat. Dipakai kalau penjelasan generatif tidak tersedia (lihat generatif.py)."""
     if laju >= 0.5:
@@ -83,19 +89,23 @@ def jelaskan(r, laju, stok, lead, hari_ini: date, minggu_riwayat: int) -> str:
         laku = f"Jarang laku, {kalimat_laku(laju).removeprefix('jarang, ')}."
     else:
         laku = "Hampir tidak pernah laku."
+    minimum = sebut_minimum(r, stok)
     if stok == 0:
         sisa = "Stok kosong."
     elif r["habis"]:
         sisa = f"Stok {stok} pcs diperkirakan habis sekitar {tanggal_pendek(r['habis'])}."
+    elif minimum:
+        sisa = f"Stok {stok} pcs."
     else:
         sisa = f"Stok {stok} pcs cukup untuk beberapa bulan."
     if r["saran_jumlah"] == 0:
+        if minimum:
+            sisa = f"Stok {stok} pcs tepat di batas minimum {r['batas_minimum']} pcs."
         saran = "Belum perlu pesan."
     else:
         kapan = "hari ini" if r["saran_tanggal"] <= hari_ini else f"paling lambat {tanggal_pendek(r['saran_tanggal'])}"
-        if r.get("karena_minimum"):
-            saran = (f"Pesan {r['saran_jumlah']} pcs {kapan} supaya stok tidak turun di bawah batas minimum "
-                     f"{r['batas_minimum']} pcs.")
+        if minimum:
+            saran = f"Pesan {r['saran_jumlah']} pcs {kapan} untuk menjaga batas minimum {r['batas_minimum']} pcs."
         else:
             saran = f"Pesan {r['saran_jumlah']} pcs {kapan}, karena kiriman butuh sekitar {lead} hari."
     baru = f" Riwayat baru {minggu_riwayat} minggu, jadi angka ini masih kasar." if minggu_riwayat < 8 else ""
