@@ -664,7 +664,7 @@ Untuk pesanan hari ini, frasa "hari ini" juga diterima.
 **Pemeriksaan setiap kalimat** (`periksa`, setelah penanda diisi). Kalimat ditolak dan diganti templat kalau:
 
 - panjangnya di luar rentang 20 sampai 300 karakter, memuat markdown, tautan, atau kata bahasa Inggris;
-- memuat angka yang tidak ada di fakta, misalnya angka yang dibulatkan, dihitung ulang, atau tahun;
+- memuat bilangan yang ditulis dengan huruf atau angka yang tidak ada di fakta, misalnya tahun,
 - tanggal habis, tenggat atau lama kirim tidak sesuai dengan fakta masing-masing,
 - angka ada di fakta tetapi di tempat yang salah, sebagai lapis kedua: angka pertama setelah kata "stok" atau
   "sisa" harus sama dengan stok, dan angka pertama setelah kata "pesan" harus sama dengan jumlah pesan (tanggal dan

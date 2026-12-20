@@ -534,3 +534,20 @@ def test_layanan_mempertahankan_templat_jika_penanda_lama_kirim_salah():
 def test_tanggal_habis_tidak_menggantikan_tenggat_yang_sama():
     f = PESAN | {"perkiraan_habis": "15 Des"}
     assert periksa("Stok 1 pcs habis 15 Des. Pesan 4 pcs segera.", f) is None
+
+
+@pytest.mark.parametrize("klaim", [
+    "Cukup dua minggu", "Kiriman butuh TIGA hari", "Kiriman butuh lima hari", "Tersisa satu pcs",
+    "Stok nol", "Pesan sebelas pcs", "Laku dua puluh pcs", "Habis sebulan lagi", "Cukup seminggu",
+    "Kiriman sehari", "Cukup setengah bulan", "Habis dalam seratus hari", "Pesan selusin ban",
+])
+def test_tiruan_menolak_bilangan_kata_meski_angkanya_ada_di_fakta(klaim):
+    teks = kalimat_benar(PESAN) + f" {klaim}."
+    p = Palsu(lambda _: [{"id": 0, "penjelasan": teks}])
+    hasil, gagal = tulis_penjelasan([PESAN], [0], g(p))
+    assert hasil == {} and gagal == {"ditolak": 1}
+
+
+def test_penanda_lama_kirim_tetap_lolos_tanpa_bilangan_kata():
+    teks = kalimat_benar(PESAN) + " Kiriman butuh {lead} hari."
+    assert terima(teks, PESAN).endswith("Kiriman butuh 5 hari.")

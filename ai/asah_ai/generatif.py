@@ -60,7 +60,7 @@ Masukan berupa daftar JSON. Setiap butir berisi fakta yang sudah dihitung oleh m
 Aturan menulis:
 1. Bahasa Indonesia sehari-hari yang sopan dan jelas, 1 sampai 2 kalimat, paling panjang 220 karakter.
    Selalu sebut laku dan stok, juga saat belum perlu pesan. Jangan hanya menulis "Belum perlu pesan."
-2. Pakai hanya fakta yang diberikan. Jangan menghitung,
+2. Jangan menulis bilangan dengan huruf. Pakai hanya fakta yang diberikan. Jangan menghitung,
    membulatkan, atau menambah angka baru. Salin laku apa adanya: "1 pcs tiap 3 minggu" jangan diubah
    menjadi desimal seperti 0,3 pcs per minggu.
 3. Kalau saran_jumlah lebih dari 0, sebut jumlah pesan dengan penanda {saran} dan tenggat dengan {tenggat}.
@@ -247,6 +247,11 @@ def fakta_rekomendasi(r: dict, laju: float, stok: int, lead: int, hari_ini: date
 _ANGKA = re.compile(r"\d+(?:[.,]\d+)*")
 _RIBUAN = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
 _TERLARANG = re.compile(r"https?://|www\.|[*#`_]{1,}|\b(?:the|and|stock|order|please|week|should)\b", re.I)
+# Semua jumlah pasti harus bisa diperiksa sebagai angka, termasuk lama kirim dan riwayat.
+_BILANGAN_KATA = re.compile(
+    r"\b(?:nol|kosong(?=\s+pcs)|nihil|satu|(?:ke|ber)?(?:dua|tiga|empat|lima|enam|tujuh|delapan|sembilan)|"
+    r"(?:se)?(?:belas|puluh|ratus|ribu|juta|miliar|triliun|lusin|kodi|pasang)|"
+    r"se(?:hari|pekan|minggu|bulan|tahun|buah|unit|biji|lembar|jam|malam)|setengah|separuh|seperempat)\b", re.I)
 _BELUM = ("belum perlu", "tidak perlu", "belum usah", "tidak usah", "belum saatnya")
 _KASAR = ("kasar", "pendek", "perkiraan awal", "belum akurat")
 _KLAUSA = re.compile(r"[.;:!?](?:\s+|$)|,\s+")  # koma di dalam angka (1,4) tidak memisahkan klausa
@@ -332,7 +337,7 @@ def periksa(teks: object, fakta: dict) -> str | None:
         return None
     boleh = _angka(" ".join(str(v) for v in fakta.values() if v is not None))
     angka = _angka(teks)
-    if not angka <= boleh or not _waktu_sesuai(teks, fakta):
+    if _BILANGAN_KATA.search(teks) or not angka <= boleh or not _waktu_sesuai(teks, fakta):
         return None
     # Angka yang ada di fakta tetapi di tempat yang salah, misalnya stok dan saran tertukar.
     if any(a != str(fakta["stok"]) for a in _angka_stok(teks)):
