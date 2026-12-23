@@ -6,6 +6,16 @@ Yang sudah selesai dan yang belum dicatat di [docs/STATUS.md](docs/STATUS.md).
 
 Dibangun dengan Next.js 16, Prisma 7 dengan PostgreSQL 18, Tailwind 4, dan sharp untuk memproses foto.
 
+## BejoStock
+
+Kode [BejoStock](apps/bejostock/README.md) dari Capstone Asah ada di `apps/bejostock`, termasuk layanan AI di `apps/bejostock/ai`. Toko dan BejoStock dirilis dari commit yang sama. BejoStock berjalan di https://stok.bejoban.com dan memakai MySQL serta dependensinya sendiri.
+
+## Pemulihan kata sandi
+
+Owner membuat kode pemulihan di menu **Pengguna** lalu memberikannya langsung kepada pemilik akun. Pengguna memilih **Lupa kata sandi?** di halaman masuk dan mengisi kode serta kata sandi baru. Kode berlaku 30 menit, hanya bisa dipakai sekali, dan pemakaian kode mengakhiri sesi lama akun tersebut.
+
+Bila owner terkunci, operator server dapat menerbitkan kode dengan `npx tsx scripts/kode-reset.ts <nama-pengguna>` dari direktori aplikasi yang bersangkutan, dengan koneksi database aplikasi tersebut.
+
 ## Menjalankan di lokal
 
 Butuh PostgreSQL 18. Cara menjalankannya di Docker ada di [docs/POSTGRES.md](docs/POSTGRES.md).

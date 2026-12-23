@@ -148,6 +148,9 @@ model Pengguna {
   username     String        @unique @db.VarChar(40)
   nama         String?       @db.VarChar(60) // nama orang untuk tampilan; kosong berarti tampil username
   passwordHash String        @map("password_hash") @db.VarChar(100) // bcrypt
+  sessionVersion Int         @default(0) @map("session_version")
+  resetCodeHash String?      @map("reset_code_hash") @db.Char(64)
+  resetExpiresAt DateTime?   @map("reset_expires_at")
   peran        PeranPengguna
   aktif        Boolean       @default(true)
 

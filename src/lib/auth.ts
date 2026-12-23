@@ -9,7 +9,9 @@ const key = () => new TextEncoder().encode(process.env.SESSION_SECRET)
 
 export type Session = { uid: number; role: 'OWNER' | 'BRANCH_ADMIN'; branchId: number | null; name: string }
 
-export async function createSession(s: Session) {
+type SessionToken = Session & { sessionVersion?: number }
+
+export async function createSession(s: Session & { sessionVersion: number }) {
   const token = await new SignJWT(s).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('7d').sign(key())
   ;(await cookies()).set(COOKIE, token, {
     httpOnly: true,
@@ -24,10 +26,10 @@ export async function destroySession() {
   ;(await cookies()).delete(COOKIE)
 }
 
-export async function verifyToken(token?: string): Promise<Session | null> {
+export async function verifyToken(token?: string): Promise<SessionToken | null> {
   if (!token) return null
   try {
-    return (await jwtVerify(token, key(), { algorithms: ['HS256'] })).payload as unknown as Session
+    return (await jwtVerify(token, key(), { algorithms: ['HS256'] })).payload as unknown as SessionToken
   } catch {
     return null
   }
@@ -38,7 +40,7 @@ export async function getSession(): Promise<Session | null> {
   const s = await verifyToken((await cookies()).get(COOKIE)?.value)
   if (!s) return null
   const u = await db.user.findUnique({ where: { id: s.uid } })
-  if (!u || !u.aktif) return null
+  if (!u || !u.aktif || (s.sessionVersion ?? 0) !== u.sessionVersion) return null
   return { uid: u.id, role: u.role as Session['role'], branchId: u.branchId, name: u.name || u.username }
 }
 

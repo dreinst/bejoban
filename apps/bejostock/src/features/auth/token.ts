@@ -13,7 +13,7 @@ export const BATAS_DIAM_DETIK = 8 * 60 * 60;
 export const PERPANJANG_SETIAP_DETIK = 5 * 60;
 export const UMUR_COOKIE_DETIK = 7 * 24 * 60 * 60;
 
-export type IsiToken = Pick<Sesi, "uid" | "peran" | "cabangId">;
+export type IsiToken = Pick<Sesi, "uid" | "peran" | "cabangId"> & { sessionVersion?: number };
 
 export type HasilBacaToken =
   | { status: "sah"; isi: IsiToken; dibuat: number }
@@ -30,7 +30,7 @@ function kunci(): Uint8Array {
 }
 
 export async function buatToken(isi: IsiToken): Promise<string> {
-  return new SignJWT({ uid: isi.uid, peran: isi.peran, cabangId: isi.cabangId })
+  return new SignJWT(isi)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${BATAS_DIAM_DETIK}s`)
@@ -41,12 +41,13 @@ export async function bacaToken(token: string | undefined): Promise<HasilBacaTok
   if (!token) return { status: "tidak-ada" };
   try {
     const { payload } = await jwtVerify(token, kunci(), { algorithms: ["HS256"] });
-    const { uid, peran, cabangId } = payload as Record<string, unknown>;
+    const { uid, peran, cabangId, sessionVersion } = payload as Record<string, unknown>;
     if (typeof uid !== "number" || (peran !== "owner" && peran !== "admin")) return { status: "tidak-sah" };
     if (cabangId !== null && typeof cabangId !== "number") return { status: "tidak-sah" };
+    if (sessionVersion !== undefined && typeof sessionVersion !== "number") return { status: "tidak-sah" };
     return {
       status: "sah",
-      isi: { uid, peran: peran as Peran, cabangId: cabangId as number | null },
+      isi: { uid, peran: peran as Peran, cabangId: cabangId as number | null, ...(sessionVersion !== undefined && { sessionVersion }) },
       dibuat: typeof payload.iat === "number" ? payload.iat : 0,
     };
   } catch (e) {

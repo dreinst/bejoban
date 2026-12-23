@@ -2,6 +2,7 @@ import { branchLabel } from '@/lib/situs'
 import { db } from '@/lib/db'
 import { requireOwner } from '@/lib/auth'
 import { deleteUser, resetUserPassword, saveUser } from '../../actions'
+import { FormKodeReset } from '../../reset-password/forms'
 import { Badge, Empty, PageBody, PageHeader } from '@/components/admin/ui'
 import { DataTable, ListToolbar } from '@/components/admin/data-table'
 import { CheckField, FormActions, FormGrid, SelectField, TextField } from '@/components/admin/field'
@@ -99,6 +100,7 @@ export default async function Pengguna({ searchParams }: PageProps<'/admin/pengg
             <Drawer trigger="Ubah" triggerLabel={`Ubah ${u.username}`} title={`Ubah pengguna ${u.username}`}>
               <FormPengguna u={u} cabang={cabang} sendiri={u.id === s.uid} />
               <FormReset u={u} />
+              {u.aktif && <FormKodeReset username={u.username} />}
             </Drawer>
             {u.id !== s.uid && (
               <ConfirmDialog

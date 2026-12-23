@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../../apps/bejostock";
 
 /* Dasar hitam putih dengan aksen oranye. Rasio kontras dihitung dengan rumus WCAG 2.x:
    - teks hitam ink di atas accent 7,17:1, di atas accent-hover 5,79:1;

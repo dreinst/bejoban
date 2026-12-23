@@ -1,6 +1,7 @@
 "use client";
 
 import { Wrench } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useEffect, useState, type CSSProperties } from "react";
 import { Ikon } from "@/components/ikon";
 import { Button, Input } from "@/components/ui";
@@ -181,7 +182,7 @@ export function FormMasuk({ ke, sesiBerakhir }: { ke: string; sesiBerakhir: bool
         </div>
         <p className="flex items-center gap-2 border-t border-border-default bg-surface-subtle px-5 py-3 text-[12px] leading-4 text-fg-muted lg:px-8">
           <Ikon nama="info" className="size-4 shrink-0" />
-          Lupa kata sandi? Hubungi owner untuk mengatur ulang.
+          <Link href="/masuk/reset-password" className="underline">Lupa kata sandi?</Link>
         </p>
       </div>
     </form>

@@ -32,6 +32,9 @@ model User {
   username     String  @unique
   name         String  @default("")
   passwordHash String
+  sessionVersion Int   @default(0)
+  resetCodeHash String?
+  resetExpiresAt DateTime?
   role         String  @default("BRANCH_ADMIN") // OWNER | BRANCH_ADMIN
   branchId     Int?
   aktif        Boolean @default(true) @map("aktif") // false: tidak bisa login dan sesi lamanya tidak berlaku

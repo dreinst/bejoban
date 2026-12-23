@@ -123,7 +123,10 @@ export async function gantiSandiPenggunaTx(tx: Tx, pelaku: Pelaku, id: number, s
   const target = await tx.pengguna.findUnique({ where: { id }, select: { id: true, username: true } });
   if (!target) throw tidakDitemukan();
   const passwordHash = await bcrypt.hash(sandiBaru, BIAYA_BCRYPT);
-  await tx.pengguna.update({ where: { id }, data: { passwordHash } });
+  await tx.pengguna.update({
+    where: { id },
+    data: { passwordHash, resetCodeHash: null, resetExpiresAt: null, sessionVersion: { increment: 1 } },
+  });
   await catatLog(tx, pelaku.uid, "sandi_direset", { id, username: target.username });
 }
 
@@ -133,7 +136,11 @@ export async function gantiSandiSendiriTx(tx: Tx, pelaku: Pelaku, input: InputSa
   if (!akun) throw tidakDitemukan();
   if (!(await bcrypt.compare(input.sandiLama, akun.passwordHash))) return false;
   const passwordHash = await bcrypt.hash(input.sandiBaru, BIAYA_BCRYPT);
-  await tx.pengguna.update({ where: { id: pelaku.uid }, data: { passwordHash } });
+  const ubah = await tx.pengguna.updateMany({
+    where: { id: pelaku.uid, passwordHash: akun.passwordHash, aktif: true },
+    data: { passwordHash, resetCodeHash: null, resetExpiresAt: null },
+  });
+  if (!ubah.count) return false;
   await catatLog(tx, pelaku.uid, "sandi_diganti", { id: pelaku.uid, username: pelaku.username });
   return true;
 }

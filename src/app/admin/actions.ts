@@ -41,7 +41,7 @@ export async function login(_: unknown, fd: FormData) {
   }
   if (!u.aktif) return { error: 'Akun ini dinonaktifkan. Hubungi owner.' }
   loginOk(key)
-  await createSession({ uid: u.id, role: u.role as 'OWNER' | 'BRANCH_ADMIN', branchId: u.branchId, name: u.name || u.username })
+  await createSession({ uid: u.id, role: u.role as 'OWNER' | 'BRANCH_ADMIN', branchId: u.branchId, name: u.name || u.username, sessionVersion: u.sessionVersion })
   redirect('/admin')
 }
 
@@ -414,7 +414,10 @@ export async function resetUserPassword(fd: FormData) {
   const u = await db.user.findUnique({ where: { id }, select: { username: true } })
   if (!u) return gagal('/admin/pengguna', 'Pengguna tidak ditemukan')
   if (password.length < 8) gagal('/admin/pengguna', 'Kata sandi baru minimal 8 karakter')
-  await db.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 10) } })
+  await db.user.update({
+    where: { id },
+    data: { passwordHash: await bcrypt.hash(password, 10), resetCodeHash: null, resetExpiresAt: null, sessionVersion: { increment: 1 } },
+  })
   await catat(s, 'reset_password', 'pengguna', { id, username: u.username })
   done('/admin/pengguna', `Kata sandi ${u.username} diganti`)
 }
@@ -436,7 +439,11 @@ export async function changePassword(fd: FormData) {
   if (!(await bcrypt.compare(str(fd, 'old', 200), u.passwordHash))) redirect('/admin/akun?err=Kata sandi lama salah')
   const pw = str(fd, 'new', 200)
   if (pw.length < 8) redirect('/admin/akun?err=Kata sandi baru minimal 8 karakter')
-  await db.user.update({ where: { id: s.uid }, data: { passwordHash: await bcrypt.hash(pw, 10) } })
+  const ubah = await db.user.updateMany({
+    where: { id: s.uid, passwordHash: u.passwordHash, aktif: true },
+    data: { passwordHash: await bcrypt.hash(pw, 10), resetCodeHash: null, resetExpiresAt: null },
+  })
+  if (!ubah.count) redirect('/admin/akun?err=Kata sandi berubah. Silakan masuk kembali.')
   await catat(s, 'ganti_password', 'pengguna', { id: s.uid })
   done('/admin/akun', 'Kata sandi diganti')
 }

@@ -5,7 +5,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { catatAktivitas } from "./log";
 import { alasanTolakAkun, bolehBukaHalaman, sesiMasihSesuai, type Sesi } from "./peran";
-import { bacaToken, buatToken, NAMA_COOKIE, opsiCookie } from "./token";
+import { bacaToken, buatToken, NAMA_COOKIE, opsiCookie, type IsiToken } from "./token";
 
 /** `nama` boleh kosong untuk akun lama; tampilkan lewat `namaTampil` (peran.ts). */
 export type SesiLengkap = Sesi & { nama: string | null; namaCabang: string | null };
@@ -29,10 +29,11 @@ export const ambilSesi = cache(async (): Promise<SesiLengkap | null> => {
       peran: true,
       cabangId: true,
       aktif: true,
+      sessionVersion: true,
       cabang: { select: { nama: true } },
     },
   });
-  if (!akun || alasanTolakAkun(akun) || !sesiMasihSesuai(hasil.isi, akun)) return null;
+  if (!akun || alasanTolakAkun(akun) || !sesiMasihSesuai(hasil.isi, akun) || (hasil.isi.sessionVersion ?? 0) !== akun.sessionVersion) return null;
   return {
     uid: akun.id,
     username: akun.username,
@@ -84,7 +85,7 @@ export async function wajibAksi(boleh: (s: SesiLengkap) => boolean, keterangan?:
   return sesi;
 }
 
-export async function simpanSesi(isi: Pick<Sesi, "uid" | "peran" | "cabangId">): Promise<void> {
+export async function simpanSesi(isi: IsiToken & { sessionVersion: number }): Promise<void> {
   (await cookies()).set(NAMA_COOKIE, await buatToken(isi), opsiCookie);
 }
 

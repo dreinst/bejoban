@@ -65,5 +65,14 @@
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
+  "overrides": {
+    "effect": "3.22.5",
+    "engine.io-client": {
+      "ws": "8.23.4"
+    },
+    "prisma": {
+      "mysql2": "3.27.0"
+    }
+  },
   "description": "BejoStock: kasir dan inventaris multi-cabang untuk Bejo Ban (capstone Asah A26-CS233)"
 }

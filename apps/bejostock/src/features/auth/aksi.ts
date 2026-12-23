@@ -46,7 +46,7 @@ export async function masuk(_sebelum: HasilMasuk, form: FormData): Promise<Hasil
 
   pembatasMasuk.berhasil(kunci);
   const cabangId = akun.peran === "owner" ? null : akun.cabangId;
-  await simpanSesi({ uid: akun.id, peran: akun.peran, cabangId });
+  await simpanSesi({ uid: akun.id, peran: akun.peran, cabangId, sessionVersion: akun.sessionVersion });
   await catatAktivitas(akun.id, "masuk", "sesi");
   redirect(tujuanSesudahMasuk({ peran: akun.peran }, ke));
 }
