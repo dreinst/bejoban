@@ -1,0 +1,708 @@
+// Skema database BejoStock (capstone Asah, mitra Bejo Ban).
+//
+// Sumber: ERD "Logical Database Draf 2" (20 entitas) dan section "Kelompok 5 · Skema database fisik"
+// di Figma tim, ditambah aturan harga dan FIFO yang disepakati tim 3 sampai 4 November.
+//
+// Aturan penamaan: model PascalCase dan field camelCase di kode, tabel dan kolom snake_case di MySQL
+// lewat @@map dan @map. Uang memakai DECIMAL(12,0) rupiah tanpa sen. Waktu disimpan sebagai UTC.
+//
+// Migration yang sudah di-merge ke main TIDAK boleh diedit. Perubahan skema = migration baru.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------------------------------------------------------------------------
+// Enum
+// ---------------------------------------------------------------------------
+
+enum PeranPengguna {
+  admin
+  owner
+}
+
+enum TipeKategori {
+  barang
+  jasa
+}
+
+enum ChannelTransaksi {
+  toko
+  whatsapp
+}
+
+enum MetodeBayar {
+  tunai
+  qris
+  debit
+}
+
+enum StatusTransaksi {
+  selesai
+  void
+}
+
+enum JenisPemasok {
+  distributor
+  rekanan
+}
+
+enum TipeMutasi {
+  jual
+  masuk
+  opname
+  transfer
+  void
+}
+
+enum TipePengajuan {
+  restock
+  diskon // dipertahankan, tidak dipakai lagi (diskon kini lewat tinjauan_transaksi)
+  ubah_batch
+}
+
+enum SumberBatch {
+  barang_masuk
+  opname
+  transfer
+}
+
+enum JenisTinjauan {
+  diskon
+  void
+  susulan
+  transfer
+}
+
+enum StatusTinjauan {
+  belum_ditinjau
+  ditinjau
+  ditandai
+}
+
+enum AlasanSelisih {
+  rusak
+  hilang
+  salah_catat
+}
+
+enum StatusPengajuan {
+  menunggu
+  disetujui
+  ditolak
+}
+
+enum StatusPeringatan {
+  aktif
+  ditutup
+}
+
+// Status opname mengikuti usulan Aira di Figma: DRAFT, SUBMITTED, FINALIZED.
+enum StatusOpname {
+  DRAFT
+  SUBMITTED
+  FINALIZED
+}
+
+enum StatusRekomendasi {
+  baru
+  diketahui
+  dipesan
+  diabaikan
+}
+
+// ---------------------------------------------------------------------------
+// Akses dan pengguna
+// ---------------------------------------------------------------------------
+
+model Cabang {
+  id     Int    @id @default(autoincrement())
+  kode   String @unique @db.VarChar(5) // BTU, KRG. Dipakai di nomor dokumen.
+  nama   String @db.VarChar(60) // Toko Utama atau Karanglo
+  alamat String @db.Text
+
+  pengguna           Pengguna[]
+  stokCabang         StokCabang[]
+  transaksi          Transaksi[]
+  detailBarangMasuk  DetailBarangMasuk[]
+  batchStok          BatchStok[]
+  bukuStok           BukuStok[]
+  stokOpname         StokOpname[]
+  transferAsal       TransferStok[]       @relation("TransferAsal")
+  transferTujuan     TransferStok[]       @relation("TransferTujuan")
+  rekomendasiRestock RekomendasiRestock[]
+  prediksiMingguan   PrediksiMingguan[]
+  nomorUrut          NomorUrut[]
+
+  @@map("cabang")
+}
+
+model Pengguna {
+  id           Int           @id @default(autoincrement())
+  cabangId     Int?          @map("cabang_id") // null untuk owner
+  username     String        @unique @db.VarChar(40)
+  nama         String?       @db.VarChar(60) // nama orang untuk tampilan; kosong berarti tampil username
+  passwordHash String        @map("password_hash") @db.VarChar(100) // bcrypt
+  peran        PeranPengguna
+  aktif        Boolean       @default(true)
+
+  cabang Cabang? @relation(fields: [cabangId], references: [id])
+
+  transaksi        Transaksi[]
+  barangMasuk      BarangMasuk[]
+  pengajuanDibuat  PengajuanHarga[]    @relation("PengajuHarga")
+  pengajuanDiputus PengajuanHarga[]    @relation("PenyetujuHarga")
+  opnameDiinput    StokOpname[]        @relation("PenginputOpname")
+  opnameDifinalkan StokOpname[]        @relation("FinalisatorOpname")
+  logAktivitas     LogAktivitas[]
+  tinjauanDitinjau TinjauanTransaksi[] @relation("PeninjauTransaksi")
+
+  @@index([cabangId])
+  @@map("pengguna")
+}
+
+// ---------------------------------------------------------------------------
+// Produk dan stok
+// ---------------------------------------------------------------------------
+
+model Kategori {
+  id        Int          @id @default(autoincrement())
+  nama      String       @unique @db.VarChar(40) // ban, velg, oli, variasi, jasa servis. Collation utf8mb4_unicode_ci: unik tanpa peduli huruf besar
+  tipe      TipeKategori
+  pakaiStok Boolean      @default(true) @map("pakai_stok") // false untuk jasa
+  aktif     Boolean      @default(true)
+
+  produk Produk[]
+
+  @@map("kategori")
+}
+
+model Produk {
+  id         Int      @id @default(autoincrement())
+  kode       String   @unique @db.VarChar(30)
+  nama       String   @db.VarChar(120)
+  kategoriId Int      @map("kategori_id")
+  merek      String?  @db.VarChar(60)
+  ukuran     String?  @db.VarChar(40)
+  // Harga default saja. Harga jual nyata ada di BatchStok.hargaJual.
+  hargaAcuan Decimal? @map("harga_acuan") @db.Decimal(12, 0)
+  aktif      Boolean  @default(true)
+  barcode    String?  @unique @db.VarChar(40) // opsional, kalau scan barcode dipakai
+
+  kategori Kategori @relation(fields: [kategoriId], references: [id])
+
+  stokCabang         StokCabang[]
+  detailTransaksi    DetailTransaksi[]
+  detailBarangMasuk  DetailBarangMasuk[]
+  batchStok          BatchStok[]
+  bukuStok           BukuStok[]
+  pengajuanHarga     PengajuanHarga[]
+  riwayatHarga       RiwayatHarga[]
+  detailOpname       DetailOpname[]
+  transferStok       TransferStok[]
+  rekomendasiRestock RekomendasiRestock[]
+  prediksiMingguan   PrediksiMingguan[]
+  produkSatuan       ProdukSatuan[]
+
+  @@index([kategoriId])
+  @@map("produk")
+}
+
+model StokCabang {
+  id           Int      @id @default(autoincrement())
+  produkId     Int      @map("produk_id")
+  cabangId     Int      @map("cabang_id")
+  // Harus sama dengan total BatchStok.sisa produk ini di cabang ini.
+  jumlah       Int      @default(0)
+  batasMinimum Int      @default(0) @map("batas_minimum") // diatur owner
+  diperbarui   DateTime @default(now()) @updatedAt @db.DateTime(3)
+
+  produk Produk @relation(fields: [produkId], references: [id])
+  cabang Cabang @relation(fields: [cabangId], references: [id])
+
+  peringatan PeringatanStok[]
+
+  @@unique([produkId, cabangId])
+  @@index([cabangId])
+  @@map("stok_cabang")
+}
+
+// ---------------------------------------------------------------------------
+// Barang masuk dan batch FIFO
+// ---------------------------------------------------------------------------
+
+model BarangMasuk {
+  id              Int          @id @default(autoincrement())
+  nomorPenerimaan String       @unique @map("nomor_penerimaan") @db.VarChar(30)
+  pemasok         String       @db.VarChar(100)
+  jenisPemasok    JenisPemasok @map("jenis_pemasok")
+  penggunaId      Int          @map("pengguna_id")
+  tanggalPesan    DateTime?    @map("tanggal_pesan") @db.Date // dipakai forecasting untuk lead time
+  tanggalTerima   DateTime     @map("tanggal_terima") @db.DateTime(3)
+
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id])
+
+  detail DetailBarangMasuk[]
+
+  @@index([penggunaId])
+  @@map("barang_masuk")
+}
+
+model DetailBarangMasuk {
+  id              Int     @id @default(autoincrement())
+  barangMasukId   Int     @map("barang_masuk_id")
+  produkId        Int     @map("produk_id")
+  cabangId        Int     @map("cabang_id")
+  // jumlah, hargaBeli, hargaJual = per pcs (satuan dasar stok).
+  jumlah          Int
+  hargaBeli       Decimal @map("harga_beli") @db.Decimal(12, 0)
+  hargaJual       Decimal @map("harga_jual") @db.Decimal(12, 0)
+  // Satuan saat input (pcs, lusin, karton). isiSatuan = salinan isi saat input.
+  satuanId        Int     @map("satuan_id")
+  jumlahSatuan    Int     @map("jumlah_satuan")
+  isiSatuan       Int     @map("isi_satuan")
+  hargaBeliSatuan Decimal @map("harga_beli_satuan") @db.Decimal(12, 0)
+
+  barangMasuk BarangMasuk @relation(fields: [barangMasukId], references: [id])
+  produk      Produk      @relation(fields: [produkId], references: [id])
+  cabang      Cabang      @relation(fields: [cabangId], references: [id])
+  satuan      Satuan      @relation(fields: [satuanId], references: [id])
+
+  batch BatchStok[]
+
+  @@index([barangMasukId])
+  @@index([produkId])
+  @@index([cabangId])
+  @@index([satuanId])
+  @@map("detail_barang_masuk")
+}
+
+// Satu baris DetailBarangMasuk membentuk satu batch per produk per cabang.
+// Penjualan mengurangi `sisa` dari batch tertua (tanggalMasuk) lebih dulu.
+// Constraint CHECK (sisa >= 0) ada di migration, bukan di sini (Prisma belum mendukung CHECK).
+model BatchStok {
+  id                  Int         @id @default(autoincrement())
+  detailBarangMasukId Int?        @map("detail_barang_masuk_id") // kosong untuk batch dari opname atau transfer
+  sumber              SumberBatch @default(barang_masuk)
+  opnameId            Int?        @map("opname_id")
+  produkId            Int         @map("produk_id")
+  cabangId            Int         @map("cabang_id")
+  hargaBeli           Decimal     @map("harga_beli") @db.Decimal(12, 0)
+  // Sudah termasuk pajak dan disetujui owner.
+  hargaJual           Decimal     @map("harga_jual") @db.Decimal(12, 0)
+  jumlahAwal          Int         @map("jumlah_awal")
+  sisa                Int
+  tanggalMasuk        DateTime    @map("tanggal_masuk") @db.DateTime(3) // urutan FIFO
+
+  detailBarangMasuk DetailBarangMasuk? @relation(fields: [detailBarangMasukId], references: [id], onDelete: Restrict)
+  opname            StokOpname?        @relation(fields: [opnameId], references: [id], onDelete: Restrict)
+  produk            Produk             @relation(fields: [produkId], references: [id])
+  cabang            Cabang             @relation(fields: [cabangId], references: [id])
+
+  detailTransaksi DetailTransaksi[]
+  bukuStok        BukuStok[]
+  pengajuanHarga  PengajuanHarga[]
+
+  @@index([produkId, cabangId, tanggalMasuk])
+  @@index([detailBarangMasukId])
+  @@index([cabangId])
+  @@index([opnameId])
+  @@map("batch_stok")
+}
+
+model BukuStok {
+  id         Int        @id @default(autoincrement())
+  produkId   Int        @map("produk_id")
+  cabangId   Int        @map("cabang_id")
+  batchId    Int?       @map("batch_id") // batch yang bertambah atau berkurang
+  tipe       TipeMutasi
+  perubahan  Int // plus atau minus
+  saldoAkhir Int        @map("saldo_akhir")
+  refId      String?    @map("ref_id") @db.VarChar(40) // id dokumen sumber
+  waktu      DateTime   @default(now()) @db.DateTime(3)
+
+  produk Produk     @relation(fields: [produkId], references: [id])
+  cabang Cabang     @relation(fields: [cabangId], references: [id])
+  batch  BatchStok? @relation(fields: [batchId], references: [id])
+
+  @@index([produkId, cabangId, waktu])
+  @@index([cabangId])
+  @@index([batchId])
+  @@map("buku_stok")
+}
+
+model TransferStok {
+  id             Int      @id @default(autoincrement())
+  produkId       Int      @map("produk_id")
+  cabangAsalId   Int      @map("cabang_asal_id")
+  cabangTujuanId Int      @map("cabang_tujuan_id")
+  jumlah         Int
+  waktu          DateTime @default(now()) @db.DateTime(3)
+
+  produk       Produk @relation(fields: [produkId], references: [id])
+  cabangAsal   Cabang @relation("TransferAsal", fields: [cabangAsalId], references: [id])
+  cabangTujuan Cabang @relation("TransferTujuan", fields: [cabangTujuanId], references: [id])
+
+  tinjauan TinjauanTransaksi[]
+
+  @@index([produkId])
+  @@index([cabangAsalId])
+  @@index([cabangTujuanId])
+  @@map("transfer_stok")
+}
+
+// ---------------------------------------------------------------------------
+// Kasir dan transaksi
+// ---------------------------------------------------------------------------
+
+model Transaksi {
+  id             Int              @id @default(autoincrement())
+  nomor          String           @unique @db.VarChar(30)
+  cabangId       Int              @map("cabang_id")
+  penggunaId     Int              @map("pengguna_id")
+  channel        ChannelTransaksi
+  metodeBayar    MetodeBayar      @map("metode_bayar")
+  total          Decimal          @db.Decimal(12, 0)
+  status         StatusTransaksi  @default(selesai)
+  alasanVoid     String?          @map("alasan_void") @db.Text
+  // UUID dari klien, mencegah kiriman ganda.
+  idempotencyKey String           @unique @map("idempotency_key") @db.Char(36)
+  waktuTransaksi DateTime         @default(now()) @map("waktu_transaksi") @db.DateTime(3)
+  nomorManual    String?          @map("nomor_manual") @db.VarChar(40)
+  alasanSusulan  String?          @map("alasan_susulan") @db.VarChar(100)
+  dicatatPada    DateTime?        @map("dicatat_pada") @db.DateTime(3)
+
+  cabang   Cabang   @relation(fields: [cabangId], references: [id])
+  pengguna Pengguna @relation(fields: [penggunaId], references: [id])
+
+  detail   DetailTransaksi[]
+  tinjauan TinjauanTransaksi[]
+
+  @@index([cabangId, waktuTransaksi])
+  @@unique([cabangId, nomorManual])
+  @@index([penggunaId])
+  @@map("transaksi")
+}
+
+// Kalau sisa batch tertua kurang, satu item dipecah jadi beberapa baris dengan batchId berbeda.
+model DetailTransaksi {
+  id               Int     @id @default(autoincrement())
+  transaksiId      Int     @map("transaksi_id")
+  produkId         Int     @map("produk_id")
+  batchId          Int?    @map("batch_id") // null untuk jasa
+  jumlah           Int
+  hargaSatuan      Decimal @map("harga_satuan") @db.Decimal(12, 0)
+  hargaAsli        Decimal @map("harga_asli") @db.Decimal(12, 0)
+  diskon           Decimal @default(0) @db.Decimal(12, 0)
+  subtotal         Decimal @db.Decimal(12, 0)
+  pengajuanHargaId Int?    @map("pengajuan_harga_id")
+
+  transaksi Transaksi       @relation(fields: [transaksiId], references: [id])
+  produk    Produk          @relation(fields: [produkId], references: [id])
+  batch     BatchStok?      @relation(fields: [batchId], references: [id])
+  pengajuan PengajuanHarga? @relation("PengajuanDiDetail", fields: [pengajuanHargaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  // Sisi balik dari PengajuanHarga.detailTransaksiId (pengajuan diskon per item).
+  pengajuanDiskon PengajuanHarga[] @relation("DetailDiajukan")
+
+  @@index([transaksiId])
+  @@index([produkId])
+  @@index([batchId])
+  @@index([pengajuanHargaId])
+  @@map("detail_transaksi")
+}
+
+// ---------------------------------------------------------------------------
+// Harga: pengajuan, riwayat
+// ---------------------------------------------------------------------------
+
+model PengajuanHarga {
+  id                Int             @id @default(autoincrement())
+  tipe              TipePengajuan // restock (UC-06a) atau diskon (UC-06b)
+  produkId          Int             @map("produk_id")
+  batchId           Int?            @map("batch_id") // diisi untuk restock
+  detailTransaksiId Int?            @map("detail_transaksi_id") // diisi untuk diskon per item
+  pengajuId         Int             @map("pengaju_id")
+  penyetujuId       Int?            @map("penyetuju_id")
+  hargaLama         Decimal         @map("harga_lama") @db.Decimal(12, 0)
+  hargaBaru         Decimal         @map("harga_baru") @db.Decimal(12, 0)
+  alasan            String          @db.Text
+  status            StatusPengajuan @default(menunggu)
+  dibuat            DateTime        @default(now()) @db.DateTime(3)
+  diputuskan        DateTime?       @db.DateTime(3)
+  catatanKeputusan  String?         @map("catatan_keputusan") @db.Text
+
+  produk          Produk           @relation(fields: [produkId], references: [id])
+  batch           BatchStok?       @relation(fields: [batchId], references: [id])
+  detailTransaksi DetailTransaksi? @relation("DetailDiajukan", fields: [detailTransaksiId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pengaju         Pengguna         @relation("PengajuHarga", fields: [pengajuId], references: [id])
+  penyetuju       Pengguna?        @relation("PenyetujuHarga", fields: [penyetujuId], references: [id])
+
+  // Sisi balik dari DetailTransaksi.pengajuanHargaId.
+  detailYangMemakai DetailTransaksi[] @relation("PengajuanDiDetail")
+
+  @@index([produkId])
+  @@index([batchId])
+  @@index([detailTransaksiId])
+  @@index([pengajuId])
+  @@index([penyetujuId])
+  @@index([status])
+  @@index([status, dibuat])
+  @@map("pengajuan_harga")
+}
+
+model RiwayatHarga {
+  id           Int      @id @default(autoincrement())
+  produkId     Int      @map("produk_id")
+  harga        Decimal  @db.Decimal(12, 0)
+  berlakuMulai DateTime @map("berlaku_mulai") @db.DateTime(3)
+
+  produk Produk @relation(fields: [produkId], references: [id])
+
+  @@index([produkId, berlakuMulai])
+  @@map("riwayat_harga")
+}
+
+// ---------------------------------------------------------------------------
+// Peringatan stok dan opname
+// ---------------------------------------------------------------------------
+
+model PeringatanStok {
+  id            Int              @id @default(autoincrement())
+  stokCabangId  Int              @map("stok_cabang_id")
+  jumlahSaatItu Int              @map("jumlah_saat_itu")
+  status        StatusPeringatan @default(aktif)
+  dibuat        DateTime         @default(now()) @db.DateTime(3)
+  ditutup       DateTime?        @db.DateTime(3)
+
+  stokCabang StokCabang @relation(fields: [stokCabangId], references: [id])
+
+  @@index([stokCabangId, status])
+  @@map("peringatan_stok")
+}
+
+// Alur: DRAFT (admin menghitung), SUBMITTED (admin kirim, stok belum dikoreksi),
+// FINALIZED (owner menerapkan koreksi). Kasir tidak pernah dibekukan.
+// Menunggu masukan Aira sebelum struktur ini dianggap final.
+model StokOpname {
+  id           Int          @id @default(autoincrement())
+  nomor        String       @unique @db.VarChar(30) // OP-BTU-261206-0001
+  cabangId     Int          @map("cabang_id")
+  penginputId  Int          @map("penginput_id")
+  status       StatusOpname @default(DRAFT)
+  tanggal      DateTime     @default(now()) @db.DateTime(3)
+  submittedAt  DateTime?    @map("submitted_at") @db.DateTime(3)
+  finalizedAt  DateTime?    @map("finalized_at") @db.DateTime(3)
+  finalizedBy  Int?         @map("finalized_by") // pengguna berperan owner
+  catatanOwner String?      @map("catatan_owner") @db.Text
+
+  cabang      Cabang    @relation(fields: [cabangId], references: [id])
+  penginput   Pengguna  @relation("PenginputOpname", fields: [penginputId], references: [id])
+  finalisator Pengguna? @relation("FinalisatorOpname", fields: [finalizedBy], references: [id])
+
+  detail           DetailOpname[]
+  batchPenyesuaian BatchStok[]
+
+  @@index([cabangId])
+  @@index([penginputId])
+  @@index([finalizedBy])
+  @@map("stok_opname")
+}
+
+model DetailOpname {
+  id                    Int            @id @default(autoincrement())
+  opnameId              Int            @map("opname_id")
+  produkId              Int            @map("produk_id")
+  stokSistem            Int            @map("stok_sistem") // stok saat barang dihitung
+  stokFisik             Int            @map("stok_fisik")
+  selisih               Int // stokFisik - stokSistem
+  alasanSelisih         AlasanSelisih? @map("alasan_selisih")
+  keteranganSelisih     String?        @map("keterangan_selisih") @db.VarChar(200)
+  // Stok saat finalisasi, sebelum koreksi. Stok akhir = nilai ini + selisih.
+  stockBeforeAdjustment Int?           @map("stock_before_adjustment")
+
+  opname StokOpname @relation(fields: [opnameId], references: [id])
+  produk Produk     @relation(fields: [produkId], references: [id])
+
+  @@index([opnameId])
+  @@index([produkId])
+  @@map("detail_opname")
+}
+
+// ---------------------------------------------------------------------------
+// Analitik dan audit
+// ---------------------------------------------------------------------------
+
+// Kerangka. Kolom final menunggu keputusan DS dan AE (granularitas, level prediksi, horizon).
+// Hasil model ditulis oleh job mingguan yang dimiliki FS (Andrew) dari keluaran AE.
+model RekomendasiRestock {
+  id                Int               @id @default(autoincrement())
+  produkId          Int               @map("produk_id")
+  cabangId          Int               @map("cabang_id")
+  prediksiKebutuhan Int               @map("prediksi_kebutuhan") // menunggu DS dan AE
+  saranJumlah       Int               @map("saran_jumlah") // menunggu DS dan AE
+  saranTanggal      DateTime          @map("saran_tanggal") @db.Date // menunggu DS dan AE
+  penjelasanAi      String?           @map("penjelasan_ai") @db.Text // dari layanan AI: kalimat Gemini, atau templat kalau Gemini gagal
+  penjelasanSumber  String?           @map("penjelasan_sumber") @db.VarChar(10) // "gemini" atau "templat"; null = tidak diketahui
+  status            StatusRekomendasi @default(baru)
+  // Tambahan migration forecasting_dasar_hitung: dasar hitung yang ditampilkan di rincian rekomendasi.
+  modelId           Int?              @map("model_id") // keluaran model mana
+  dibuat            DateTime          @default(now()) @db.DateTime(3) // kapan rekomendasi ditulis job mingguan
+  rataMingguan      Decimal?          @map("rata_mingguan") @db.Decimal(10, 2) // rata-rata terjual 4 minggu terakhir
+  leadTimeHari      Int?              @map("lead_time_hari")
+  safetyStock       Int?              @map("safety_stock")
+  diperbarui        DateTime?         @db.DateTime(3) // kapan owner terakhir mengubah status
+
+  produk Produk         @relation(fields: [produkId], references: [id])
+  cabang Cabang         @relation(fields: [cabangId], references: [id])
+  model  ModelForecast? @relation(fields: [modelId], references: [id])
+
+  @@index([produkId, cabangId])
+  @@index([cabangId])
+  @@index([modelId])
+  @@map("rekomendasi_restock")
+}
+
+// Satu baris per kali model dilatih dan hasilnya ditulis job mingguan. Menunggu keputusan DS dan AE.
+// `contoh` = true menandai data CONTOH dari seed, bukan hasil model sungguhan.
+model ModelForecast {
+  id            Int      @id @default(autoincrement())
+  versi         String   @unique @db.VarChar(40)
+  dilatihPada   DateTime @map("dilatih_pada") @db.DateTime(3)
+  wape          Decimal? @db.Decimal(5, 2) // persen, metrik utama papan Draf 2
+  mape          Decimal? @db.Decimal(5, 2) // persen, keterangan
+  wapeBaseline  Decimal? @map("wape_baseline") @db.Decimal(5, 2) // WAPE rata-rata bergerak
+  horizonMinggu Int      @default(12) @map("horizon_minggu")
+  contoh        Boolean  @default(false)
+  catatan       String?  @db.Text
+  dibuat        DateTime @default(now()) @db.DateTime(3)
+
+  prediksi    PrediksiMingguan[]
+  rekomendasi RekomendasiRestock[]
+
+  @@map("model_forecast")
+}
+
+// Deret mingguan per produk per cabang untuk grafik aktual lawan prediksi. `minggu` = hari Senin (WIB).
+// Minggu lampau berisi `aktual` (dan prediksi backtest kalau ada), minggu depan berisi prediksi dan rentang 80 persen.
+model PrediksiMingguan {
+  id         Int      @id @default(autoincrement())
+  modelId    Int      @map("model_id")
+  produkId   Int      @map("produk_id")
+  cabangId   Int      @map("cabang_id")
+  minggu     DateTime @db.Date
+  aktual     Int?
+  prediksi   Decimal? @db.Decimal(10, 2)
+  batasBawah Decimal? @map("batas_bawah") @db.Decimal(10, 2)
+  batasAtas  Decimal? @map("batas_atas") @db.Decimal(10, 2)
+
+  model  ModelForecast @relation(fields: [modelId], references: [id])
+  produk Produk        @relation(fields: [produkId], references: [id])
+  cabang Cabang        @relation(fields: [cabangId], references: [id])
+
+  @@unique([modelId, produkId, cabangId, minggu])
+  @@index([produkId, cabangId, minggu])
+  @@index([cabangId])
+  @@map("prediksi_mingguan")
+}
+
+// ---------------------------------------------------------------------------
+// Tambahan migration fitur-aira (lihat docs/prd/00-konteks-umum.md bagian 10)
+// ---------------------------------------------------------------------------
+
+// Penomoran dokumen per jenis, cabang, dan tanggal WIB. Dipakai src/lib/nomor.ts.
+model NomorUrut {
+  jenis    String   @db.VarChar(5) // BM, OP (TRX dan TRF dipakai Susanta)
+  cabangId Int      @map("cabang_id")
+  tanggal  DateTime @db.Date // tanggal WIB
+  terakhir Int      @default(0)
+
+  cabang Cabang @relation(fields: [cabangId], references: [id])
+
+  @@id([jenis, cabangId, tanggal])
+  @@index([cabangId])
+  @@map("nomor_urut")
+}
+
+model Satuan {
+  id       Int     @id @default(autoincrement())
+  nama     String  @unique @db.VarChar(20) // pcs, lusin, karton
+  isiTetap Int?    @map("isi_tetap") // pcs 1, lusin 12, karton null (diisi per produk)
+  aktif    Boolean @default(true)
+
+  produkSatuan      ProdukSatuan[]
+  detailBarangMasuk DetailBarangMasuk[]
+
+  @@map("satuan")
+}
+
+model ProdukSatuan {
+  id       Int     @id @default(autoincrement())
+  produkId Int     @map("produk_id")
+  satuanId Int     @map("satuan_id")
+  isi      Int // pcs per satuan, >= 1
+  aktif    Boolean @default(true)
+
+  produk Produk @relation(fields: [produkId], references: [id])
+  satuan Satuan @relation(fields: [satuanId], references: [id])
+
+  @@unique([produkId, satuanId])
+  @@index([satuanId])
+  @@map("produk_satuan")
+}
+
+// Antrean tinjauan owner untuk transaksi yang sudah jalan (diskon, void, nota susulan, transfer).
+model TinjauanTransaksi {
+  id          Int            @id @default(autoincrement())
+  jenis       JenisTinjauan
+  transaksiId Int?           @map("transaksi_id")
+  transferId  Int?           @map("transfer_id")
+  nilai       Decimal?       @db.Decimal(12, 0) // total diskon, nilai nota void, dst.
+  ringkasan   String         @db.VarChar(200)
+  status      StatusTinjauan @default(belum_ditinjau)
+  catatan     String?        @db.Text
+  peninjauId  Int?           @map("peninjau_id")
+  dibuat      DateTime       @default(now()) @db.DateTime(3)
+  ditinjau    DateTime?      @db.DateTime(3)
+
+  transaksi Transaksi?    @relation(fields: [transaksiId], references: [id], onDelete: Restrict)
+  transfer  TransferStok? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  peninjau  Pengguna?     @relation("PeninjauTransaksi", fields: [peninjauId], references: [id], onDelete: Restrict)
+
+  @@unique([jenis, transaksiId])
+  @@index([status, dibuat])
+  @@index([transferId])
+  @@index([peninjauId])
+  @@map("tinjauan_transaksi")
+}
+
+model LogAktivitas {
+  id         Int      @id @default(autoincrement())
+  penggunaId Int?     @map("pengguna_id")
+  aksi       String   @db.VarChar(60)
+  entitas    String   @db.VarChar(40)
+  detail     Json?
+  waktu      DateTime @default(now()) @db.DateTime(3)
+
+  pengguna Pengguna? @relation(fields: [penggunaId], references: [id], onDelete: Restrict)
+
+  @@index([penggunaId, waktu])
+  @@index([aksi, waktu])
+  @@map("log_aktivitas")
+}
+
+// Kerangka. Dipakai DS dan AE sebagai penanda musim (menunggu keputusan fitur DS dan AE).
+model Kalender {
+  tanggal        DateTime @id @db.Date
+  liburNasional  Boolean  @default(false) @map("libur_nasional")
+  liburSekolah   Boolean  @default(false) @map("libur_sekolah")
+  menjelangLibur Boolean  @default(false) @map("menjelang_libur") // H-14 sampai H-1
+  keterangan     String?  @db.VarChar(100)
+
+  @@map("kalender")
+}

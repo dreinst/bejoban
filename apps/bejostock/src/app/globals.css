@@ -1,0 +1,376 @@
+@import "tailwindcss";
+@import "@fontsource-variable/rubik";
+@import "@fontsource-variable/dm-sans";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Token tema BejoStock, diambil dari Figma "Capstone Project ASAH", halaman Design Guidelines
+ * (variabel Primitives dan Semantic, mode Light dan Dark). Perubahan token dibuat di Figma dulu,
+ * lalu disalin ke sini supaya kode dan desain tidak berbeda.
+ *
+ * Mode Dark dipakai dengan menambahkan class "dark" di elemen <html>.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Primitif (tidak berubah antar mode) ---------- */
+@theme {
+  --color-ink: #0a0a0a;
+  --color-graphite: #141414;
+  --color-paper: #ffffff;
+  --color-soft: #f2f2f2;
+  --color-line: #e0e0e0;
+  --color-mute: #5f5f5f;
+  --color-line-dark: #262626;
+  --color-mute-dark: #8f8f8f;
+  --color-soft-dark: #c8c8c8;
+
+  --color-gray-50: #fafafa;
+  --color-gray-300: #cfcfcf;
+  --color-gray-400: #a9a9a9;
+  --color-gray-700: #404040;
+  --color-gray-750: #3a3a3a;
+  --color-gray-800: #2e2e2e;
+  --color-gray-850: #1c1c1c;
+  --color-gray-900: #121212;
+
+  --color-orange-50: #fff4ec;
+  --color-orange-200: #ffc8a0;
+  --color-orange-500: #f47920;
+  --color-orange-600: #dc6510;
+  --color-orange-700: #b4500a;
+
+  --color-red-50: #fef2f2;
+  --color-red-200: #fecaca;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+
+  --color-green-50: #f0fdf4;
+  --color-green-200: #bbf7d0;
+  --color-green-600: #16a34a;
+  --color-green-700: #15803d;
+
+  --color-yellow-50: #fefce8;
+  --color-yellow-100: #fef9c3;
+  --color-yellow-300: #fde047;
+  --color-yellow-400: #facc15;
+
+  /* Huruf: Rubik untuk judul dan angka besar, DM Sans untuk isi. */
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Rubik Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Radius: 5 badge, 8 kolom dan tombol pilihan, 10 kartu dan tombol, penuh untuk chip dan avatar. */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  /* Bayangan netral dan rapat (nilai dari efek Figma). */
+  --shadow-kartu: 0 1px 2px #0000000d, 0 10px 16px -14px #0000004d;
+  --shadow-tombol: inset 0 1px 0 #ffffff24, 0 4px 8px -4px #00000073;
+  --shadow-melayang: 0 12px 24px -8px #0000004d;
+  --shadow-dialog: 0 24px 48px -16px #00000073;
+  --shadow-drawer: -12px 0 32px -12px #00000059;
+  --shadow-bar-bawah: 0 -8px 16px -12px #0000004d;
+}
+
+/* ---------- Semantic, mode Light ---------- */
+:root {
+  --accent-border: var(--color-orange-200);
+  --accent-default: var(--color-orange-500);
+  --accent-edge: var(--color-orange-700);
+  --accent-hover: var(--color-orange-600);
+  --accent-subtle: var(--color-orange-50);
+  --accent-text: var(--color-orange-700);
+
+  --action-danger: var(--color-red-700);
+  --action-danger-edge: var(--color-red-900);
+  --action-danger-hover: var(--color-red-800);
+  --action-on-danger: var(--color-paper);
+  --action-on-primary: var(--color-ink);
+  --action-primary: var(--color-orange-500);
+  --action-primary-edge: var(--color-orange-700);
+  --action-primary-hover: var(--color-orange-600);
+  --action-secondary-hover: var(--color-soft);
+
+  --bg-hover: var(--color-gray-50);
+  --bg-inverse: var(--color-ink);
+  --bg-page: var(--color-soft);
+  --bg-selected: var(--color-soft);
+  --bg-sidebar: var(--color-ink);
+  --bg-skeleton: var(--color-line);
+  --bg-surface: var(--color-paper);
+  --bg-surface-subtle: var(--color-soft);
+
+  --border-default: var(--color-line);
+  --border-focus: var(--color-orange-600);
+  --border-input: var(--color-gray-300);
+  --border-strong: var(--color-ink);
+
+  --control-off: var(--color-gray-300);
+  --control-on: var(--color-orange-500);
+  --focus-ring: #f4792040;
+
+  --icon-default: var(--color-ink);
+  --icon-inverse: var(--color-paper);
+  --icon-muted: var(--color-mute);
+
+  --overlay-backdrop: #00000073;
+
+  --status-danger-bg: var(--color-red-50);
+  --status-danger-border: var(--color-red-200);
+  --status-danger-solid: var(--color-red-700);
+  --status-danger-text: var(--color-red-800);
+  --status-info-bg: var(--color-soft);
+  --status-info-border: var(--color-line);
+  --status-info-solid: var(--color-mute);
+  --status-info-text: var(--color-ink);
+  --status-success-bg: var(--color-green-50);
+  --status-success-border: var(--color-green-200);
+  --status-success-solid: var(--color-green-600);
+  --status-success-text: var(--color-green-700);
+  --status-warning-bg: var(--color-yellow-100);
+  --status-warning-border: var(--color-yellow-300);
+  --status-warning-solid: var(--color-yellow-400);
+  --status-warning-text: var(--color-ink);
+
+  --text-danger: var(--color-red-700);
+  --text-inverse: var(--color-paper);
+  --text-label: var(--color-gray-700);
+  --text-nav: var(--color-mute);
+  --text-on-accent: var(--color-ink);
+  --text-primary: var(--color-ink);
+  --text-secondary: var(--color-mute);
+
+  /*
+   * Variabel shadcn/ui, diisi dari token Figma di atas. Karena merujuk token semantic, nilainya ikut
+   * berganti di mode Dark tanpa blok terpisah. Jangan isi warna mentah di sini; ubah token Figma-nya.
+   */
+  --background: var(--bg-page);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--action-primary);
+  --primary-foreground: var(--action-on-primary);
+  --secondary: var(--bg-surface-subtle);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-surface-subtle);
+  --muted-foreground: var(--text-secondary);
+  /* "accent" versi shadcn = sorotan menu. Utilitas bg-accent tetap oranye brand (lihat @theme inline). */
+  --accent: var(--bg-selected);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--action-danger);
+  --border: var(--border-default);
+  --input: var(--border-input);
+  --ring: var(--border-focus);
+  --chart-1: var(--color-orange-500);
+  --chart-2: var(--color-mute);
+  --chart-3: var(--color-green-600);
+  --chart-4: var(--color-yellow-400);
+  --chart-5: var(--color-red-700);
+  --radius: 10px;
+  /* Sidebar selalu gelap (Figma bg/sidebar), di kedua mode. */
+  --sidebar: var(--bg-sidebar);
+  --sidebar-foreground: var(--color-paper);
+  --sidebar-primary: var(--action-primary);
+  --sidebar-primary-foreground: var(--action-on-primary);
+  --sidebar-accent: #ffffff1a;
+  --sidebar-accent-foreground: var(--color-paper);
+  --sidebar-border: var(--color-line-dark);
+  --sidebar-ring: var(--border-focus);
+}
+
+/* ---------- Semantic, mode Dark ---------- */
+.dark {
+  --accent-border: var(--color-orange-500);
+  --accent-subtle: #ffffff1a;
+  --accent-text: var(--color-orange-500);
+
+  --action-secondary-hover: var(--color-graphite);
+
+  --bg-hover: #ffffff0d;
+  --bg-inverse: var(--color-paper);
+  --bg-page: var(--color-ink);
+  --bg-selected: #ffffff1a;
+  --bg-skeleton: var(--color-line-dark);
+  --bg-surface: var(--color-gray-850);
+  --bg-surface-subtle: var(--color-graphite);
+
+  --border-default: var(--color-line-dark);
+  --border-focus: var(--color-orange-500);
+  --border-input: var(--color-gray-750);
+  --border-strong: var(--color-paper);
+
+  --control-off: var(--color-gray-750);
+
+  --icon-default: var(--color-paper);
+  --icon-inverse: var(--color-ink);
+  --icon-muted: var(--color-mute-dark);
+
+  --status-info-bg: var(--color-graphite);
+  --status-info-border: var(--color-line-dark);
+  --status-info-solid: var(--color-mute-dark);
+  --status-info-text: var(--color-paper);
+
+  --text-danger: var(--color-red-200);
+  --text-inverse: var(--color-ink);
+  --text-label: var(--color-soft-dark);
+  --text-nav: var(--color-soft-dark);
+  --text-primary: var(--color-paper);
+  --text-secondary: var(--color-mute-dark);
+
+  --shadow-kartu: inset 0 1px 0 #ffffff0f, 0 14px 22px -12px #000000b2;
+
+}
+
+/* ---------- Pemetaan semantic ke utilitas Tailwind ---------- */
+@theme inline {
+  --color-accent: var(--accent-default);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-edge: var(--accent-edge);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-line: var(--accent-border);
+  --color-accent-fg: var(--accent-text);
+
+  --color-danger: var(--action-danger);
+  --color-danger-hover: var(--action-danger-hover);
+  --color-danger-edge: var(--action-danger-edge);
+  --color-on-danger: var(--action-on-danger);
+  --color-on-accent: var(--text-on-accent);
+
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-surface-subtle: var(--bg-surface-subtle);
+  --color-hover: var(--bg-hover);
+  --color-selected: var(--bg-selected);
+  --color-sidebar: var(--bg-sidebar);
+  --color-inverse: var(--bg-inverse);
+  --color-skeleton: var(--bg-skeleton);
+  --color-secondary-hover: var(--action-secondary-hover);
+
+  --color-fg: var(--text-primary);
+  --color-fg-muted: var(--text-secondary);
+  --color-fg-label: var(--text-label);
+  --color-fg-nav: var(--text-nav);
+  --color-fg-inverse: var(--text-inverse);
+  --color-fg-danger: var(--text-danger);
+
+  --color-border-default: var(--border-default);
+  --color-border-input: var(--border-input);
+  --color-border-strong: var(--border-strong);
+  --color-border-focus: var(--border-focus);
+
+  --color-control-off: var(--control-off);
+  --color-control-on: var(--control-on);
+  --color-focus-ring: var(--focus-ring);
+  --color-backdrop: var(--overlay-backdrop);
+
+  --color-success-bg: var(--status-success-bg);
+  --color-success-line: var(--status-success-border);
+  --color-success-solid: var(--status-success-solid);
+  --color-success-fg: var(--status-success-text);
+  --color-warning-bg: var(--status-warning-bg);
+  --color-warning-line: var(--status-warning-border);
+  --color-warning-solid: var(--status-warning-solid);
+  --color-warning-fg: var(--status-warning-text);
+  --color-error-bg: var(--status-danger-bg);
+  --color-error-line: var(--status-danger-border);
+  --color-error-solid: var(--status-danger-solid);
+  --color-error-fg: var(--status-danger-text);
+  --color-info-bg: var(--status-info-bg);
+  --color-info-line: var(--status-info-border);
+  --color-info-solid: var(--status-info-solid);
+  --color-info-fg: var(--status-info-text);
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    background: var(--bg-page);
+    -webkit-font-smoothing: antialiased;
+    @apply font-sans;
+  }
+
+  body {
+    font-size: 14px;
+    line-height: 20px;
+    @apply bg-background text-foreground;
+  }
+
+  /* Fokus kontrol: garis 2 px, jarak 2 px (Figma "Fokus/Kontrol"). */
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/*
+ * Text style dari Figma. Dipakai sebagai class biasa, misalnya class="text-style-h1".
+ * Nama mengikuti Figma: Display, Heading H1 sampai H4, Body L/M/S, Label, Caption, Angka.
+ *
+ * MENYIMPANG DARI FIGMA (7 Des 2026, keputusan Aira untuk keterbacaan): ukuran teks paling kecil 14 px.
+ * Figma: body-s dan label-kolom 12 px, label-tombol-s 13 px, caption dan caption-strong 11 px (spasi huruf 2 px).
+ * Hierarki kecil-besar sekarang dibedakan lewat warna (text-fg-muted) dan ketebalan, bukan ukuran.
+ * Perlu dikabarkan ke pemegang Figma supaya desainnya ikut diperbarui.
+ */
+@layer components {
+  .text-style-display { font-family: var(--font-display); font-weight: 800; font-size: 36px; line-height: 44px; letter-spacing: -1px; }
+  .text-style-h1 { font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 32px; letter-spacing: -1px; }
+  .text-style-h2 { font-family: var(--font-display); font-weight: 800; font-size: 18px; line-height: 26px; }
+  .text-style-h3 { font-family: var(--font-display); font-weight: 800; font-size: 16px; line-height: 24px; }
+  .text-style-h4 { font-family: var(--font-display); font-weight: 700; font-size: 14px; line-height: 20px; }
+  .text-style-body-l { font-size: 16px; line-height: 24px; font-weight: 400; }
+  .text-style-body-m { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-style-body-m-strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .text-style-body-s { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-style-label-kolom { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .text-style-label-tombol-l { font-size: 16px; line-height: 24px; font-weight: 700; }
+  .text-style-label-tombol { font-size: 14px; line-height: 20px; font-weight: 700; }
+  .text-style-label-tombol-s { font-size: 14px; line-height: 20px; font-weight: 700; }
+  .text-style-caption { font-size: 14px; line-height: 20px; font-weight: 400; }
+  .text-style-caption-strong { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 1px; }
+  .text-style-angka-kpi { font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 32px; letter-spacing: -1px; }
+  .text-style-angka-total { font-size: 18px; line-height: 28px; font-weight: 800; }
+  .text-style-angka-tabel { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+}
